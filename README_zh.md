@@ -24,7 +24,7 @@
 <p align="center">
   <a href="https://pypi.org/project/auroraview/"><img src="https://img.shields.io/pypi/v/auroraview.svg" alt="PyPI 版本"></a>
   <a href="https://pypi.org/project/auroraview/"><img src="https://img.shields.io/pypi/pyversions/auroraview.svg" alt="Python 版本"></a>
-  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.90+-orange.svg" alt="Rust 1.90+"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.95+-orange.svg" alt="Rust 1.95+"></a>
   <a href="https://github.com/try-auroraview/auroraview/actions/workflows/ci.yml"><img src="https://github.com/try-auroraview/auroraview/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://pepy.tech/project/auroraview"><img src="https://static.pepy.tech/badge/auroraview" alt="下载量"></a>
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
@@ -81,7 +81,7 @@ AuroraView 同时服务于 **独立 Python 桌面应用** 与 **专业 DCC 软�
 
 ### 技术栈与设计要点
 
-- **核心技术栈**：Rust 1.90+、PyO3（abi3）、`wry` 0.54、`tao` 0.34、`windows-rs` / `webview2-com`
+- **核心技术栈**：Rust 1.95+、PyO3（abi3）、`wry` 0.54、`tao` 0.34、`windows-rs` / `webview2-com`
 - **系统 Web 引擎**：Windows（`WebView2`）、macOS（`WKWebView`）、Linux（`WebKitGTK`）
 - **打包分发**：`maturin` 构建各平台 `cp38-abi3` wheel（Python 3.8–3.13），Windows/Linux 额外提供 `cp37` 专用 wheel
 - **事件循环**：Qt 宿主模式下由 Qt 接管主事件循环（Rust 通过任务队列将 UI 操作调度到 UI 线程）；独立桌面模式运行托管原生事件循环

@@ -2325,7 +2325,7 @@ checksum = "a4ae5f15dda3c708c0ade84bfee31ccab44a3da4f88015ed22f63732abe300c8"
 [[package]]
 name = "dcc-mcp-protocols"
 version = "0.15.0"
-source = "git+https://github.com/loonghao/dcc-mcp-core.git?tag=v0.15.0#e5b16b3b613a6e37660c4e02b173b1fea69c20b0"
+source = "git+https://github.com/loonghao/dcc-mcp-core.git?tag=v0.15.0#ff3bcbce695481f0f7a4c87ddff40cd29ab14a06"
 dependencies = [
  "parking_lot",
  "serde",
@@ -10333,7 +10333,7 @@ dependencies = [
 [[package]]
 name = "workspace-hack"
 version = "0.1.0"
-source = "git+https://github.com/loonghao/dcc-mcp-core.git?tag=v0.15.0#e5b16b3b613a6e37660c4e02b173b1fea69c20b0"
+source = "git+https://github.com/loonghao/dcc-mcp-core.git?tag=v0.15.0#ff3bcbce695481f0f7a4c87ddff40cd29ab14a06"
 dependencies = [
  "axum",
  "bitflags 2.12.1",
