@@ -37,6 +37,8 @@ build-runtime-sidecar:
 smoke-runtime-sidecar executable:
     vx uv run --no-project --python "{{host_test_python}}" scripts/smoke_runtime_sidecar.py --sidecar "{{executable}}"
 
+windows_rust_target := "x86_64-pc-windows-msvc"
+
 # Default recipe to display help
 default:
     @vx just --list
@@ -359,7 +361,6 @@ lint-blender-loading-probe:
 [windows]
 measure-blender-loading-probe blender *ARGS:
     vx uv run --no-sync python examples/blender_loading_probe/measure.py "{{blender}}" {{ARGS}}
-
 # Run all tests
 [unix]
 test:
@@ -481,7 +482,6 @@ test-retained-python:
 
 test-retained-native:
     $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"; vx uv run python tests/python/run_retained_tests.py tests/python/integration/test_retained_window_native.py
-
 # Test Python unit tests without slow markers
 test-python-unit-fast:
     @echo "Running fast Python unit tests..."
@@ -609,7 +609,6 @@ test-plugins:
 [windows]
 test-window-background:
     vx cargo test --locked --target "{{windows_rust_target}}" -p auroraview-core --test window_background_tests
-
 # Test auroraview-core crate (depends on signals, plugins)
 test-core:
     @echo "Testing auroraview-core..."
@@ -621,6 +620,9 @@ test-pack:
     @echo "Testing auroraview-pack..."
     vx cargo test --locked -p auroraview-pack --features cli
     vx cargo clippy --locked -p auroraview-pack --features cli -- -D warnings
+
+    vx cargo test -p auroraview-pack
+    vx cargo clippy -p auroraview-pack -- -D warnings
 
 # Test auroraview-cli crate (depends on core, pack)
 test-cli:
@@ -804,7 +806,6 @@ ci-docs-rust: ci-assets-build
 ci-docs-rust-msrv: ci-assets-build
     RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" "${AURORAVIEW_CI_RUSTUP:?set by the PR MSRV toolchain verification step}" run {{rust_msrv}} cargo test --doc
     RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" RUSTDOCFLAGS="-D warnings" "${AURORAVIEW_CI_RUSTUP:?set by the PR MSRV toolchain verification step}" run {{rust_msrv}} cargo doc --no-deps --document-private-items
-
 [unix]
 ci-cli-build TARGET:
     @echo "Building CLI for target {{TARGET}}..."
@@ -868,7 +869,6 @@ ci-rust-coverage-lcov: llvm-cov-install nextest-install
 ci-rust-coverage-lcov-msrv:
     RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" "${AURORAVIEW_CI_RUSTUP:?set by the PR MSRV toolchain verification step}" run {{rust_msrv}} cargo llvm-cov nextest --no-report --features "test-helpers" --config-file .config/nextest.toml --profile ci --tests
     RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" "${AURORAVIEW_CI_RUSTUP:?set by the PR MSRV toolchain verification step}" run {{rust_msrv}} cargo llvm-cov report --lcov --output-path rust-coverage.lcov
-
 [windows]
 ci-rust-coverage-lcov:
     @echo "Rust lcov coverage is only generated on Linux CI."
@@ -1423,6 +1423,8 @@ sdk-test-e2e: sdk-playwright-install sdk-build
     @ln -sfn "{{justfile_directory()}}/packages/auroraview-sdk/dist" \
              "{{justfile_directory()}}/packages/auroraview-sdk/tests/e2e/test-app/dist"
     cd packages/auroraview-sdk; vx node@22 node_modules/@playwright/test/cli.js test
+
+    cd packages/auroraview-sdk; vx bun run test:e2e
     @echo "[OK] SDK E2E tests passed!"
 
 [windows]
@@ -1431,6 +1433,8 @@ sdk-test-e2e: sdk-playwright-install sdk-build
     # E2E test HTML imports from /dist/index.js; npx serve roots at test-app/
     if (!(Test-Path "packages/auroraview-sdk/tests/e2e/test-app/dist")) { cmd /c mklink /D "packages\auroraview-sdk\tests\e2e\test-app\dist" "{{justfile_directory()}}\packages\auroraview-sdk\dist" }
     cd packages/auroraview-sdk; vx node@22 node_modules/@playwright/test/cli.js test
+
+    cd packages/auroraview-sdk; vx bun run test:e2e
     @echo "[OK] SDK E2E tests passed!"
 
 # Run all SDK tests (unit + E2E)
@@ -1442,6 +1446,16 @@ sdk-test-all: sdk-test sdk-test-e2e
 [windows]
 sdk-test-all: sdk-test sdk-test-e2e
     @echo "Running all SDK tests..."
+
+sdk-test-all: sdk-playwright-install
+    @echo "Running all SDK tests..."
+    cd packages/auroraview-sdk; vx bun run test:all
+    @echo "[OK] All SDK tests passed!"
+
+[windows]
+sdk-test-all: sdk-playwright-install
+    @echo "Running all SDK tests..."
+    cd packages/auroraview-sdk; vx bun run test:all
     @echo "[OK] All SDK tests passed!"
 
 # Run SDK type check
@@ -2012,6 +2026,8 @@ docs-build: docs-install docs-generate-examples docs-python-api
     cp assets/brand/auroraview-appicon.svg docs/public/logo.svg || true
     cp assets/brand/auroraview-favicon.svg docs/public/favicon.svg || true
     cp assets/icons/auroraview.ico docs/public/favicon.ico || true
+
+    cp assets/icons/auroraview-logo-text.png docs/public/logo.png || echo "Logo not found, using placeholder"
     cd docs; vx bun run build
     @echo "[OK] Documentation built in docs/.vitepress/dist/"
 
@@ -2023,6 +2039,8 @@ docs-build: docs-install docs-generate-examples docs-python-api
     if (Test-Path "assets/brand/auroraview-appicon.svg") { Copy-Item "assets/brand/auroraview-appicon.svg" "docs/public/logo.svg" -Force }
     if (Test-Path "assets/brand/auroraview-favicon.svg") { Copy-Item "assets/brand/auroraview-favicon.svg" "docs/public/favicon.svg" -Force }
     if (Test-Path "assets/icons/auroraview.ico") { Copy-Item "assets/icons/auroraview.ico" "docs/public/favicon.ico" -Force }
+
+    if (Test-Path "assets/icons/auroraview-logo-text.png") { Copy-Item "assets/icons/auroraview-logo-text.png" "docs/public/logo.png" -Force } else { Write-Host "Logo not found, using placeholder" }
     cd docs; vx bun run build
     @echo "[OK] Documentation built in docs/.vitepress/dist/"
 
@@ -2046,6 +2064,13 @@ docs-clean:
     rm -rf docs/.vitepress/dist docs/.vitepress/cache docs/node_modules docs/api/python-gen .docs-venv
     @echo "[OK] Documentation artifacts cleaned!"
 
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# (Removed) MCP Server Commands
+#
+# The standalone Python `auroraview-mcp` package was retired in favour of the
+# Rust `crates/auroraview-mcp` adapter + `dcc-mcp-core`'s gateway. See #364.
+# ═══════════════════════════════════════════════════════════════════════════════
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Assets Commands (Frontend Assets for Rust Crates)
@@ -2483,3 +2508,22 @@ pin-hosted-gtk-python-environment:
 [linux]
 verify-hosted-gtk-python-environment:
     vx python scripts/ci/pin_hosted_gtk_python.py --verify-environment
+
+# One disposable foreground Blender process; no default Linux adapter enablement.
+[linux]
+prepare-blender-hosted-e2e:
+    mkdir -p .ci/blender .ci/blender-test-site blender-hosted-evidence
+    sha256sum -c .ci/core-receipt/wheels.sha256
+    git rev-parse HEAD > blender-hosted-evidence/source.txt
+    cmp .ci/core-receipt/source.txt blender-hosted-evidence/source.txt
+    git -C .ci/blender-adapter rev-parse HEAD > blender-hosted-evidence/adapter-source.txt
+    curl --fail --location --retry 2 --max-time 180 https://download.blender.org/release/Blender3.6/blender-3.6.21-linux-x64.tar.xz -o .ci/blender.tar.xz
+    sha256sum .ci/blender.tar.xz > blender-hosted-evidence/blender-download.sha256
+    tar -xf .ci/blender.tar.xz -C .ci/blender --strip-components=1
+    vx uv pip install --python-version 3.10 --target .ci/blender-test-site --no-deps dist/hosted-gtk/*.whl .ci/blender-adapter
+    vx python -m py_compile scripts/ci/blender_hosted_e2e.py
+
+[linux]
+test-blender-hosted-e2e:
+    timeout --signal=TERM --kill-after=10s 150s dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1600x900x24" bash scripts/ci/run_blender_hosted_e2e.sh "$PWD/.ci/blender/blender" "$PWD/.ci/blender-test-site" "$(find "$PWD/dist/hosted-gtk" -maxdepth 1 -name '*.whl' -print -quit)" "$PWD/blender-hosted-evidence"
+
