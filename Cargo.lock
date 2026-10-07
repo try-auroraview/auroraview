@@ -974,6 +974,7 @@ dependencies = [
  "anyhow",
  "auroraview-core",
  "auroraview-signals",
+ "auroraview-workspace-hack",
  "crossbeam-channel",
  "pyo3",
  "rstest 0.25.0",
@@ -988,6 +989,7 @@ dependencies = [
 name = "auroraview-workspace-hack"
 version = "0.1.0"
 dependencies = [
+
  "bitflags 2.12.1",
  "block2",
  "cc",
@@ -1010,11 +1012,13 @@ dependencies = [
  "hyper-util",
  "image",
  "libc",
+ "libm",
  "linux-raw-sys 0.12.1",
  "log",
  "memchr",
  "miniz_oxide",
  "mio",
+
  "num-traits",
  "objc2",
  "objc2-app-kit",
@@ -1034,6 +1038,7 @@ dependencies = [
  "regex-syntax",
  "reqwest 0.12.28",
  "reqwest 0.13.4",
+
  "rustix 1.1.4",
  "rustls",
  "rustls-webpki",
@@ -1043,15 +1048,18 @@ dependencies = [
  "slab",
  "smallvec",
  "syn 2.0.117",
+ "sync_wrapper",
  "time",
  "tokio",
  "tokio-rustls",
+
  "toml_datetime 1.1.1+spec-1.1.0",
  "toml_parser",
  "tower",
  "tracing",
  "tracing-core",
  "tracing-subscriber",
+ "typenum",
  "url",
  "uuid",
  "winapi",
@@ -1059,10 +1067,12 @@ dependencies = [
  "windows 0.62.2",
  "windows-core 0.61.2",
  "windows-core 0.62.2",
+
  "windows-sys 0.60.2",
  "windows-sys 0.61.2",
  "winnow 1.0.3",
  "zerocopy",
+
 ]
 
 [[package]]
