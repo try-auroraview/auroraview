@@ -29,6 +29,7 @@ src/platform/windows/retained_window.rs | 12 | HWND subclass install/removal, OS
 src/platform/windows/webview2.rs | 7 | Win32 event handles, COM wait integration, and manual Send/Sync marker for signal state.
 src/webview/backend/native.rs | 2 | Win32 HWND validation, subclass callbacks, and child-window enumeration.
 src/webview/core/main.rs | 3 | Manual Send marker on a function-local raw-pointer carrier so the !Send native event loop can run inside Python::detach; the closure executes synchronously on the owning thread.
+src/webview/hosted_gtk.rs | 1 | Owner-thread destruction of a private GTK top-level after dispatch unwinds, Wry drops, and the delete signal disconnects; the widget is never queried afterward.
 src/webview/message_pump.rs | 5 | Win32 message pump calls and COM apartment setup, including bounded retained-HWND dispatch on its native owner thread.
 src/webview/event_loop.rs | 1 | IsWindowVisible reads the actual retained HWND visibility through Win32 on the owner thread for confirmed snapshots.
 src/webview/proxy.rs | 2 | Manual Send/Sync marker for proxy state composed of Arc-backed synchronization.
