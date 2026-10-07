@@ -46,7 +46,6 @@ workspace-members = [
     "auroraview-pack",
     "auroraview-ue",
 ]
-
 # Exclude the entire pyo3 ecosystem from hakari unification to prevent
 # abi3 features from being forcibly enabled across all workspace members.
 third-party = [
