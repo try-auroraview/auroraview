@@ -423,6 +423,7 @@ dependencies = [
  "ctrlc",
  "dashmap",
  "dirs",
+ "gtk",
  "image",
  "insta",
  "ipc-channel",
