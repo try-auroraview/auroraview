@@ -11,9 +11,9 @@ use pyo3::prelude::*;
 #[cfg(feature = "python-bindings")]
 use pyo3::{Py, PyAny};
 use std::sync::Arc;
+use std::sync::Mutex;
 #[cfg(feature = "python-bindings")]
 use std::sync::OnceLock;
-use std::sync::Mutex;
 
 // Re-export IpcMessage from backend module
 pub use super::backend::IpcMessage;

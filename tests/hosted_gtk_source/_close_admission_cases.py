@@ -29,10 +29,15 @@ for package_name in ("auroraview", "auroraview.core"):
     package = types.ModuleType(package_name)
     package.__path__ = []
     sys.modules[package_name] = package
+# The API mixin imports packaged-mode detection from its parent package; stub it
+# because these source-only cases exercise a Python WebView without native Core.
+packed = types.ModuleType("auroraview.core.packed")
+packed.is_packed_mode = lambda: False
+sys.modules["auroraview.core.packed"] = packed
 signals = load_module("auroraview.core.signals", ROOT / "python/auroraview/core/signals.py")
 lifecycle = load_module("candidate_lifecycle", ROOT / "python/auroraview/core/mixins/lifecycle.py")
 events = load_module("candidate_events", ROOT / "python/auroraview/core/mixins/events.py")
-api = load_module("candidate_api", ROOT / "python/auroraview/core/mixins/api.py")
+api = load_module("auroraview.core.mixins.api", ROOT / "python/auroraview/core/mixins/api.py")
 content = load_module("candidate_content", ROOT / "python/auroraview/core/mixins/content.py")
 hosted = load_module("candidate_hosted", ROOT / "python/auroraview/hosted.py")
 
@@ -85,6 +90,12 @@ class FakeCore:
 
     def on(self, name, callback):
         self.handlers[name] = callback
+    def register_api_methods(self, namespace, names):
+        # Source-only boundary: record registration without native dispatch.
+        self.handlers.setdefault("api_methods", []).extend(
+            (namespace, name) for name in names
+        )
+
 
 
 class View(
@@ -136,6 +147,11 @@ class View(
 
     def _command_target(self):
         raise AssertionError("Rejected navigation must not touch any native owner or proxy")
+
+    def create_handler(self, method, func):
+        """Register the binding then create its IPC handler (registration contract)."""
+        self.bind_call(method, func)
+        return self._create_ipc_handler(method, func)
 
 
 class FakeNative:
@@ -211,7 +227,7 @@ class HostedBoundaryTests(unittest.TestCase):
             runtime.poll()
             return {"must_not_deliver": True}
 
-        handler = view._create_ipc_handler("api.operation", operation)
+        handler = view.create_handler("api.operation", operation)
         handler({"id": "old-call"})
         queue.pop()()
         self.assertTrue(view.closed)
@@ -244,7 +260,7 @@ class HostedBoundaryTests(unittest.TestCase):
         effects = []
         observations = []
         view.set_call_dispatcher(held.append)
-        view._create_ipc_handler("api.mutate", lambda: effects.append("api"))({"id": "old"})
+        view.create_handler("api.mutate", lambda: effects.append("api"))({"id": "old"})
         view.register_callback("event", lambda value: effects.append("event"))
         event = view._event_handlers["event"][0]
 
@@ -291,7 +307,7 @@ class HostedBoundaryTests(unittest.TestCase):
             observations = []
             errors = []
             view.set_call_dispatcher(held.append)
-            view._create_ipc_handler("api.mutate", lambda: effects.append("api"))({"id": "old"})
+            view.create_handler("api.mutate", lambda: effects.append("api"))({"id": "old"})
             view.register_callback("event", lambda value: effects.append("event"))
             event = view._event_handlers["event"][0]
 
@@ -335,7 +351,7 @@ class HostedBoundaryTests(unittest.TestCase):
         self.runtime(view)
         held = []
         view.set_call_dispatcher(held.append)
-        handler = view._create_ipc_handler("api.mutate", lambda: self.fail("stale mutation"))
+        handler = view.create_handler("api.mutate", lambda: self.fail("stale mutation"))
         view._core.state[0] = False
         handler({"id": "late"})
         self.assertEqual(held, [])
@@ -405,7 +421,7 @@ class HostedBoundaryTests(unittest.TestCase):
 
         view.signals.closed.connect(Finalizer())
         view.emit = lambda event, payload: view.request_close()
-        view._create_ipc_handler("api.result", lambda: 42)({"id": "result"})
+        view.create_handler("api.result", lambda: 42)({"id": "result"})
         held.pop()()
         self.assertEqual(observed, [False])
         self.assertTrue(view.closed)
@@ -416,7 +432,7 @@ class HostedBoundaryTests(unittest.TestCase):
         mutations = []
         observations = []
         view.set_call_dispatcher(held.append)
-        view._create_ipc_handler("api.mutate", lambda: mutations.append(True))({"id": "old"})
+        view.create_handler("api.mutate", lambda: mutations.append(True))({"id": "old"})
 
         class Finalizer:
             def __call__(self, *args):

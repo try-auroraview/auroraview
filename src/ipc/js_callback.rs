@@ -116,7 +116,12 @@ impl JsCallbackManager {
 
     /// Register without dropping a rejected or replaced Python object under a lock.
     #[cfg(feature = "python-bindings")]
-    pub fn register_callback_with_timeout(&self, id: u64, callback: Py<PyAny>, timeout_ms: u64) -> bool {
+    pub fn register_callback_with_timeout(
+        &self,
+        id: u64,
+        callback: Py<PyAny>,
+        timeout_ms: u64,
+    ) -> bool {
         // A retained window that is closing must not admit new callbacks.
         if self
             .retained_control
@@ -125,8 +130,15 @@ impl JsCallbackManager {
         {
             return false;
         }
-        let entry = CallbackEntry { callback, created_at: Instant::now(), timeout_ms };
-        let mut state = self.pending_callbacks.lock().unwrap_or_else(|error| error.into_inner());
+        let entry = CallbackEntry {
+            callback,
+            created_at: Instant::now(),
+            timeout_ms,
+        };
+        let mut state = self
+            .pending_callbacks
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         if state.closed {
             drop(state);
             drop(entry);
@@ -190,7 +202,6 @@ impl JsCallbackManager {
             return Err(error);
         }
         Ok(())
-    }
     }
 
     /// Complete a callback with the result

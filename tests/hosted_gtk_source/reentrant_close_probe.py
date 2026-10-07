@@ -53,8 +53,11 @@ def main():
         package = types.ModuleType(name)
         package.__path__ = []
         sys.modules[name] = package
+    packed = types.ModuleType("auroraview.core.packed")
+    packed.is_packed_mode = lambda: False
+    sys.modules["auroraview.core.packed"] = packed
     signals = load("auroraview.core.signals", pyroot / "core/signals.py")
-    api = load("review_api", pyroot / "core/mixins/api.py")
+    api = load("auroraview.core.mixins.api", pyroot / "core/mixins/api.py")
     events = load("review_events", pyroot / "core/mixins/events.py")
     lifecycle = load("review_lifecycle", pyroot / "core/mixins/lifecycle.py")
     hosted = load("review_hosted", pyroot / "hosted.py")
@@ -102,6 +105,9 @@ def main():
             self.close_requests += 1
             self.admission[0] = False
 
+        def register_api_methods(self, namespace, names):
+            pass
+
     class View(
         lifecycle.WebViewLifecycleMixin,
         api.WebViewApiMixin,
@@ -142,9 +148,11 @@ def main():
         mutations = []
         observations = []
         view.set_call_dispatcher(held.append)
-        handler = view._create_ipc_handler(
-            "api.mutate", lambda: mutations.append("stale queued mutation")
-        )
+        mutate = lambda: mutations.append("stale queued mutation")
+        # Register directly: this source-only probe intentionally has no native
+        # Core, and main's bind_call now requires one for owner-thread bounds.
+        view._bound_functions["api.mutate"] = mutate
+        handler = view._create_ipc_handler("api.mutate", mutate)
         handler({"id": name})
         assert len(held) == 1
 

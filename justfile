@@ -37,8 +37,6 @@ build-runtime-sidecar:
 smoke-runtime-sidecar executable:
     vx uv run --no-project --python "{{host_test_python}}" scripts/smoke_runtime_sidecar.py --sidecar "{{executable}}"
 
-windows_rust_target := "x86_64-pc-windows-msvc"
-
 # Default recipe to display help
 default:
     @vx just --list
@@ -361,6 +359,7 @@ lint-blender-loading-probe:
 [windows]
 measure-blender-loading-probe blender *ARGS:
     vx uv run --no-sync python examples/blender_loading_probe/measure.py "{{blender}}" {{ARGS}}
+
 # Run all tests
 [unix]
 test:
@@ -482,6 +481,7 @@ test-retained-python:
 
 test-retained-native:
     $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"; vx uv run python tests/python/run_retained_tests.py tests/python/integration/test_retained_window_native.py
+
 # Test Python unit tests without slow markers
 test-python-unit-fast:
     @echo "Running fast Python unit tests..."
@@ -609,6 +609,7 @@ test-plugins:
 [windows]
 test-window-background:
     vx cargo test --locked --target "{{windows_rust_target}}" -p auroraview-core --test window_background_tests
+
 # Test auroraview-core crate (depends on signals, plugins)
 test-core:
     @echo "Testing auroraview-core..."
@@ -620,9 +621,6 @@ test-pack:
     @echo "Testing auroraview-pack..."
     vx cargo test --locked -p auroraview-pack --features cli
     vx cargo clippy --locked -p auroraview-pack --features cli -- -D warnings
-
-    vx cargo test -p auroraview-pack
-    vx cargo clippy -p auroraview-pack -- -D warnings
 
 # Test auroraview-cli crate (depends on core, pack)
 test-cli:
@@ -806,6 +804,7 @@ ci-docs-rust: ci-assets-build
 ci-docs-rust-msrv: ci-assets-build
     RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" "${AURORAVIEW_CI_RUSTUP:?set by the PR MSRV toolchain verification step}" run {{rust_msrv}} cargo test --doc
     RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" RUSTDOCFLAGS="-D warnings" "${AURORAVIEW_CI_RUSTUP:?set by the PR MSRV toolchain verification step}" run {{rust_msrv}} cargo doc --no-deps --document-private-items
+
 [unix]
 ci-cli-build TARGET:
     @echo "Building CLI for target {{TARGET}}..."
@@ -869,6 +868,7 @@ ci-rust-coverage-lcov: llvm-cov-install nextest-install
 ci-rust-coverage-lcov-msrv:
     RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" "${AURORAVIEW_CI_RUSTUP:?set by the PR MSRV toolchain verification step}" run {{rust_msrv}} cargo llvm-cov nextest --no-report --features "test-helpers" --config-file .config/nextest.toml --profile ci --tests
     RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" "${AURORAVIEW_CI_RUSTUP:?set by the PR MSRV toolchain verification step}" run {{rust_msrv}} cargo llvm-cov report --lcov --output-path rust-coverage.lcov
+
 [windows]
 ci-rust-coverage-lcov:
     @echo "Rust lcov coverage is only generated on Linux CI."
@@ -1423,8 +1423,6 @@ sdk-test-e2e: sdk-playwright-install sdk-build
     @ln -sfn "{{justfile_directory()}}/packages/auroraview-sdk/dist" \
              "{{justfile_directory()}}/packages/auroraview-sdk/tests/e2e/test-app/dist"
     cd packages/auroraview-sdk; vx node@22 node_modules/@playwright/test/cli.js test
-
-    cd packages/auroraview-sdk; vx bun run test:e2e
     @echo "[OK] SDK E2E tests passed!"
 
 [windows]
@@ -1433,8 +1431,6 @@ sdk-test-e2e: sdk-playwright-install sdk-build
     # E2E test HTML imports from /dist/index.js; npx serve roots at test-app/
     if (!(Test-Path "packages/auroraview-sdk/tests/e2e/test-app/dist")) { cmd /c mklink /D "packages\auroraview-sdk\tests\e2e\test-app\dist" "{{justfile_directory()}}\packages\auroraview-sdk\dist" }
     cd packages/auroraview-sdk; vx node@22 node_modules/@playwright/test/cli.js test
-
-    cd packages/auroraview-sdk; vx bun run test:e2e
     @echo "[OK] SDK E2E tests passed!"
 
 # Run all SDK tests (unit + E2E)
@@ -1446,16 +1442,6 @@ sdk-test-all: sdk-test sdk-test-e2e
 [windows]
 sdk-test-all: sdk-test sdk-test-e2e
     @echo "Running all SDK tests..."
-
-sdk-test-all: sdk-playwright-install
-    @echo "Running all SDK tests..."
-    cd packages/auroraview-sdk; vx bun run test:all
-    @echo "[OK] All SDK tests passed!"
-
-[windows]
-sdk-test-all: sdk-playwright-install
-    @echo "Running all SDK tests..."
-    cd packages/auroraview-sdk; vx bun run test:all
     @echo "[OK] All SDK tests passed!"
 
 # Run SDK type check
@@ -2026,8 +2012,6 @@ docs-build: docs-install docs-generate-examples docs-python-api
     cp assets/brand/auroraview-appicon.svg docs/public/logo.svg || true
     cp assets/brand/auroraview-favicon.svg docs/public/favicon.svg || true
     cp assets/icons/auroraview.ico docs/public/favicon.ico || true
-
-    cp assets/icons/auroraview-logo-text.png docs/public/logo.png || echo "Logo not found, using placeholder"
     cd docs; vx bun run build
     @echo "[OK] Documentation built in docs/.vitepress/dist/"
 
@@ -2039,8 +2023,6 @@ docs-build: docs-install docs-generate-examples docs-python-api
     if (Test-Path "assets/brand/auroraview-appicon.svg") { Copy-Item "assets/brand/auroraview-appicon.svg" "docs/public/logo.svg" -Force }
     if (Test-Path "assets/brand/auroraview-favicon.svg") { Copy-Item "assets/brand/auroraview-favicon.svg" "docs/public/favicon.svg" -Force }
     if (Test-Path "assets/icons/auroraview.ico") { Copy-Item "assets/icons/auroraview.ico" "docs/public/favicon.ico" -Force }
-
-    if (Test-Path "assets/icons/auroraview-logo-text.png") { Copy-Item "assets/icons/auroraview-logo-text.png" "docs/public/logo.png" -Force } else { Write-Host "Logo not found, using placeholder" }
     cd docs; vx bun run build
     @echo "[OK] Documentation built in docs/.vitepress/dist/"
 
@@ -2064,13 +2046,6 @@ docs-clean:
     rm -rf docs/.vitepress/dist docs/.vitepress/cache docs/node_modules docs/api/python-gen .docs-venv
     @echo "[OK] Documentation artifacts cleaned!"
 
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# (Removed) MCP Server Commands
-#
-# The standalone Python `auroraview-mcp` package was retired in favour of the
-# Rust `crates/auroraview-mcp` adapter + `dcc-mcp-core`'s gateway. See #364.
-# ═══════════════════════════════════════════════════════════════════════════════
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Assets Commands (Frontend Assets for Rust Crates)
@@ -2407,39 +2382,22 @@ verify-standalone-client EXE:
 test-qt-owner QT_PACKAGE="PySide6":
     vx uv run --no-project --with pytest --with pytest-timeout --with pytest-asyncio --with qtpy --with "{{QT_PACKAGE}}" python scripts/run_qt_owner_tests.py
 
-# Private opt-in candidate. Does not change published Linux capabilities.
-[linux]
-install-hosted-gtk-hakari: prepare-hosted-gtk-test-rust
-    vx rustup run 1.95.0 cargo install cargo-hakari --locked --version 0.9.39
-    vx cargo hakari --version
 
-[linux]
-prepare-hosted-gtk-hakari:
-    vx cargo hakari --version
-    vx just hakari-sync
-    vx just hakari-check
+# ===== Opt-in hosted GTK prototype recipes (PR-specific) =====
 
 [linux]
 build-hosted-gtk: assets-build sdk-build-assets
     vx uv run maturin build --features "ext-module,python-bindings,abi3-py38,experimental-hosted-gtk" --out dist/hosted-gtk
-
-[linux]
-test-hosted-gtk-queue:
-    vx rustup run 1.95.0 cargo test --test hosted_gtk_queue --features "experimental-hosted-gtk,test-helpers"
-
-# Process deadline makes a finalizer-reentry deadlock an observable test failure.
-[linux]
-test-hosted-gtk-source:
-    timeout 60s vx rustup run 1.95.0 cargo test --test hosted_gtk_queue --test hosted_gtk_callbacks --test hosted_gtk_pump --features "experimental-hosted-gtk,test-helpers"
 
 # CI preparation is separate from the deadlock-sensitive execution deadline.
 [linux]
 compile-hosted-gtk-source: assets-build sdk-build-assets
     vx rustup run 1.95.0 cargo test --no-run --test hosted_gtk_queue --test hosted_gtk_callbacks --test hosted_gtk_pump --features "experimental-hosted-gtk,test-helpers"
 
+# Run before selecting the development compiler so formatting stays on the MSRV.
 [linux]
-test-hosted-gtk-python-source:
-    vx python -m unittest discover -s tests/hosted_gtk_source -p 'test_*.py' -v
+format-check-hosted-gtk-source:
+    vx rustup run 1.90.0 cargo fmt --all -- --check
 
 [linux]
 hosted-gtk-toolchain-info lane="production":
@@ -2448,14 +2406,17 @@ hosted-gtk-toolchain-info lane="production":
     vx just --version
     vx python -c "import sys; assert sys.version_info[:3] == (3, 11, 15)"
 
+# Private opt-in candidate. Does not change published Linux capabilities.
 [linux]
-test-hosted-gtk-feature-off:
-    vx rustup run 1.95.0 cargo test --test ipc_message_queue_integration --test ipc_json_integration --test lifecycle_integration --features "test-helpers"
+install-hosted-gtk-hakari: prepare-hosted-gtk-test-rust
+    if ! vx cargo hakari --version 2>/dev/null | grep -Fx "cargo-hakari 0.9.39"; then vx rustup run 1.95.0 cargo install cargo-hakari --locked --version 0.9.39 --force; fi
+    vx cargo hakari --version
 
-# This focused suite has no Qt fixtures; keep other pytest plugins enabled.
 [linux]
-test-hosted-gtk-python-regression:
-    vx uv run --no-sync pytest -p no:pytest-qt tests/hosted_gtk_source/test_close_admission.py tests/python/unit/test_api_binding.py tests/python/unit/test_host_rpc_dispatch.py tests/python/unit/test_webview_close.py tests/python/unit/test_webview_host_lifecycle.py tests/python/unit/test_lifecycle_dispatch.py tests/python/unit/test_event_cancellation.py -v --tb=short --timeout=60 --junitxml=hosted-gtk-evidence/python-regression.xml
+install-hosted-gtk-test-wheel:
+    vx python scripts/verify_hosted_gtk_wheel.py
+    vx uv pip install --no-deps --force-reinstall dist/hosted-gtk/*.whl
+    vx uv run --no-sync python scripts/verify_hosted_gtk_wheel.py --installed
 
 [linux]
 lint-hosted-gtk-source:
@@ -2464,50 +2425,15 @@ lint-hosted-gtk-source:
     vx uv run --no-sync ruff check tests/hosted_gtk_source scripts/verify_hosted_gtk_wheel.py scripts/ci/pin_hosted_gtk_rust.py scripts/ci/pin_hosted_gtk_python.py
     vx uv run --no-sync ruff format --check tests/hosted_gtk_source scripts/verify_hosted_gtk_wheel.py scripts/ci/pin_hosted_gtk_rust.py scripts/ci/pin_hosted_gtk_python.py
 
-# Run before selecting the development compiler so formatting stays on the MSRV.
-[linux]
-format-check-hosted-gtk-source:
-    vx rustup run 1.90.0 cargo fmt --all -- --check
-
-# Keep build preparation separate from compilation and use the exact built wheel.
-[linux]
-prepare-hosted-gtk-source:
-    vx uv sync --group dev --group test --no-install-project
-
-[linux]
-install-hosted-gtk-test-wheel:
-    vx python scripts/verify_hosted_gtk_wheel.py
-    vx uv pip install --no-deps --force-reinstall dist/hosted-gtk/*.whl
-    vx uv run --no-sync python scripts/verify_hosted_gtk_wheel.py --installed
-
-# vx's rust provider installs rustup; choose the project compiler explicitly.
-[linux]
-prepare-hosted-gtk-rust:
-    vx rustup toolchain install 1.90.0 --profile minimal --component rustfmt --component clippy
-    vx rustup default 1.90.0
-
-# The newer compiler is only for existing dev-dependencies in tests and clippy.
-[linux]
-prepare-hosted-gtk-test-rust:
-    vx rustup toolchain install 1.95.0 --profile minimal --component rustfmt --component clippy
-
-# CI-only selection and receipts; ordinary local wheel builds need no receipt.
-[linux]
-pin-hosted-gtk-rust-environment lane="production":
-    vx python scripts/ci/pin_hosted_gtk_rust.py {{lane}}
-
-[linux]
-verify-hosted-gtk-wheel-environment:
-    vx uv run --no-sync python scripts/ci/pin_hosted_gtk_rust.py production --verify-environment
-
 # CI-only Python embedding paths; run after the production wheel has been built.
 [linux]
 pin-hosted-gtk-python-environment:
     vx python scripts/ci/pin_hosted_gtk_python.py
 
+# CI-only selection and receipts; ordinary local wheel builds need no receipt.
 [linux]
-verify-hosted-gtk-python-environment:
-    vx python scripts/ci/pin_hosted_gtk_python.py --verify-environment
+pin-hosted-gtk-rust-environment lane="production":
+    vx python scripts/ci/pin_hosted_gtk_rust.py {{lane}}
 
 # One disposable foreground Blender process; no default Linux adapter enablement.
 [linux]
@@ -2524,6 +2450,57 @@ prepare-blender-hosted-e2e:
     vx python -m py_compile scripts/ci/blender_hosted_e2e.py
 
 [linux]
+prepare-hosted-gtk-hakari:
+    vx cargo hakari --version
+    vx just hakari-sync
+    vx just hakari-check
+
+# vx's rust provider installs rustup; choose the project compiler explicitly.
+[linux]
+prepare-hosted-gtk-rust:
+    vx rustup toolchain install 1.90.0 --profile minimal --component rustfmt --component clippy
+    vx rustup default 1.90.0
+
+# Keep build preparation separate from compilation and use the exact built wheel.
+[linux]
+prepare-hosted-gtk-source:
+    vx uv sync --group dev --group test --no-install-project
+
+# The newer compiler is only for existing dev-dependencies in tests and clippy.
+[linux]
+prepare-hosted-gtk-test-rust:
+    vx rustup toolchain install 1.95.0 --profile minimal --component rustfmt --component clippy
+
+[linux]
 test-blender-hosted-e2e:
     timeout --signal=TERM --kill-after=10s 150s dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1600x900x24" bash scripts/ci/run_blender_hosted_e2e.sh "$PWD/.ci/blender/blender" "$PWD/.ci/blender-test-site" "$(find "$PWD/dist/hosted-gtk" -maxdepth 1 -name '*.whl' -print -quit)" "$PWD/blender-hosted-evidence"
 
+[linux]
+test-hosted-gtk-feature-off:
+    vx rustup run 1.95.0 cargo test --test ipc_message_queue_integration --test ipc_json_integration --test lifecycle_integration --features "test-helpers"
+
+# This focused suite has no Qt fixtures; keep other pytest plugins enabled.
+[linux]
+test-hosted-gtk-python-regression:
+    vx uv run --no-sync pytest -p no:pytest-qt tests/hosted_gtk_source/test_close_admission.py tests/python/unit/test_api_binding.py tests/python/unit/test_host_rpc_dispatch.py tests/python/unit/test_webview_close.py tests/python/unit/test_webview_host_lifecycle.py tests/python/unit/test_lifecycle_dispatch.py tests/python/unit/test_event_cancellation.py -v --tb=short --timeout=60 --junitxml=hosted-gtk-evidence/python-regression.xml
+
+[linux]
+test-hosted-gtk-python-source:
+    vx python -m unittest discover -s tests/hosted_gtk_source -p 'test_*.py' -v
+
+[linux]
+test-hosted-gtk-queue:
+    vx rustup run 1.95.0 cargo test --test hosted_gtk_queue --features "experimental-hosted-gtk,test-helpers"
+
+# Process deadline makes a finalizer-reentry deadlock an observable test failure.
+[linux]
+test-hosted-gtk-source:
+    timeout 60s vx rustup run 1.95.0 cargo test --test hosted_gtk_queue --test hosted_gtk_callbacks --test hosted_gtk_pump --features "experimental-hosted-gtk,test-helpers"
+
+[linux]
+verify-hosted-gtk-python-environment:
+    vx python scripts/ci/pin_hosted_gtk_python.py --verify-environment
+
+[linux]
+verify-hosted-gtk-wheel-environment:
+    vx uv run --no-sync python scripts/ci/pin_hosted_gtk_rust.py production --verify-environment
