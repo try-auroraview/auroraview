@@ -490,6 +490,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Setup vx helpers
+        uses: loonghao/vx@vx-v0.9.33
+        with:
+          version: '0.9.33'
+          github-token: ${{ github.token }}
+          tools: 'just bun'
+          cache: 'false'
+
       - name: Vendor SDK inject assets
         run: vx just sdk-assets
 
@@ -1514,7 +1522,6 @@ jobs:
           echo "### 🔍 Change Detection" >> $GITHUB_STEP_SUMMARY
           echo "- Rust: ${{ needs.path-filter.outputs.rust }}" >> $GITHUB_STEP_SUMMARY
           echo "- Python: ${{ needs.path-filter.outputs.python }}" >> $GITHUB_STEP_SUMMARY
-          echo "- SDK: ${{ needs.path-filter.outputs.sdk }}" >> $GITHUB_STEP_SUMMARY
           echo "- Gallery: ${{ needs.path-filter.outputs.gallery }}" >> $GITHUB_STEP_SUMMARY
           echo "- Docs: ${{ needs.path-filter.outputs.docs }}" >> $GITHUB_STEP_SUMMARY
           echo "- CI: ${{ needs.path-filter.outputs.ci }}" >> $GITHUB_STEP_SUMMARY
