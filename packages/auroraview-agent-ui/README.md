@@ -26,6 +26,11 @@ owns session selection, authentication, transport, DCC target binding, and
 preview rendering. The label props support localization. Override
 `--av-agent-*` variables to match the host's colors and pane widths.
 
+Pass `targets` on `AgentThread` to enable the `@` button and typing shortcut. Items have a stable
+ID, a display label, optional detail, and search keywords. The menu uses
+assistant-ui's composer trigger for search, keyboard navigation, and selection.
+The caller owns the selected ID and decides how it is sent to the backend.
+
 The avatar accepts an `open-bot-avatar:<preset>` selector, a validated Open Bot
 Avatar JSON definition, a short text avatar, or a web image URL. Presets and
 JSON render locally. Avatar definitions can be created in the
