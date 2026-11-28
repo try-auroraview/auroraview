@@ -4,6 +4,7 @@ import { ComposerPrimitive, unstable_useTriggerPopoverRootContext, useAui, type 
 export interface AgentTarget {
   id: string;
   label: string;
+  badge?: string;
   detail?: string;
   keywords?: readonly string[];
 }
@@ -60,7 +61,8 @@ export function ComposerTarget({ items, selectedId, onSelect, clearLabel, unavai
   const target = items.find(({ id }) => id === selectedId);
   return <div className="av-agent-mention-chip">
     <span aria-hidden="true">@</span>
-    <span title={target?.detail}>{target?.label ?? unavailableLabel ?? "Target unavailable"}</span>
+    <span title={target?.label}>{target?.label ?? unavailableLabel ?? "Target unavailable"}</span>
+    {target?.badge && <span className="av-agent-target-badge">{target.badge}</span>}
     {target?.detail && <small title={target.detail}>{target.detail}</small>}
     <button type="button" aria-label={clearLabel ?? "Clear target"} onClick={() => onSelect()}>
       <span aria-hidden="true">×</span>
@@ -69,14 +71,15 @@ export function ComposerTarget({ items, selectedId, onSelect, clearLabel, unavai
 }
 
 export function ComposerTargetMenu({ items, onSelect, label, emptyLabel }: AgentComposerTargets) {
+  const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const adapter = useMemo<TriggerAdapter>(() => ({
     categories: () => [],
     categoryItems: () => [],
     search(query) {
       const words = query.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
       return items
-        .filter(({ label, detail, keywords }) => {
-          const haystack = [label, detail, ...(keywords ?? [])].join(" ").toLocaleLowerCase();
+        .filter(({ label, badge, detail, keywords }) => {
+          const haystack = [label, badge, detail, ...(keywords ?? [])].join(" ").toLocaleLowerCase();
           return words.every((word) => haystack.includes(word));
         })
         .slice(0, 12)
@@ -92,7 +95,10 @@ export function ComposerTargetMenu({ items, onSelect, label, emptyLabel }: Agent
         <div className="av-agent-mention-heading" aria-hidden="true">{label ?? "Choose a target"}</div>
         {matches.length ? matches.map((item) => <ComposerPrimitive.TriggerPopoverItem item={item} key={item.id}
           className="av-agent-mention-option" onMouseDown={(event) => event.preventDefault()}>
-          <span>{item.label}</span>
+          <div className="av-agent-mention-title">
+            <span title={item.label}>{item.label}</span>
+            {byId.get(item.id)?.badge && <span className="av-agent-target-badge">{byId.get(item.id)?.badge}</span>}
+          </div>
           {item.description && <small>{item.description}</small>}
         </ComposerPrimitive.TriggerPopoverItem>)
         : <p className="av-agent-mention-empty" role="status">{emptyLabel ?? "No matching targets"}</p>}

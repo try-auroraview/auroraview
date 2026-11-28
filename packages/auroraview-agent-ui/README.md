@@ -27,7 +27,7 @@ preview rendering. The label props support localization. Override
 `--av-agent-*` variables to match the host's colors and pane widths.
 
 Pass `targets` on `AgentThread` to enable the `@` button and typing shortcut. Items have a stable
-ID, a display label, optional detail, and search keywords. The menu uses
+ID, a display label, an optional badge and detail, and search keywords. The menu uses
 assistant-ui's composer trigger for search, keyboard navigation, and selection.
 The caller owns the selected ID and decides how it is sent to the backend.
 

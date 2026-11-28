@@ -115,6 +115,21 @@
   cursor: pointer;
 }
 .av-agent-mention-option[data-highlighted] { background: var(--av-agent-user-bg, #252e27); }
+.av-agent-mention-title {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  min-width: 0;
+}
+.av-agent-target-badge {
+  flex: none;
+  border: 1px solid var(--av-agent-border, #394241);
+  border-radius: .3rem;
+  padding: .08rem .28rem;
+  color: var(--av-agent-muted, #98a19f);
+  font-size: .7rem;
+  white-space: nowrap;
+}
 .av-agent-mention-heading {
   padding: .35rem .6rem .45rem;
   color: var(--av-agent-muted, #98a19f);
