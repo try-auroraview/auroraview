@@ -1,0 +1,40 @@
+{
+  "name": "@auroraview/agent-ui",
+  "version": "0.1.0",
+  "description": "React workspace for agent chat, conversation history, and host previews.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/try-auroraview/auroraview.git",
+    "directory": "packages/auroraview-agent-ui"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles.css": "./src/styles.css"
+  },
+  "files": ["dist", "src/styles.css"],
+  "sideEffects": ["**/*.css"],
+  "scripts": {
+    "build": "node node_modules/typescript/bin/tsc -p tsconfig.json",
+    "prepack": "npm run build"
+  },
+  "engines": { "node": ">=22.12" },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "@assistant-ui/react": "0.15.38",
+    "@lobehub/streamdown": "1.4.7",
+    "open-bot-avatar": "0.5.2"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}
