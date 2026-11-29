@@ -1,4 +1,8 @@
-"""Embed an existing CueMesh Chat endpoint using AuroraView's host surfaces."""
+"""Embed an existing CueMesh Chat endpoint using AuroraView's host surfaces.
+
+The reusable React components live at
+https://github.com/try-auroraview/auroraview-agent-ui.
+"""
 
 import os
 from pathlib import Path
