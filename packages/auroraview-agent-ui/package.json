@@ -16,13 +16,21 @@
     },
     "./styles.css": "./src/styles.css"
   },
-  "files": ["dist", "src/styles.css"],
-  "sideEffects": ["**/*.css"],
+  "files": [
+    "dist",
+    "src/styles.css"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "build": "node node_modules/typescript/bin/tsc -p tsconfig.json",
+    "build:registry": "shadcn build registry.json --output dist/registry",
     "prepack": "npm run build"
   },
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
@@ -30,11 +38,14 @@
   "dependencies": {
     "@assistant-ui/react": "0.15.38",
     "@lobehub/streamdown": "1.4.7",
-    "open-bot-avatar": "0.5.2"
+    "@mcp-ui/client": "7.1.1",
+    "open-bot-avatar": "0.5.2",
+    "react-resizable-panels": "4.27.0"
   },
   "devDependencies": {
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "shadcn": "4.23.1",
     "typescript": "7.0.2"
   }
 }

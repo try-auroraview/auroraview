@@ -1,0 +1,31 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "auroraview",
+  "homepage": "https://github.com/try-auroraview/auroraview",
+  "items": [
+    {
+      "name": "agent-workspace",
+      "type": "registry:block",
+      "title": "AuroraView Agent Workspace",
+      "description": "Assistant UI chat, history, and a resizable preview for desktop and DCC hosts.",
+      "dependencies": [
+        "@assistant-ui/react@0.15.38",
+        "@lobehub/streamdown@1.4.7",
+        "@mcp-ui/client@7.1.1",
+        "open-bot-avatar@0.5.2",
+        "react-resizable-panels@4.27.0"
+      ],
+      "files": [
+        { "path": "src/workspace.tsx", "type": "registry:component", "target": "@components/agent-workspace/workspace.tsx" },
+        { "path": "src/thread.tsx", "type": "registry:component", "target": "@components/agent-workspace/thread.tsx" },
+        { "path": "src/composer-targets.tsx", "type": "registry:component", "target": "@components/agent-workspace/composer-targets.tsx" },
+        { "path": "src/avatar.tsx", "type": "registry:component", "target": "@components/agent-workspace/avatar.tsx" },
+        { "path": "src/mcp-app.tsx", "type": "registry:component", "target": "@components/agent-workspace/mcp-app.tsx" },
+        { "path": "src/index.ts", "type": "registry:file", "target": "@components/agent-workspace/index.ts" },
+        { "path": "src/styles.css", "type": "registry:file", "target": "@components/agent-workspace/styles.css" },
+        { "path": "LICENSE", "type": "registry:file", "target": "@components/agent-workspace/LICENSE" }
+      ],
+      "docs": "Import styles.css from the installed agent-workspace directory. The host owns the agent transport and provides the history and preview panes."
+    }
+  ]
+}

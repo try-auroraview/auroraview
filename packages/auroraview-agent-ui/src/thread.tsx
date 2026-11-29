@@ -1,3 +1,5 @@
+"use client";
+
 import { createContext, lazy, Suspense, useContext, useMemo, useRef, type ComponentProps, type ReactNode } from "react";
 import {
   ActionBarPrimitive, AssistantRuntimeProvider, ComposerPrimitive,
@@ -47,7 +49,11 @@ const english: ThreadLabels = {
   latest: "Jump to latest",
 };
 
-const Presentation = createContext<{ author?: ReactNode; formatTime?: (date: Date) => string }>({});
+const Presentation = createContext<{
+  author?: ReactNode;
+  formatTime?: (date: Date) => string;
+  renderAssistantExtension?: (messageId: string) => ReactNode;
+}>({});
 
 export interface AgentThreadProps {
   messages: readonly AgentMessage[];
@@ -59,6 +65,7 @@ export interface AgentThreadProps {
   targets?: AgentComposerTargets;
   emptyState?: ReactNode;
   assistantIdentity?: ReactNode;
+  renderAssistantExtension?: (messageId: string) => ReactNode;
   formatTime?: (date: Date) => string;
   status?: ReactNode;
   inputId?: string;
@@ -91,7 +98,8 @@ function ReplyText({ text }: { text: string }) {
 }
 
 function AssistantMessage({ waiting, copy }: Pick<ThreadLabels, "waiting" | "copy">) {
-  const { author } = useContext(Presentation);
+  const { author, renderAssistantExtension } = useContext(Presentation);
+  const messageId = useAuiState((state) => state.message.id);
   const running = useAuiState((state) => state.message.status?.type === "running");
   const hasText = useAuiState((state) => state.message.content.some((part) => part.type === "text" && part.text.length > 0));
   return <MessagePrimitive.Root className="av-agent-assistant">
@@ -103,6 +111,7 @@ function AssistantMessage({ waiting, copy }: Pick<ThreadLabels, "waiting" | "cop
         <button type="button" className="av-agent-secondary">{copy}</button>
       </ActionBarPrimitive.Copy>
     </ActionBarPrimitive.Root>
+    {!running && renderAssistantExtension?.(messageId)}
   </MessagePrimitive.Root>;
 }
 
@@ -123,7 +132,7 @@ function ThreadSend({ id, label, enabled }: { id?: string; label: string; enable
 
 export function AgentThread({
   messages, pending, enabled, onSend, onCancel, controls, targets, emptyState,
-  assistantIdentity, formatTime, status, inputId, sendId, labels,
+  assistantIdentity, formatTime, renderAssistantExtension, status, inputId, sendId, labels,
 }: AgentThreadProps) {
   const text = { ...english, ...labels };
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -161,7 +170,7 @@ export function AgentThread({
     onCancel,
   });
 
-  return <Presentation.Provider value={{ author: assistantIdentity, formatTime }}>
+  return <Presentation.Provider value={{ author: assistantIdentity, formatTime, renderAssistantExtension }}>
     <AssistantRuntimeProvider runtime={runtime}>
     <ThreadPrimitive.Root className="av-agent-thread">
       <ThreadPrimitive.Viewport className="av-agent-viewport" aria-label={text.history} autoScroll>
