@@ -23,10 +23,6 @@ members = [
     "crates/auroraview-downloads",
     "crates/auroraview-settings",
     "crates/auroraview-notifications",
-    # AI Agent integration
-    "crates/auroraview-ai-agent",
-    # MCP Server (Model Context Protocol)
-    "crates/auroraview-mcp",
     # UE integration (Unreal Engine)
     "crates/auroraview-ue",
     # Frontend assets (Vite build)
@@ -213,7 +209,6 @@ webview2-com = { version = "0.39", optional = true }
 criterion = "0.8"
 tempfile = "3.14"
 rstest = "0.26"
-auroraview-mcp = { path = "crates/auroraview-mcp" }
 test-case = "3.3"
 proptest = "1.11"
 mockall = "0.14"
