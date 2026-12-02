@@ -775,7 +775,7 @@ jobs:
   # =============================================================================
   python-tests:
     name: Python ${{ matrix.python-version }} (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 15
     needs: [path-filter, quick-checks, pre-build]
     if: |
@@ -1141,7 +1141,7 @@ jobs:
   # =============================================================================
   gallery-e2e:
     name: Gallery E2E Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [path-filter, sdk-build, gallery-frontend]
     if: |
