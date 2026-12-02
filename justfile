@@ -23,6 +23,68 @@ windows_rust_target := "x86_64-pc-windows-msvc"
 default:
     @vx just --list
 
+# Check canonical repository links without building or installing dependencies.
+check-repository-links:
+    vx python scripts/check_repository_links.py
+
+# Pure source routing contracts: no optional DCC-MCP/native runtime required.
+test-dcc-mcp-routing python_version="3.11":
+    vx uv run --no-project --python "{{python_version}}" python -m unittest discover -s tests/python/unit -p test_dcc_mcp_view_routing.py -v
+
+lint-dcc-mcp-routing:
+    vx uvx ruff check python/auroraview/dcc_mcp/adapter_registry.py skills/auroraview-webview/scripts/_dispatch.py skills/auroraview-webview/scripts/list_views.py tests/python/unit/test_dcc_mcp_view_routing.py tests/python/integration/test_dcc_mcp_skill_isolation.py tests/python/integration/test_dcc_mcp_tool_invocation.py
+    vx uvx ruff format --check python/auroraview/dcc_mcp/adapter_registry.py skills/auroraview-webview/scripts/_dispatch.py skills/auroraview-webview/scripts/list_views.py tests/python/unit/test_dcc_mcp_view_routing.py tests/python/integration/test_dcc_mcp_skill_isolation.py tests/python/integration/test_dcc_mcp_tool_invocation.py
+
+# Optional integration tests stay independent of GUI/native runtime acceptance.
+test-dcc-mcp:
+    vx uv run --extra dcc-mcp pytest tests/python/unit/test_dcc_mcp_view_routing.py tests/python/unit/test_dcc_mcp_adapter.py tests/python/unit/test_dcc_mcp_host.py tests/python/integration/test_dcc_mcp_registration.py tests/python/integration/test_dcc_mcp_coexistence.py tests/python/integration/test_dcc_mcp_skill_isolation.py tests/python/integration/test_dcc_mcp_tool_invocation.py -v
+
+dcc-mcp-package-check:
+    cd packages/auroraview-dcc-mcp; vx just check
+
+# Prepare pinned GitHub release artifacts using SOURCE_RUN_ID and RELEASE_TAG.
+dcc-mcp-release-prepare:
+    vx uv run --no-project --python 3.11 scripts/ci/dcc_mcp_release.py
+
+# Resume partial PyPI uploads only when existing public files match the receipt.
+dcc-mcp-release-pypi-precheck:
+    vx uv run --no-project --python 3.11 scripts/ci/dcc_mcp_release.py --check-pypi before
+
+# Publication succeeds only after official PyPI serves both selected digests.
+dcc-mcp-release-pypi-readback:
+    vx uv run --no-project --python 3.11 scripts/ci/dcc_mcp_release.py --check-pypi after
+
+# Check the release helper without publishing artifacts.
+dcc-mcp-release-check:
+    vx uvx ruff check --target-version py311 scripts/ci/dcc_mcp_release.py scripts/ci/test_dcc_mcp_release.py
+    vx uvx ruff format --check --target-version py311 scripts/ci/dcc_mcp_release.py scripts/ci/test_dcc_mcp_release.py
+    vx uv run --no-project --python 3.11 -m unittest discover -s scripts/ci -p test_dcc_mcp_release.py -v
+
+dcc-mcp-release-format:
+    vx uvx ruff format --target-version py311 scripts/ci/dcc_mcp_release.py scripts/ci/test_dcc_mcp_release.py
+
+# Validate Gallery release boundaries and failure diagnostics without launching UI.
+gallery-ci-check:
+    vx uvx ruff check --target-version py311 scripts/ci/test_gallery_ci.py scripts/ci/stage_gallery_wheel.py tests/test_gallery_cdp.py
+    vx uvx ruff format --check --target-version py311 scripts/ci/test_gallery_ci.py scripts/ci/stage_gallery_wheel.py tests/test_gallery_cdp.py
+    vx uv run --no-project --python 3.11 --with pytest --with pyyaml -m unittest discover -s scripts/ci -p test_gallery_ci.py -v
+
+# Keep native wheel files beside the source package collected by Gallery pack.
+gallery-ci-stage-wheel wheel_dir:
+    vx uv run --no-project --python 3.11 "{{justfile_directory()}}/scripts/ci/stage_gallery_wheel.py" "{{wheel_dir}}"
+
+# Check workflow scripts and a small real build; requires cargo-mutants and nextest.
+test-mutation-workflow:
+    vx uvx ruff check --target-version py311 scripts/ci/test_mutation_workflow.py scripts/ci/mutation_changed_files.py
+    vx uvx ruff format --check --target-version py311 scripts/ci/test_mutation_workflow.py scripts/ci/mutation_changed_files.py
+    vx --with jq uv run --no-project --python 3.11 --with pyyaml -m unittest discover -s scripts/ci -p test_mutation_workflow.py -v
+
+test-parent-ipc:
+    vx cargo test -p auroraview-core --test parent_ipc_tests
+
+test-webview-factory:
+    vx uv run python -m pytest tests/python/integration/test_webview.py -k test_create_with_auto_show_true -v
+
 
 # ============================================================================
 # Submodule Migration Tasks
@@ -197,6 +259,31 @@ ci-grep:
     vx python scripts/ci/check_capture_file_drop_defaults.py
     @echo "[ci-grep] RFC 0016 Browser-mode capture_file_drop guard..."
     vx python scripts/ci/check_browser_no_drag_drop_capture.py
+    @echo "[ci-grep] host-adapter contract Rust/Python capability parity guard..."
+    vx python scripts/ci/check_contract_capability_parity.py
+
+# Keep Blender's test dependencies separate from the runner's Python environment.
+prepare-blender-test-site wheel site python_version:
+    vx uv pip install --target "{{site}}" --python-version "{{python_version}}" --only-binary :all: "{{wheel}}" pytest pytest-timeout pytest-asyncio
+
+# Pytest must run inside bpy; a sys.executable subprocess is an ordinary Python process.
+# The strict runner rejects missing imports, skipped cases and an empty selection.
+test-blender-host blender site:
+    "{{blender}}" --background --factory-startup --python-exit-code 1 --python scripts/ci/run_blender_tests.py -- --test-site "{{site}}" -- tests/python/integration/test_blender_integration.py -v --tb=short --timeout=60
+
+# Visible Blender probe: additional arguments follow Blender's `--` separator.
+[windows]
+blender-loading-probe blender *ARGS:
+    & "{{blender}}" --factory-startup --python-exit-code 1 --python examples/blender_loading_probe/__init__.py -- {{ARGS}}
+
+lint-blender-loading-probe:
+    vx uvx ruff check examples/blender_loading_probe
+    vx uvx ruff format --check examples/blender_loading_probe
+
+# Use the repo's Python Playwright/CDP integration to measure arbitrary pages.
+[windows]
+measure-blender-loading-probe blender *ARGS:
+    vx uv run --no-sync python examples/blender_loading_probe/measure.py "{{blender}}" {{ARGS}}
 
 # Run all tests
 [unix]
@@ -204,6 +291,7 @@ test:
     @echo "Running CI grep guards (RFC 0016 §5 / RFC 0017 §5)..."
     vx just ci-grep
     @echo "Running workspace crate tests..."
+    vx cargo test -p auroraview-contract
     vx cargo test -p auroraview-core
     vx cargo test -p auroraview-pack
     vx cargo test -p auroraview-cli
@@ -232,6 +320,7 @@ test:
     @echo "Running CI grep guards (RFC 0016 §5 / RFC 0017 §5)..."
     vx just ci-grep
     @echo "Running workspace crate tests..."
+    vx cargo test -p auroraview-contract
     vx cargo test -p auroraview-core
     vx cargo test -p auroraview-pack
     vx cargo test -p auroraview-cli
@@ -254,7 +343,7 @@ test-cov:
 # Run only fast tests (exclude slow tests)
 test-fast:
     @echo "Running fast tests..."
-    vx uvx pytest tests/python/ -v -m "not slow"
+    vx uv run pytest tests/python/ -v -m "not slow"
 
 # Run security audit (check for vulnerabilities in dependencies)
 audit:
@@ -281,6 +370,8 @@ nextest-install:
 # Ensure cargo-llvm-cov is available for local Rust coverage runs
 [unix]
 llvm-cov-install:
+    @echo "Ensuring llvm-tools-preview Rust component..."
+    vx rustup component add llvm-tools-preview
     @if vx cargo llvm-cov --version >/dev/null 2>&1; then \
         echo "cargo-llvm-cov already available"; \
     else \
@@ -303,6 +394,18 @@ test-rust-fast: nextest-install
 test-rust-fast:
     @echo "Skipping cargo-nextest integration path on Windows due to abi3/PyO3 DLL constraints."
     @echo "Use Linux CI for full Rust integration coverage."
+
+# Run the retained-window control and native tests explicitly on Windows.
+[windows]
+test-retained-window:
+    $env:PYO3_PYTHON = (vx python -c "import sys; print(sys.executable)")
+    vx cargo test --test retained_window_integration --features "python-bindings win-webview2" -- --nocapture
+
+test-retained-python:
+    $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"; vx uv run python tests/python/run_retained_tests.py tests/python/unit/test_retained_window.py
+
+test-retained-native:
+    $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"; vx uv run python tests/python/run_retained_tests.py tests/python/integration/test_retained_window_native.py
 
 # Test Python unit tests without slow markers
 test-python-unit-fast:
@@ -427,6 +530,11 @@ test-plugins:
     vx cargo test -p auroraview-plugins
     vx cargo clippy -p auroraview-plugins -- -D warnings
 
+# Verify the actual Win32 backing color without a WebView2 runtime.
+[windows]
+test-window-background:
+    vx cargo test --locked --target "{{windows_rust_target}}" -p auroraview-core --test window_background_tests
+
 # Test auroraview-core crate (depends on signals, plugins)
 test-core:
     @echo "Testing auroraview-core..."
@@ -457,17 +565,17 @@ test-standalone:
 # Test Python package only (no Rust rebuild)
 test-python:
     @echo "Running Python tests..."
-    vx uvx pytest tests/python/unit tests/python/integration -v --tb=short
+    vx uv run pytest tests/python/unit tests/python/integration -v --tb=short
 
 # Test Python unit tests only
 test-python-unit:
     @echo "Running Python unit tests..."
-    vx uvx pytest tests/python/unit -v --tb=short
+    vx uv run pytest tests/python/unit -v --tb=short
 
 # Test Python integration tests only
 test-python-integration:
     @echo "Running Python integration tests..."
-    vx uvx pytest tests/python/integration -v --tb=short \
+    vx uv run pytest tests/python/integration -v --tb=short \
         --ignore=tests/python/integration/test_gallery_e2e.py \
         --ignore=tests/python/integration/test_gallery_real_e2e.py
 
@@ -479,11 +587,12 @@ test-python-integration:
 test-unit:
     @echo "Running Rust unit tests..."
     vx cargo test --lib
+    vx cargo test -p auroraview-contract
     vx cargo test -p auroraview-core
     vx cargo test -p auroraview-pack
     vx cargo test -p auroraview-cli
     @echo "Running Python unit tests..."
-    vx uvx pytest tests/python/unit -v
+    vx uv run pytest tests/python/unit -v
 
 
 # Run only Rust integration tests
@@ -491,7 +600,7 @@ test-integration:
     @echo "Running Rust integration tests (cargo-nextest)..."
     vx just test-rust-fast
     @echo "Running Python integration tests..."
-    vx uvx pytest tests/python/integration -v
+    vx uv run pytest tests/python/integration -v
 
 
 # Watch mode for continuous testing
@@ -508,7 +617,7 @@ test-file FILE:
 # Run tests with specific marker
 test-marker MARKER:
     @echo "Running tests with marker {{MARKER}}..."
-    vx uvx pytest tests/ -v -m {{MARKER}}
+    vx uv run pytest tests/ -v -m {{MARKER}}
 
 
 # Format code
@@ -529,6 +638,13 @@ hakari-check:
     @echo "Checking cargo-hakari state..."
     vx cargo hakari generate --diff
     vx cargo hakari manage-deps --dry-run
+
+# Verify the crates.io packaging stack without publishing.
+publish-preflight: hakari-check
+    vx python -m unittest discover -s tests/python/unit -p test_publish_preflight.py -v
+    vx cargo package -p auroraview-contract --allow-dirty --no-verify
+    vx cargo package -p auroraview-extensions --allow-dirty --no-verify
+    vx cargo package -p auroraview-protect --allow-dirty --no-verify
 
 # Verify Rust unsafe usage stays inside reviewed FFI boundaries
 unsafe-audit:
@@ -660,6 +776,8 @@ ci-test-rust:
 ci-rust-coverage-lcov: llvm-cov-install nextest-install
     @echo "Running Rust integration coverage with cargo-llvm-cov + cargo-nextest..."
     vx cargo llvm-cov nextest --no-report --features "test-helpers" --config-file .config/nextest.toml --profile ci --tests
+    @echo "Running AI agent crate tests (targeted package selection)..."
+    vx cargo test -p auroraview-ai-agent --test providers_tests --test actions_tests
     vx cargo llvm-cov report --lcov --output-path rust-coverage.lcov
     @echo "[OK] Rust coverage report: rust-coverage.lcov"
 
@@ -670,7 +788,7 @@ ci-rust-coverage-lcov:
 
 ci-test-python:
     @echo "Running Python unit tests with coverage..."
-    vx uvx pytest tests/ -v --tb=short -m "not slow" \
+    vx uv run pytest tests/ -v --tb=short -m "not slow" \
         --cov=auroraview \
         --cov-report=term-missing \
         --cov-report=html \
@@ -777,6 +895,12 @@ release:
     @echo "Building release wheels..."
     vx uv run maturin build --release --features "ext-module,python-bindings,win-webview2"
     @echo "Wheels built in target/wheels/"
+
+# Launch the AuroraView CLI (`python -m auroraview.__main__`).
+# Moved here from `vx.toml [scripts]`, where the command took no arguments.
+# See docs/guide/cli.md for the flags, including `--url`.
+auroraview *ARGS:
+    vx uv run python -m auroraview.__main__ {{ARGS}}
 
 # Run examples
 example EXAMPLE:
@@ -1304,12 +1428,12 @@ gallery-dev:
 # Run Gallery E2E tests
 gallery-test:
     @echo "Running Gallery E2E tests..."
-    vx uvx pytest tests/python/integration/test_gallery_e2e.py tests/python/integration/test_gallery_contract.py tests/python/integration/test_gallery_plugin_api.py -v --tb=short
+    vx uv run pytest tests/python/integration/test_gallery_e2e.py tests/python/integration/test_gallery_contract.py tests/python/integration/test_gallery_plugin_api.py -v --tb=short
 
 # Run Gallery Inspector tests (uses Inspector API, auto-starts Gallery)
 gallery-test-inspector: gallery-build
     @echo "Running Gallery Inspector tests (auto-starts Gallery)..."
-    vx uvx pytest tests/python/integration/test_gallery_inspector.py tests/python/integration/test_gallery_deep_inspection.py -v --tb=short
+    vx uv run pytest tests/python/integration/test_gallery_inspector.py tests/python/integration/test_gallery_deep_inspection.py -v --tb=short
 
 # Run Gallery Playwright E2E tests (frontend only, with mock API)
 gallery-test-playwright: gallery-ci-playwright-install
@@ -1468,7 +1592,7 @@ gallery-e2e: gallery-e2e-packed-playwright
 
 gallery-test-real: gallery-build
     @echo "Running Gallery real E2E tests..."
-    vx uvx pytest tests/python/integration/test_gallery_real_e2e.py -v --tb=short
+    vx uv run pytest tests/python/integration/test_gallery_real_e2e.py -v --tb=short
 
 # Run Gallery test loop (continuous testing)
 gallery-test-loop:
@@ -1606,7 +1730,7 @@ gallery-cdp: gallery-pack
     @powershell -File scripts/gallery_cdp_wait.ps1
     @echo ""
     @echo "[3/4] Running CDP tests (Inspector API + legacy)..."
-    -vx uvx pytest tests/test_gallery_cdp.py tests/python/integration/test_gallery_inspector.py tests/python/integration/test_gallery_deep_inspection.py -v --tb=short
+    -vx uv run pytest tests/test_gallery_cdp.py tests/python/integration/test_gallery_inspector.py tests/python/integration/test_gallery_deep_inspection.py -v --tb=short
     @echo ""
     @echo "[4/4] Cleaning up..."
     @powershell -File scripts/gallery_cdp_stop.ps1 -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
@@ -1628,7 +1752,7 @@ gallery-cdp-only:
     @powershell -File scripts/gallery_cdp_wait.ps1
     @echo ""
     @echo "[3/3] Running CDP tests..."
-    -vx uvx pytest tests/test_gallery_cdp.py -v --tb=short
+    -vx uv run pytest tests/test_gallery_cdp.py -v --tb=short
     @echo ""
     @echo "Cleaning up..."
     @powershell -File scripts/gallery_cdp_stop.ps1 -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"

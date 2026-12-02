@@ -41,6 +41,7 @@ Example:
     >>> webview.show()
 """
 
+import functools
 import logging
 import os
 import sys
@@ -73,6 +74,51 @@ _VERBOSE_LOGGING = os.environ.get("AURORAVIEW_LOG_VERBOSE", "").lower() in (
     "yes",
     "on",
 )
+
+
+def _guard_alive(method):
+    """Decorator that guards public API methods against zombie widget access.
+
+    If the widget is closing or the C++ object has been destroyed,
+    the method becomes a silent no-op returning None. This prevents
+    RuntimeError from propagating to user code in async callback scenarios.
+
+    Return value semantics:
+        When the widget is not alive, the decorated method returns None
+        regardless of its normal return type. Callers of guarded methods
+        that normally return values (if any are added in future) MUST
+        handle None as a possible return value indicating the widget is
+        dead. Currently all guarded methods are void (load_url, load_html,
+        eval_js, emit, load_file), so this is transparent.
+    """
+
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        if not self.is_alive:
+            if _VERBOSE_LOGGING:
+                logger.debug(
+                    "QtWebView.%s() skipped: widget is not alive",
+                    method.__name__,
+                )
+            return None
+        try:
+            return method(self, *args, **kwargs)
+        except RuntimeError as e:
+            # Only swallow Qt C++ deletion errors (TOCTOU window between
+            # is_alive check and actual Qt call). Re-raise anything else
+            # (e.g., path errors in load_file, Rust core panics) so that
+            # genuine bugs are not silently hidden.
+            msg = str(e).lower()
+            if "deleted" in msg or "c++ object" in msg or "wrapped c++" in msg:
+                if _VERBOSE_LOGGING:
+                    logger.debug(
+                        "QtWebView.%s() caught RuntimeError (C++ object deleted)",
+                        method.__name__,
+                    )
+                return None
+            raise
+
+    return wrapper
 
 
 class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
@@ -158,6 +204,9 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
     # Window signals
     windowCloseRequested = Signal()
     fullScreenRequested = Signal(bool)
+
+    # Lifecycle signals
+    aboutToClose = Signal()  # Emitted before close sequence, widget still alive
 
     # Class-level flag to track if auto-prewarm has been triggered
     _auto_prewarm_triggered: bool = False
@@ -264,7 +313,14 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
 
         # Native window attributes
         self.setAttribute(Qt.WA_NativeWindow, True)
-        self.setAttribute(Qt.WA_DeleteOnClose, True)
+        # NOTE: WA_DeleteOnClose intentionally NOT set.
+        # In DCC environments (Maya, Houdini, Nuke), Qt may fire spurious
+        # closeEvents during DPI changes or native window rebuilds.
+        # WA_DeleteOnClose would permanently destroy the C++ object, making
+        # the Python reference a "zombie" that crashes on any attribute access.
+        # Instead, we rely on explicit destroy()/deleteLater() or Python GC.
+        # The _reset_state_for_reuse() mechanism allows the widget to be
+        # shown again after a close.
 
         qt_hwnd = int(self.winId())
 
@@ -305,7 +361,15 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
         )
 
         # Track cleanup state
-        self._is_closing = False
+        # Thread safety note: _is_closing is a plain bool read/written without
+        # explicit locks. This is safe because:
+        # 1. CPython GIL guarantees atomic LOAD_ATTR/STORE_ATTR bytecode ops
+        # 2. All WebView event callbacks are dispatched on the main thread via
+        #    QtEventProcessor (auto_timer=True mode), so reads in signal bridge
+        #    callbacks happen on the same thread as writes in closeEvent/showEvent.
+        # If migrating to free-threaded Python (PEP 703) or non-CPython runtime,
+        # consider using threading.Event or an atomic flag.
+        self._is_closing: bool = False
 
         # Cross-task mutex flags + last-synced bounds memo shared by
         # EmbeddingMixin (child-window fixer) and LifecycleMixin
@@ -404,92 +468,221 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
         return page
 
     def _setup_signal_bridge(self) -> None:
-        """Set up event handlers to bridge WebView events to Qt signals."""
+        """Set up event handlers to bridge WebView events to Qt signals.
+
+        Each callback is guarded by is_alive to prevent RuntimeError when
+        async WebView events arrive after the widget has been closed or
+        its C++ object has been destroyed.
+
+        This method is idempotent: it calls _teardown_signal_bridge() first
+        to clear any existing registrations, preventing duplicate handlers
+        on re-show scenarios.
+        """
+        # Defensive teardown: prevent duplicate registration on re-show.
+        # Since register_callback() appends (not replaces), calling setup
+        # twice without teardown would cause events to be handled twice.
+        self._teardown_signal_bridge()
 
         @self._webview.on("navigation_started")
         def on_nav_started(data):
-            url = data.get("url", "") if data else ""
-            self._qt_signal_state["is_loading"] = True
-            self._qt_signal_state["load_progress"] = 0
-            self.loadStarted.emit()
-            if url and url != self._qt_signal_state["current_url"]:
-                self._qt_signal_state["current_url"] = url
-                self.urlChanged.emit(url)
+            if not self.is_alive:
+                return
+            try:
+                url = data.get("url", "") if data else ""
+                self._qt_signal_state["is_loading"] = True
+                self._qt_signal_state["load_progress"] = 0
+                self.loadStarted.emit()
+                if url and url != self._qt_signal_state["current_url"]:
+                    self._qt_signal_state["current_url"] = url
+                    self.urlChanged.emit(url)
+            except RuntimeError:
+                pass  # C++ object deleted
 
         @self._webview.on("navigation_finished")
         def on_nav_finished(data):
-            success = data.get("success", True) if data else True
-            url = data.get("url", "") if data else ""
-            self._qt_signal_state["is_loading"] = False
-            self._qt_signal_state["load_progress"] = 100 if success else 0
-            self.loadFinished.emit(success)
-            if url and url != self._qt_signal_state["current_url"]:
-                self._qt_signal_state["current_url"] = url
-                self.urlChanged.emit(url)
+            if not self.is_alive:
+                return
+            try:
+                success = data.get("success", True) if data else True
+                url = data.get("url", "") if data else ""
+                self._qt_signal_state["is_loading"] = False
+                self._qt_signal_state["load_progress"] = 100 if success else 0
+                self.loadFinished.emit(success)
+                if url and url != self._qt_signal_state["current_url"]:
+                    self._qt_signal_state["current_url"] = url
+                    self.urlChanged.emit(url)
+            except RuntimeError:
+                pass
 
         @self._webview.on("load_progress")
         def on_load_progress(data):
-            progress = data.get("progress", 0) if data else 0
-            progress = max(0, min(100, int(progress)))
-            if progress != self._qt_signal_state["load_progress"]:
-                self._qt_signal_state["load_progress"] = progress
-                self.loadProgress.emit(progress)
+            if not self.is_alive:
+                return
+            try:
+                progress = data.get("progress", 0) if data else 0
+                progress = max(0, min(100, int(progress)))
+                if progress != self._qt_signal_state["load_progress"]:
+                    self._qt_signal_state["load_progress"] = progress
+                    self.loadProgress.emit(progress)
+            except RuntimeError:
+                pass
 
         @self._webview.on("title_changed")
         def on_title_changed(data):
-            title = data.get("title", "") if data else ""
-            if title and title != self._qt_signal_state["current_title"]:
-                self._qt_signal_state["current_title"] = title
-                self.titleChanged.emit(title)
+            if not self.is_alive:
+                return
+            try:
+                title = data.get("title", "") if data else ""
+                if title and title != self._qt_signal_state["current_title"]:
+                    self._qt_signal_state["current_title"] = title
+                    self.titleChanged.emit(title)
+            except RuntimeError:
+                pass
 
         @self._webview.on("url_changed")
         def on_url_changed(data):
-            url = data.get("url", "") if data else ""
-            if url and url != self._qt_signal_state["current_url"]:
-                self._qt_signal_state["current_url"] = url
-                self.urlChanged.emit(url)
+            if not self.is_alive:
+                return
+            try:
+                url = data.get("url", "") if data else ""
+                if url and url != self._qt_signal_state["current_url"]:
+                    self._qt_signal_state["current_url"] = url
+                    self.urlChanged.emit(url)
+            except RuntimeError:
+                pass
 
         @self._webview.on("js_error")
         def on_js_error(data):
-            if data:
-                self.jsError.emit(
-                    data.get("message", "Unknown error"),
-                    data.get("line", 0),
-                    data.get("source", ""),
-                )
+            if not self.is_alive:
+                return
+            try:
+                if data:
+                    self.jsError.emit(
+                        data.get("message", "Unknown error"),
+                        data.get("line", 0),
+                        data.get("source", ""),
+                    )
+            except RuntimeError:
+                pass
 
         @self._webview.on("console_message")
         def on_console_message(data):
-            if data:
-                self.consoleMessage.emit(
-                    data.get("level", 0),
-                    data.get("message", ""),
-                    data.get("line", 0),
-                    data.get("source", ""),
-                )
+            if not self.is_alive:
+                return
+            try:
+                if data:
+                    self.consoleMessage.emit(
+                        data.get("level", 0),
+                        data.get("message", ""),
+                        data.get("line", 0),
+                        data.get("source", ""),
+                    )
+            except RuntimeError:
+                pass
 
         @self._webview.on("render_process_terminated")
         def on_render_terminated(data):
-            if data:
-                self.renderProcessTerminated.emit(
-                    data.get("status", 0),
-                    data.get("exit_code", 0),
-                )
+            if not self.is_alive:
+                return
+            try:
+                if data:
+                    self.renderProcessTerminated.emit(
+                        data.get("status", 0),
+                        data.get("exit_code", 0),
+                    )
+            except RuntimeError:
+                pass
 
         @self._webview.on("selection_changed")
         def on_selection_changed(data):
-            self.selectionChanged.emit()
+            if not self.is_alive:
+                return
+            try:
+                self.selectionChanged.emit()
+            except RuntimeError:
+                pass
 
         @self._webview.on("icon_changed")
         def on_icon_changed(data):
-            self.iconChanged.emit()
-            if data:
-                url = data.get("url", "")
-                if url:
-                    self.iconUrlChanged.emit(url)
+            if not self.is_alive:
+                return
+            try:
+                self.iconChanged.emit()
+                if data:
+                    url = data.get("url", "")
+                    if url:
+                        self.iconUrlChanged.emit(url)
+            except RuntimeError:
+                pass
 
         if _VERBOSE_LOGGING:
-            logger.debug("QtWebView: Signal bridge initialized")
+            logger.debug("QtWebView: Signal bridge initialized (10 callbacks)")
+
+    def _teardown_signal_bridge(self) -> None:
+        """Remove all signal bridge callbacks from the core WebView.
+
+        This is the symmetric counterpart of _setup_signal_bridge(). It clears
+        the event handler registry and signal system connections to break the
+        reference cycle: QtWebView -> _webview -> callbacks -> self.
+
+        Strategy:
+        - All bridge callbacks are already guarded by is_alive, so they are
+          effectively no-ops once _is_closing is True.
+        - This teardown is primarily for breaking reference cycles to enable
+          proper garbage collection in long-running DCC sessions.
+
+        Called during:
+        - _handle_close_event(): release callbacks before WebView.close()
+        - showEvent() re-show: clear stale callbacks before re-initialization
+        - eventFilter parent close: clean up on parent destruction
+        - _setup_signal_bridge(): idempotent cleanup before (re-)registration
+        """
+        webview = getattr(self, "_webview", None)
+        if webview is None:
+            return
+
+        # Known signal bridge event names (must match _setup_signal_bridge)
+        signal_events = [
+            "navigation_started",
+            "navigation_finished",
+            "load_progress",
+            "title_changed",
+            "url_changed",
+            "js_error",
+            "console_message",
+            "render_process_terminated",
+            "selection_changed",
+            "icon_changed",
+        ]
+
+        # Layer 1: Clear legacy event handler registry.
+        # _event_handlers is Dict[str, List[Callable]], protected by
+        # _event_handlers_lock (threading.Lock). We pop only our known
+        # signal bridge events to avoid disrupting user-registered handlers
+        # on other event names.
+        try:
+            with webview._event_handlers_lock:
+                for ev in signal_events:
+                    webview._event_handlers.pop(ev, None)
+        except (AttributeError, Exception):
+            pass  # Core structure may differ in test mocks
+
+        # Layer 2: Disconnect from signal system.
+        # WebViewSignals.disconnect_all() clears ALL signals (lifecycle +
+        # custom). For a more targeted approach, we disconnect only our
+        # known signal events from the custom registry.
+        try:
+            if hasattr(webview, "_signals") and webview._signals is not None:
+                signals = webview._signals
+                for event_name in signal_events:
+                    signal = signals.custom.get(event_name)
+                    if signal is not None:
+                        signal.disconnect_all()
+        except (AttributeError, Exception):
+            pass
+
+        if _VERBOSE_LOGGING:
+            logger.debug("QtWebView: Signal bridge torn down (%d events)", len(signal_events))
 
     @classmethod
     def create_deferred(
@@ -565,18 +758,33 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
     # High-level API (delegated to WebView)
     # ------------------------------------------------------------------
 
+    @_guard_alive
     def load_url(self, url: str) -> None:
-        """Load a URL into the embedded WebView."""
+        """Load a URL into the embedded WebView.
+
+        Safe to call at any point in the widget lifecycle. If the widget
+        is closing or destroyed, this is a silent no-op.
+        """
         self._webview.load_url(url)
         logger.debug("QtWebView loading URL: %s", url)
 
+    @_guard_alive
     def load_html(self, html: str) -> None:
-        """Load HTML content into the embedded WebView."""
+        """Load HTML content into the embedded WebView.
+
+        Safe to call at any point in the widget lifecycle. If the widget
+        is closing or destroyed, this is a silent no-op.
+        """
         self._webview.load_html(html)
         logger.debug("QtWebView loading HTML (%s bytes)", len(html))
 
+    @_guard_alive
     def load_file(self, path: Any) -> None:
-        """Load a local HTML file."""
+        """Load a local HTML file.
+
+        Safe to call at any point in the widget lifecycle. If the widget
+        is closing or destroyed, this is a silent no-op.
+        """
         html_path = Path(path).expanduser().resolve()
 
         if self._asset_root:
@@ -609,21 +817,41 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
             else:
                 self.load_url(html_path.as_uri())
 
+    @_guard_alive
     def eval_js(self, script: str) -> None:
-        """Execute JavaScript in the embedded WebView."""
+        """Execute JavaScript in the embedded WebView.
+
+        Safe to call at any point in the widget lifecycle. If the widget
+        is closing or destroyed, this is a silent no-op.
+        """
         self._webview.eval_js(script)
 
+    @_guard_alive
     def emit(self, event_name: str, data: Any = None, auto_process: bool = True) -> None:
-        """Emit an AuroraView event to the embedded WebView."""
+        """Emit an AuroraView event to the embedded WebView.
+
+        Safe to call at any point in the widget lifecycle. If the widget
+        is closing or destroyed, this is a silent no-op.
+        """
         self._webview.emit(event_name, data, auto_process=auto_process)
 
     def on(self, event_name: str) -> Callable:
-        """Decorator to register event handler with Qt signal emission."""
+        """Decorator to register event handler with Qt signal emission.
+
+        The registered wrapper is guarded: if the widget is closing or
+        the C++ object has been destroyed when an IPC message arrives,
+        the callback is silently skipped.
+        """
 
         def decorator(func: Callable) -> Callable:
             def wrapper(data):
-                self.ipcMessageReceived.emit(event_name, data)
-                return func(data)
+                if not self.is_alive:
+                    return None
+                try:
+                    self.ipcMessageReceived.emit(event_name, data)
+                    return func(data)
+                except RuntimeError:
+                    return None  # C++ object deleted
 
             self._webview.register_callback(event_name, wrapper)
             return func
@@ -631,11 +859,21 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
         return decorator
 
     def register_callback(self, event_name: str, callback: Callable) -> None:
-        """Register a callback for an event with Qt signal emission."""
+        """Register a callback for an event with Qt signal emission.
+
+        The registered wrapper is guarded: if the widget is closing or
+        the C++ object has been destroyed when an IPC message arrives,
+        the callback is silently skipped.
+        """
 
         def wrapper(data):
-            self.ipcMessageReceived.emit(event_name, data)
-            return callback(data)
+            if not self.is_alive:
+                return None
+            try:
+                self.ipcMessageReceived.emit(event_name, data)
+                return callback(data)
+            except RuntimeError:
+                return None  # C++ object deleted
 
         self._webview.register_callback(event_name, wrapper)
 
@@ -754,6 +992,31 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
         """Get current load progress (0-100)."""
         return self._qt_signal_state.get("load_progress", 0)
 
+    @property
+    def is_alive(self) -> bool:
+        """Check if the widget and its underlying WebView are still usable.
+
+        Returns False if:
+        - The widget is in the process of closing (_is_closing)
+        - The underlying C++ QWidget has been destroyed (deleteLater)
+        - The internal WebView reference is gone
+
+        This is the single source of truth for all validity guards.
+        External code and internal callbacks should check this before
+        accessing the widget to avoid RuntimeError from dead C++ objects.
+        """
+        if self._is_closing:
+            return False
+        try:
+            # objectName() is a O(1) Qt property access that will raise
+            # RuntimeError if the C++ object has been destroyed.
+            # Unlike isVisible() which traverses the parent chain, this
+            # is a direct member access with negligible overhead.
+            self.objectName()
+            return True
+        except RuntimeError:
+            return False
+
     # ------------------------------------------------------------------
     # Qt integration
     # ------------------------------------------------------------------
@@ -790,7 +1053,13 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
                 container.setGeometry(0, 0, width, height)
                 self._sync_webview2_controller_bounds()
             except RuntimeError:
-                # C++ object already deleted during close sequence
+                # C++ container object was destroyed (likely DPI change or
+                # parent deleteLater). Log and clear reference so we don't
+                # attempt further operations on the dead object.
+                logger.warning(
+                    "QtWebView.resizeEvent: container C++ object already deleted "
+                    "(DPI change or close sequence). Clearing container reference."
+                )
                 self._webview_container = None
 
     def moveEvent(self, event) -> None:
@@ -798,27 +1067,55 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
         super().moveEvent(event)
 
     def eventFilter(self, watched, event) -> bool:
-        """Filter events from parent window."""
-        parent_window = getattr(self, "_parent_window", None)
-        if watched == parent_window and parent_window is not None:
-            if event.type() == QEvent.Close:
-                if _VERBOSE_LOGGING:
-                    logger.debug("QtWebView: Parent window closing")
-                try:
-                    if not getattr(self, "_is_closing", False):
-                        self._is_closing = True
-                        webview = getattr(self, "_webview", None)
-                        if webview is not None:
-                            webview.close()
-                except Exception as e:
-                    if _VERBOSE_LOGGING:
-                        logger.debug("QtWebView: error closing on parent close: %s", e)
+        """Filter events from parent window.
 
-        return super().eventFilter(watched, event)
+        Guarded against RuntimeError: if the C++ object of self or the
+        parent has been destroyed (e.g., via deleteLater), we return False
+        to let the event propagate normally rather than crashing.
+        """
+        try:
+            parent_window = getattr(self, "_parent_window", None)
+            if watched == parent_window and parent_window is not None:
+                if event.type() == QEvent.Close:
+                    if _VERBOSE_LOGGING:
+                        logger.debug("QtWebView: Parent window closing")
+                    # Reuse standard close logic for consistency (emits
+                    # aboutToClose, sets _is_closing, tears down bridge).
+                    self._handle_close_event()
+
+            return super().eventFilter(watched, event)
+        except RuntimeError:
+            # C++ object of self or parent already deleted.
+            # Return False (= don't filter) so that Qt continues normal
+            # event dispatch for any remaining receivers.
+            return False
 
     def showEvent(self, event) -> None:
-        """Handle Qt show event."""
+        """Handle Qt show event.
+
+        On re-show after a previous close (DCC reuse pattern), resets the
+        closing flag so that the widget is fully functional again.
+        """
         super().showEvent(event)
+
+        # Reset closing flag on re-show (DCC reuse: close -> show again)
+        if self._is_closing:
+            if _VERBOSE_LOGGING:
+                logger.debug("QtWebView: Resetting _is_closing on re-show (reuse)")
+            self._is_closing = False
+            # Reset signal state to prevent stale deduplication
+            # (e.g., navigating to the same URL won't emit urlChanged if
+            # the old value is still cached).
+            self._qt_signal_state = {
+                "current_url": "",
+                "current_title": "",
+                "is_loading": False,
+                "load_progress": 0,
+            }
+            # Re-establish signal bridge for the reused widget.
+            # _setup_signal_bridge() tears down existing handlers first
+            # (idempotent), then registers fresh callbacks.
+            self._setup_signal_bridge()
 
         if not self._webview_initialized:
             self._webview_initialized = True
@@ -829,13 +1126,59 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
         super().show()
 
     def closeEvent(self, event) -> None:
-        """Handle Qt close event."""
+        """Handle Qt close event.
+
+        Accepts the close and cleans up internal WebView state. Since
+        WA_DeleteOnClose is NOT set, the C++ QWidget survives the close
+        and can be shown again (DCC reuse pattern). The internal WebView
+        is released and will be re-created on next showEvent.
+        """
         if self._handle_close_event():
             event.accept()
             return
 
         event.accept()
         super().closeEvent(event)
+
+    def destroy(self) -> None:
+        """Explicitly destroy the widget and release all resources.
+
+        This is the recommended way to permanently dispose of a QtWebView
+        instance. After calling destroy(), the widget cannot be reused.
+
+        Performs:
+        1. Runs standard close logic via _handle_close_event()
+           (emits aboutToClose, sets _is_closing, tears down signal bridge,
+            closes WebView, resets state)
+        2. Removes event filter from parent
+        3. Clears WebView reference (breaks all remaining cycles)
+        4. Schedules C++ object deletion via deleteLater()
+
+        Use this instead of relying on Python GC for deterministic cleanup.
+        """
+        # Reuse standard close logic (idempotent: if _is_closing is already
+        # True, _handle_close_event() returns True immediately -- harmless).
+        self._handle_close_event()
+
+        # Additional permanent cleanup beyond close-for-reuse:
+
+        # Remove event filter from parent window
+        parent_window = getattr(self, "_parent_window", None)
+        if parent_window is not None:
+            try:
+                parent_window.removeEventFilter(self)
+            except (RuntimeError, Exception):
+                pass
+            self._parent_window = None
+
+        # Release WebView reference to break all remaining cycles
+        self._webview = None  # type: ignore[assignment]
+
+        # Schedule C++ object deletion
+        try:
+            self.deleteLater()
+        except RuntimeError:
+            pass  # Already deleted
 
     def __del__(self) -> None:
         """Destructor."""

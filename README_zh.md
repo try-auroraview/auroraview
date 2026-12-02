@@ -25,7 +25,7 @@
   <a href="https://pypi.org/project/auroraview/"><img src="https://img.shields.io/pypi/v/auroraview.svg" alt="PyPI 版本"></a>
   <a href="https://pypi.org/project/auroraview/"><img src="https://img.shields.io/pypi/pyversions/auroraview.svg" alt="Python 版本"></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.90+-orange.svg" alt="Rust 1.90+"></a>
-  <a href="https://github.com/loonghao/auroraview/actions/workflows/ci.yml"><img src="https://github.com/loonghao/auroraview/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/try-auroraview/auroraview/actions/workflows/ci.yml"><img src="https://github.com/try-auroraview/auroraview/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://pepy.tech/project/auroraview"><img src="https://static.pepy.tech/badge/auroraview" alt="下载量"></a>
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
 </p>
@@ -33,8 +33,8 @@
 <p align="center">
   <a href="./CODE_OF_CONDUCT.md">行为准则</a> •
   <a href="./SECURITY.md">安全策略</a> •
-  <a href="https://github.com/loonghao/auroraview/issues">问题追踪</a> •
-  <a href="https://github.com/loonghao/auroraview/releases">版本发布</a>
+  <a href="https://github.com/try-auroraview/auroraview/issues">问题追踪</a> •
+  <a href="https://github.com/try-auroraview/auroraview/releases">版本发布</a>
 </p>
 
 > **开发状态**：本项目处于积极开发阶段，`v1.0.0` 发布前部分 API 可能持续演进。Windows（WebView2）为主要生产验证平台，macOS（WKWebView）与 Linux（WebKitGTK）支持持续完善中。
@@ -161,7 +161,7 @@ pip install "auroraview[qt]"
 
 ### Linux
 
-由于系统 WebKitGTK 依赖限制，Linux 预编译 wheel 通过 [GitHub Releases](https://github.com/loonghao/auroraview/releases) 分发：
+由于系统 WebKitGTK 依赖限制，Linux 预编译 wheel 通过 [GitHub Releases](https://github.com/try-auroraview/auroraview/releases) 分发：
 
 ```bash
 # 先安装系统依赖
@@ -170,7 +170,7 @@ sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev  # Debian/Ubuntu
 # sudo pacman -S webkit2gtk                          # Arch Linux
 
 # 从 GitHub Releases 安装（Python 3.8+: cp38-abi3，Python 3.7: cp37-cp37m）
-pip install https://github.com/loonghao/auroraview/releases/latest/download/auroraview-{version}-cp38-abi3-linux_x86_64.whl
+pip install https://github.com/try-auroraview/auroraview/releases/latest/download/auroraview-{version}-cp38-abi3-linux_x86_64.whl
 ```
 
 或从源码构建：
@@ -611,15 +611,15 @@ vx just gallery-pack  # 打包独立 Gallery 可执行文件
 
 **Linux / macOS：**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/loonghao/auroraview/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/try-auroraview/auroraview/main/scripts/install.sh | bash
 ```
 
 **Windows（PowerShell）：**
 ```powershell
-irm https://raw.githubusercontent.com/loonghao/auroraview/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/try-auroraview/auroraview/main/scripts/install.ps1 | iex
 ```
 
-也可直接从 [GitHub Releases](https://github.com/loonghao/auroraview/releases) 下载各平台预编译二进制文件。
+也可直接从 [GitHub Releases](https://github.com/try-auroraview/auroraview/releases) 下载各平台预编译二进制文件。
 
 ### 独立应用打包
 
@@ -674,7 +674,7 @@ strategy = "standalone"  # standalone | embedded | portable | pyoxidizer
 
 | DCC 软件 | 集成方式 | 支持状态 | 集成文档 |
 |----------|----------|----------|----------|
-| **Maya** | `QtWebView`（`QDockWidget`） | 已支持 | [Maya 指南](./docs/zh/dcc/maya.md) • [Maya Outliner 示例](https://github.com/loonghao/auroraview-maya-outliner) |
+| **Maya** | `QtWebView`（`QDockWidget`） | 已支持 | [Maya 指南](./docs/zh/dcc/maya.md) • [Maya Outliner 示例](https://github.com/try-auroraview/auroraview-maya-outliner) |
 | **Houdini** | `QtWebView` | 已支持 | [Houdini 指南](./docs/zh/dcc/houdini.md) |
 | **3ds Max** | `QtWebView` / HWND | 已支持 | [3ds Max 指南](./docs/zh/dcc/3dsmax.md) |
 | **Blender** | 独立 / 悬浮工具窗 | 已支持 | [Blender 指南](./docs/zh/dcc/blender.md) |
@@ -711,7 +711,7 @@ strategy = "standalone"  # standalone | embedded | portable | pyoxidizer
 ### 构建与验证
 
 ```bash
-git clone https://github.com/loonghao/auroraview.git
+git clone https://github.com/try-auroraview/auroraview.git
 cd auroraview
 
 # 安装 vx.toml 声明的工具链

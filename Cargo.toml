@@ -3,6 +3,7 @@
 
 [workspace]
 members = [
+    "crates/auroraview-contract",
     "crates/auroraview-core",
     "crates/auroraview-cli",
     "crates/auroraview-desktop",
@@ -43,13 +44,13 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.5.7" # x-release-please-version
+version = "0.5.15" # x-release-please-version
 edition = "2021"
 # home 0.5.12+ requires Rust 1.88+, using 1.90 (current stable)
 rust-version = "1.90"
 authors = ["Hal Long <hal.long@outlook.com>"]
 license = "MIT"
-repository = "https://github.com/loonghao/auroraview"
+repository = "https://github.com/try-auroraview/auroraview"
 
 [workspace.dependencies]
 wry = "0.54.4"
@@ -191,6 +192,7 @@ windows = { version = "0.62", features = [
     "Win32_Foundation",
     # Window/message APIs (PeekMessageW, SetWindowPos, GetParent, ...)
     "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
     # COM apartment / CoWaitForMultipleHandles for the WebView2 STA pump
     "Win32_System_Com",
     # GDI brush / class background (set_window_class_dark_background)
@@ -291,6 +293,11 @@ features-all = ["features-core", "feature-downloads", "feature-settings", "featu
 
 # Integration tests (in tests/rust/ directory)
 [[test]]
+name = "retained_window_integration"
+path = "tests/rust/retained_window_integration_tests.rs"
+required-features = ["python-bindings"]
+
+[[test]]
 name = "protocol_handlers_integration"
 path = "tests/rust/protocol_handlers_integration_tests.rs"
 
@@ -318,6 +325,14 @@ path = "tests/rust/lifecycle_integration_tests.rs"
 [[test]]
 name = "timer_integration"
 path = "tests/rust/timer_integration_tests.rs"
+# These integration tests call Timer::should_tick, which is exposed only under
+# `feature = "test-helpers"` (integration tests are a separate crate, so the
+# library's `cfg(test)` is not set). Declare that requirement so no-feature
+# builds (e.g. cargo-mutants' unmutated baseline) skip this target cleanly
+# instead of failing to compile with E0599, while feature-enabled builds keep
+# every test case and assertion. Mirrors ipc_roundtrip_integration /
+# window_utils_integration, which require "python-bindings".
+required-features = ["test-helpers"]
 
 [[test]]
 name = "window_utils_integration"

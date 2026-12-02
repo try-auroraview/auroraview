@@ -334,6 +334,7 @@ from .api import create_webview, run_app
 # - Use AuroraView for HWND-based apps (Unreal Engine)
 # - Use run_desktop() for standalone desktop applications
 from .integration import AuroraView, Bridge, QtWebView
+from .core.retained_window import RetainedWindow
 from .ui import Element, ElementCollection, Menu, MenuBar, MenuItem, MenuItemType
 from .utils import (
     Automation,
@@ -350,6 +351,9 @@ from .utils import (
     prepare_html_with_local_assets,
     register_timer_backend,
 )
+
+# Runtime diagnostics (host, dispatcher, thread, Qt)
+from .diagnostics import diagnostics, format_diagnostics
 
 # Browser module for multi-tab support
 from .browser import Browser, TabContainer, TabState
@@ -478,6 +482,8 @@ __all__ = [
     # ============================================================
     # Auto-selects WebView/QtWebView based on parent type
     "create_webview",
+    "diagnostics",
+    "format_diagnostics",
     # Convenience function for standalone apps
     "run_app",
     # ============================================================
@@ -531,6 +537,7 @@ __all__ = [
     "QtWebView",
     # HWND-based integration (Unreal Engine, non-Qt apps)
     "AuroraView",
+    "RetainedWindow",
     # Desktop standalone apps
     "run_desktop",
     "run_standalone",  # Legacy alias for run_desktop

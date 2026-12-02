@@ -8,12 +8,17 @@ on:
       - 'tests/**'
       - 'examples/**'
       - '.github/workflows/dcc-integration.yml'
+      - 'scripts/ci/run_blender_tests.py'
+      - 'justfile'
   pull_request:
     branches: [main]
     paths:
       - 'python/**'
       - 'tests/**'
       - 'examples/**'
+      - '.github/workflows/dcc-integration.yml'
+      - 'scripts/ci/run_blender_tests.py'
+      - 'justfile'
   workflow_dispatch:
     inputs:
       dcc:
@@ -39,13 +44,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup AuroraView Environment
         uses: ./.github/actions/setup-auroraview
         with:
           python-version: '3.11'
           cache-key-suffix: 'dcc-build'
+          # The wheel action owns build prerequisites; do not build editable Core first.
+          install-dependencies: 'false'
 
       - name: Build wheel
         uses: ./.github/actions/build-wheel
@@ -69,13 +76,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Legacy baseline: Blender 3.6 LTS with its bundled Python 3.10.
           - blender-version: '3.6.21'
             python-version: '3.10'
             runs-on: 'ubuntu-latest'
             blender-url: 'https://download.blender.org/release/Blender3.6/blender-3.6.21-linux-x64.tar.xz'
+          # GH-530 baseline: Blender 5.2.x with its bundled Python 3.13.
+          # Headless import/host coverage only; see docs/dcc/blender.md for
+          # the Windows x64 interactive native-validation gaps.
+          - blender-version: '5.2.1'
+            python-version: '3.13'
+            runs-on: 'ubuntu-latest'
+            blender-url: 'https://download.blender.org/release/Blender5.2/blender-5.2.1-linux-x64.tar.xz'
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+
+      - name: Setup vx
+        uses: loonghao/vx@3bcef20521ac4836e5e56da55c09af90f320c564 # vx-v0.9.33
 
       - name: Setup Python ${{ matrix.python-version }}
         uses: actions/setup-python@v6
@@ -88,12 +106,15 @@ jobs:
           name: dcc-test-wheel
           path: dist/
 
-      - name: Install wheel
+      - name: Prepare isolated Blender test dependencies
         run: |
-          python -m pip install --upgrade pip
           wheel_file=$(ls -t dist/*.whl | head -1)
-          echo "Installing wheel: $wheel_file"
-          pip install "$wheel_file"
+          vx just prepare-blender-test-site "$wheel_file" "$PWD/.blender-test-site" "${{ matrix.python-version }}"
+
+      - name: Install native import dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-0 libxdo3
 
       - name: Download Blender
         run: |
@@ -108,29 +129,9 @@ jobs:
         run: |
           ${{ env.BLENDER_DIR }}/blender --background --python-expr "import bpy; import sys; print('Blender version:', bpy.app.version_string); print('Python version:', sys.version)"
 
-      - name: Install test dependencies
+      - name: Run required tests inside the actual Blender process
         run: |
-          pip install pytest pytest-timeout
-
-      - name: Run Blender integration tests
-        run: |
-          ${{ env.BLENDER_DIR }}/blender --background --python-expr "
-          import subprocess, sys, os
-
-          # Ensure pytest is installed in Blender's bundled Python
-          subprocess.run([sys.executable, '-m', 'ensurepip', '--upgrade'], check=False)
-          subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'pytest', 'pytest-timeout'], check=False)
-
-          # Run tests
-          result = subprocess.run(
-              [sys.executable, '-m', 'pytest',
-               'tests/python/integration/test_blender_integration.py',
-               '-v', '--tb=short', '--timeout=60'],
-              env=dict(os.environ),
-              cwd=os.getcwd()
-          )
-          sys.exit(result.returncode)
-          "
+          vx just test-blender-host "$PWD/${{ env.BLENDER_DIR }}/blender" "$PWD/.blender-test-site"
 
   test-openscad:
     name: OpenSCAD
@@ -141,7 +142,7 @@ jobs:
       inputs.dcc == 'all' || inputs.dcc == 'openscad' || 
       (inputs.dcc == '' && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'))
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Python
         uses: actions/setup-python@v6
@@ -185,7 +186,7 @@ jobs:
         godot-version: ['4.4.1']
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Python
         uses: actions/setup-python@v6
@@ -227,7 +228,7 @@ jobs:
     timeout-minutes: 10
     needs: build-wheel
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Python
         uses: actions/setup-python@v6

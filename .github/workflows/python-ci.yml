@@ -48,11 +48,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup vx
-        uses: loonghao/vx@vx-v0.8.36
+        uses: loonghao/vx@vx-v0.9.33
         with:
+          version: '0.9.33'
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check formatting
@@ -68,7 +69,7 @@ jobs:
     timeout-minutes: 15
     needs: lint
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Python
         uses: actions/setup-python@v6
@@ -76,8 +77,9 @@ jobs:
           python-version: '3.11'
 
       - name: Setup vx
-        uses: loonghao/vx@vx-v0.8.36
+        uses: loonghao/vx@vx-v0.9.33
         with:
+          version: '0.9.33'
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install system dependencies
@@ -134,7 +136,7 @@ jobs:
           - os: macos-latest
             python-version: '3.8'
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Python
         uses: actions/setup-python@v6
@@ -142,8 +144,9 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Setup vx
-        uses: loonghao/vx@vx-v0.8.36
+        uses: loonghao/vx@vx-v0.9.33
         with:
+          version: '0.9.33'
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download pre-built wheel
@@ -170,14 +173,20 @@ jobs:
           wheel_file=$(ls -t dist/*.whl | head -1)
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
-          pip install pytest pytest-cov pytest-timeout
+          pip install pytest pytest-cov pytest-timeout pyyaml
 
       - name: Run unit tests
         shell: bash
         env:
           CI: 'true'
         run: |
-          pytest tests/python/unit/ -v --tb=short --timeout=60
+          pytest tests/python/unit/ \
+            tests/test_install_scripts.py \
+            tests/test_ipc_channel.py \
+            tests/test_thread_dispatcher.py \
+            tests/test_thread_safety_diagnosis.py \
+            -v --tb=short --timeout=60 \
+            --cov=auroraview --cov-report=xml
 
       - name: Upload coverage (Python 3.11 on ubuntu only)
         if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
@@ -195,7 +204,7 @@ jobs:
     timeout-minutes: 15
     needs: lint
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Python
         uses: actions/setup-python@v6
@@ -203,8 +212,9 @@ jobs:
           python-version: '3.11'
 
       - name: Setup vx
-        uses: loonghao/vx@vx-v0.8.36
+        uses: loonghao/vx@vx-v0.9.33
         with:
+          version: '0.9.33'
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install system dependencies
@@ -236,7 +246,7 @@ jobs:
           wheel_file=$(ls -t dist/*.whl | head -1)
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
-          pip install pytest pytest-cov pytest-timeout qtpy "PySide6<6.7"
+          pip install pytest pytest-cov pytest-timeout qtpy "PySide6<6.7" pyyaml
 
       - name: Run integration tests
         env:
@@ -251,6 +261,12 @@ jobs:
             --ignore=tests/python/integration/test_gallery_contract.py \
             --ignore=tests/python/integration/test_gallery_plugin_api.py
 
+      # Blocking gate: fail when pytest collects a suite that no CI job ever
+      # executes. `testpaths` cannot catch this -- it is only read by a bare
+      # `pytest`, and every CI entry point passes explicit paths.
+      - name: Check for test suites drifting out of the CI run set
+        run: python scripts/ci/check_test_drift.py
+
   # Python 3.7 compatibility test
   python37-compat:
     name: Python 3.7 Compatibility
@@ -258,7 +274,7 @@ jobs:
     timeout-minutes: 20
     needs: lint
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Python 3.7
         uses: actions/setup-python@v6
@@ -266,8 +282,9 @@ jobs:
           python-version: '3.7'
 
       - name: Setup vx
-        uses: loonghao/vx@vx-v0.8.36
+        uses: loonghao/vx@vx-v0.9.33
         with:
+          version: '0.9.33'
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install system dependencies
@@ -290,7 +307,7 @@ jobs:
           wheel_file=$(ls -t dist/*.whl | head -1)
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
-          pip install pytest pytest-timeout
+          pip install pytest pytest-timeout pyyaml
           # Run unit tests (skip Qt tests as PySide6 doesn't support Python 3.7)
           pytest tests/python/unit/ -v --tb=short --timeout=60 \
             --ignore=tests/python/unit/test_qt_signals.py \

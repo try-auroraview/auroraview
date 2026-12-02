@@ -24,7 +24,7 @@
   <a href="https://pypi.org/project/auroraview/"><img src="https://img.shields.io/pypi/v/auroraview.svg" alt="PyPI Version"></a>
   <a href="https://pypi.org/project/auroraview/"><img src="https://img.shields.io/pypi/pyversions/auroraview.svg" alt="Python Versions"></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.90+-orange.svg" alt="Rust 1.90+"></a>
-  <a href="https://github.com/loonghao/auroraview/actions/workflows/ci.yml"><img src="https://github.com/loonghao/auroraview/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/try-auroraview/auroraview/actions/workflows/ci.yml"><img src="https://github.com/try-auroraview/auroraview/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://pepy.tech/project/auroraview"><img src="https://static.pepy.tech/badge/auroraview" alt="Downloads"></a>
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
 </p>
@@ -32,8 +32,8 @@
 <p align="center">
   <a href="./CODE_OF_CONDUCT.md">Code of Conduct</a> •
   <a href="./SECURITY.md">Security Policy</a> •
-  <a href="https://github.com/loonghao/auroraview/issues">Issue Tracker</a> •
-  <a href="https://github.com/loonghao/auroraview/releases">Releases</a>
+  <a href="https://github.com/try-auroraview/auroraview/issues">Issue Tracker</a> •
+  <a href="https://github.com/try-auroraview/auroraview/releases">Releases</a>
 </p>
 
 > **Development Status**: AuroraView is under active development. APIs may evolve before `v1.0.0`. Windows (WebView2) is the primary production-tested target; macOS (WKWebView) and Linux (WebKitGTK) support is available with ongoing testing.
@@ -160,7 +160,7 @@ pip install "auroraview[qt]"
 
 ### Linux
 
-Linux wheels are distributed via [GitHub Releases](https://github.com/loonghao/auroraview/releases) due to system WebKitGTK dependencies:
+Linux wheels are distributed via [GitHub Releases](https://github.com/try-auroraview/auroraview/releases) due to system WebKitGTK dependencies:
 
 ```bash
 # Install system dependencies
@@ -169,7 +169,7 @@ sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev  # Debian/Ubuntu
 # sudo pacman -S webkit2gtk                          # Arch Linux
 
 # Install wheel from GitHub Releases (Python 3.8+: cp38-abi3, Python 3.7: cp37-cp37m)
-pip install https://github.com/loonghao/auroraview/releases/latest/download/auroraview-{version}-cp38-abi3-linux_x86_64.whl
+pip install https://github.com/try-auroraview/auroraview/releases/latest/download/auroraview-{version}-cp38-abi3-linux_x86_64.whl
 ```
 
 Or build from source:
@@ -612,15 +612,15 @@ vx just gallery-pack  # Build standalone Gallery executable
 
 **Linux / macOS:**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/loonghao/auroraview/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/try-auroraview/auroraview/main/scripts/install.sh | bash
 ```
 
 **Windows (PowerShell):**
 ```powershell
-irm https://raw.githubusercontent.com/loonghao/auroraview/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/try-auroraview/auroraview/main/scripts/install.ps1 | iex
 ```
 
-Pre-built binaries are also available on [GitHub Releases](https://github.com/loonghao/auroraview/releases).
+Pre-built binaries are also available on [GitHub Releases](https://github.com/try-auroraview/auroraview/releases).
 
 ### Application Packaging
 
@@ -675,7 +675,7 @@ See **[Packing Guide](./docs/guide/packing.md)** and [examples/pack-example.toml
 
 | DCC Software | Integration Mode | Status | Guide |
 |--------------|------------------|--------|-------|
-| **Maya** | `QtWebView` (`QDockWidget`) | Supported | [Maya Guide](./docs/dcc/maya.md) • [Maya Outliner Example](https://github.com/loonghao/auroraview-maya-outliner) |
+| **Maya** | `QtWebView` (`QDockWidget`) | Supported | [Maya Guide](./docs/dcc/maya.md) • [Maya Outliner Example](https://github.com/try-auroraview/auroraview-maya-outliner) |
 | **Houdini** | `QtWebView` | Supported | [Houdini Guide](./docs/dcc/houdini.md) |
 | **3ds Max** | `QtWebView` / HWND | Supported | [3ds Max Guide](./docs/dcc/3dsmax.md) |
 | **Blender** | Standalone / Floating Window | Supported | [Blender Guide](./docs/dcc/blender.md) |
@@ -712,7 +712,7 @@ See **[Packing Guide](./docs/guide/packing.md)** and [examples/pack-example.toml
 ### Build & Validate
 
 ```bash
-git clone https://github.com/loonghao/auroraview.git
+git clone https://github.com/try-auroraview/auroraview.git
 cd auroraview
 
 # Bootstrap tools from vx.toml

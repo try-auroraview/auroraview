@@ -34,7 +34,7 @@ p256 = { version = "0.13", features = ["ecdh"] }
 # Hashing and encoding
 blake3 = "1.5"
 base64 = "0.22"
-rand = "0.10"
+rand = { version = "0.10", features = ["std"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 
 # Serialization
@@ -53,7 +53,6 @@ walkdir = "2.5"
 
 # Glob pattern matching
 regex = "1.11"
-auroraview-workspace-hack = { version = "0.1", path = "../auroraview-workspace-hack" }
 
 [dev-dependencies]
 tempfile = "3.20"
