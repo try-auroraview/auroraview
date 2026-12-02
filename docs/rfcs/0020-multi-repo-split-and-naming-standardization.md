@@ -76,7 +76,7 @@
 | `max`（`thread_dispatcher/backends/max.py`、`MaxHostAdapter`） | **`auroraview-3dsmax`** | 新建/统一为 `try-auroraview/auroraview-3dsmax`；模块为 `auroraview_3dsmax`，`HostAdapter.id = "3dsmax"`（与 `dcc-mcp-3dsmax` 保持一致）。迁移期内保留已弃用的 `"max"` 别名并输出 deprecation 警告。 |
 | `packages/auroraview-sdk` | **`auroraview-web-sdk`** | Core 内源码下线，统一归口已有仓 `try-auroraview/auroraview-web-sdk`；对外 npm 包维持 `@auroraview/sdk`。 |
 | `crates/auroraview-ai-agent` + `packages/auroraview-ai` | **`auroraview-ai`** | 收敛至 `try-auroraview/auroraview-ai`（AI Agent Rust/Python 能力），与已有纯前端组件仓 `try-auroraview/auroraview-agent-ui`（`@auroraview/agent-ui`）明确区分。 |
-| `packages/auroraview-dcc-mcp` vs `crates/auroraview-mcp` vs `python/auroraview/dcc_mcp/` | **`auroraview-dcc-mcp`** 与 **`auroraview-mcp`** | 明确二者分工：`auroraview-dcc-mcp` 为**纯 Python 共享工具与后端会话契约包**（`Tool`/`ToolSet`/`BackendSession`）；`auroraview-mcp` 为 **Rust CDP→MCP 代理服务**。梳理并逐步弃用或收敛 Core 内历史遗留的 `python/auroraview/dcc_mcp/` 模块，避免三者语义混杂。 |
+| `packages/auroraview-dcc-mcp` vs `crates/auroraview-mcp` vs `python/auroraview/dcc_mcp/` | 统一归口 **`auroraview-mcp`**（复用 `dcc-mcp-core` 框架与 SDK） | 将原 `packages/auroraview-dcc-mcp`（纯 Python `ToolSet`/`BackendSession` 契约）与精简后的 `crates/auroraview-mcp`（基于 `dcc-mcp-protocols` 的 CDP `DccAdapter`）合并至单一仓库 `try-auroraview/auroraview-mcp`，不再手写 `rmcp`/OAuth/mDNS/AG-UI 重复服务端；保留 `auroraview_dcc_mcp` 兼容导入垫片，原过渡仓库 `auroraview-dcc-mcp` 已归档重定向。 |
 
 ---
 
@@ -100,7 +100,6 @@ flowchart TD
         DK["auroraview-desktop (Desktop / Browser / 9 Feature Crates / Plugins)"]
         CL["auroraview-cli (CLI / Pack / Protect)"]
         AI["auroraview-ai (AI Agent Rust + Python)"]
-        MC["auroraview-mcp (Rust CDP-to-MCP Server)"]
         GL["auroraview-gallery"]
         AU["auroraview-agent-ui (React 组件库)"]
     end
@@ -110,15 +109,15 @@ flowchart TD
         OF["auroraview-offscreen (纯 Python 传输 + Portable Electron Bundle)"]
     end
 
-    subgraph L1["Layer 1: 零原生依赖共享契约与 Web SDK 层"]
+    subgraph L1["Layer 1: 共享契约 / Web SDK / MCP 适配层"]
         WK["auroraview-web-sdk (@auroraview/sdk + event_bridge.js)"]
         CT["auroraview-contract (零依赖 Rust Traits, v1.x)"]
-        DM["auroraview-dcc-mcp (纯 Python ToolSet + BackendSession)"]
+        MC["auroraview-mcp (dcc-mcp-core CDP DccAdapter + Python ToolSet/BackendSession)"]
     end
 
     BL --> OF
     BL -. "可选 Floating 路线" .-> AV
-    BL -. "可选后端契约" .-> DM
+    BL -. "可选后端契约" .-> MC
     MY --> AV
     HD --> AV
     NK --> AV
@@ -136,7 +135,7 @@ flowchart TD
     AV --> CT
     AV --> WK
     OF --> WK
-    DM -. "协议对齐" .-> WK
+    MC -. "协议对齐" .-> WK
 ```
 
 ### 依赖方向防火墙不变量
@@ -166,10 +165,10 @@ flowchart TD
 | `crates/auroraview-workspace-hack` | `auroraview-workspace-hack` | `auroraview`（随拆仓精简/按需保留） | workspace 内部 crate | 不发布 | Wave 1–3 |
 | `packages/auroraview-sdk` | `@auroraview/sdk` | `auroraview-web-sdk`（已有仓） | `@auroraview/sdk`（主仓删除副本） | npm / GitHub Releases | Wave 1 |
 | `gallery/` | `auroraview-gallery` | `auroraview-gallery`（已有仓） | `auroraview-gallery`（主仓删除副本） | GitHub Releases | Wave 1 |
-| `packages/auroraview-offscreen` | `auroraview-offscreen` | `auroraview-offscreen`（新建仓） | `auroraview-offscreen` + Portable Bundle | PyPI + GitHub Releases | Wave 1 |
-| `packages/auroraview-dcc-mcp` | `auroraview-dcc-mcp` | `auroraview-dcc-mcp`（新建仓） | `auroraview-dcc-mcp`（含 `BackendSession`） | PyPI + GitHub Releases | Wave 1 |
-| `crates/auroraview-ai-agent` + `packages/auroraview-ai` | `auroraview-ai-agent` / `auroraview-ai` | `auroraview-ai`（新建仓） | `auroraview-ai-agent` + `auroraview-ai` | crates.io / PyPI | Wave 1 |
-| `crates/auroraview-mcp` | `auroraview-mcp` | `auroraview-mcp`（新建仓） | `auroraview-mcp` | crates.io / GitHub Releases | Wave 1 |
+| `packages/auroraview-offscreen` | `auroraview-offscreen` | `auroraview-offscreen`（已建仓） | `auroraview-offscreen` + Portable Bundle | PyPI + GitHub Releases | Wave 1 |
+| `packages/auroraview-dcc-mcp` | `auroraview-dcc-mcp` | `auroraview-mcp`（已并入并归档过渡仓） | `auroraview-mcp`（含 `BackendSession` 与 `auroraview_dcc_mcp` 兼容垫片） | PyPI + GitHub Releases | Wave 1 |
+| `crates/auroraview-ai-agent` + `packages/auroraview-ai` | `auroraview-ai-agent` / `auroraview-ai` | `auroraview-ai`（已建仓） | `auroraview-ai-agent` + `auroraview-ai` | crates.io / PyPI | Wave 1 |
+| `crates/auroraview-mcp` | `auroraview-mcp` | `auroraview-mcp`（已建仓并瘦身） | `auroraview-mcp`（复用 `dcc-mcp-core` 框架/SDK） | crates.io / PyPI / Releases | Wave 1 |
 | `crates/auroraview-ue` | `auroraview-ue` | `auroraview-unreal`（已有仓） | **`auroraview-unreal`**（重命名标准化） | crates.io / PyPI / Plugin | Wave 2 |
 | `crates/auroraview-desktop` | `auroraview-desktop` | `auroraview-desktop`（新建仓） | `auroraview-desktop` | crates.io / PyPI | Wave 2 |
 | `crates/auroraview-browser` | `auroraview-browser` | `auroraview-desktop`（新建仓） | `auroraview-browser` | crates.io | Wave 2 |
@@ -194,14 +193,14 @@ flowchart TD
 | `__init__.py`, `api.py`, `child.py`, `py.typed`, `diagnostics.py` | Core 公开入口、子进程与诊断 | 保留在 `auroraview`（去除非核心重模块默认导出） | Wave 3 |
 | `core/`（含 `webview.py`、`mixins/`、`signals.py`、`retained_window.py` 等） | 内核 WebView 生命周期、IPC、保留窗口 | 保留在 `auroraview`；`retained_window.py` 剥离 `import bpy` 硬编码 | Wave 3 |
 | `adapter/`（`base.py`, `capability.py`, `registry.py`, `backends.py`, `hosts.py`） | 依赖方向防火墙与宿主注册表 | 契约保留在 `auroraview`；`hosts.py` 中具体 DCC 类迁出并标注弃用 | Wave 3 |
-| `integration/backend.py` | 纯 Python `BackendSession` / `Connection` | 迁入 `auroraview-dcc-mcp`，`auroraview` 保留兼容 re-export shim | Wave 1 |
+| `integration/backend.py` | 纯 Python `BackendSession` / `Connection` | 契约已合并入 `auroraview-mcp`，`auroraview` 保留兼容 re-export shim | Wave 1 |
 | `integration/qt/`, `integration/bridge.py`, `integration/framework.py` | Qt 嵌入通用层与宿主集成基类 | 保留在 `auroraview`（供 Maya/Houdini/Nuke/3dsmax 共享） | Wave 3 |
 | `integration/browser_extension.py` | 浏览器扩展桥接 | 随浏览器能力评估迁入 `auroraview-desktop` | Wave 2 |
 | `browser/`, `ui/`, `features/` | 桌面浏览器界面、多标签/书签/下载/通知封装 | 迁入 `auroraview-desktop`，Core 仅留过渡弃用代理 | Wave 2 |
 | `testing/` | CDP/Playwright/桌面测试辅助 | 迁入 `auroraview-desktop`；Host 契约测试另立 `auroraview-host-contract` | Wave 2–3 |
 | `utils/thread_dispatcher/backends/{blender,maya,houdini,nuke,max,unreal}.py` | 各宿主具体调度器实现 | 迁入对应 `auroraview-<host>` 仓库（`max` 更名为 `3dsmax`），Core 内保留 deprecation shim | Wave 2–3 |
 | `utils/thread_dispatcher/`（`base.py`, `registry.py`, `qt.py`, `fallback.py` 等） | 通用调度注册表与 Qt 基类 | 保留在 `auroraview` | Wave 3 |
-| `dcc_mcp/` | 历史面板检查/导航 MCP 适配 | 与 `auroraview-dcc-mcp` 明确边界后整理文档并逐步收敛/弃用重叠入口 | Wave 1–3 |
+| `dcc_mcp/` | 历史面板检查/导航 MCP 适配 | 与 `auroraview-mcp` 明确边界后整理文档并逐步收敛/弃用重叠入口 | Wave 1–3 |
 | `telemetry.py`, `__main__.py` | 可选遥测包装与 CLI 入口 | `telemetry.py` 改为可选；`__main__.py` 将打包/重 CLI 委派至 `auroraview-cli` | Wave 2–3 |
 
 ### 4.3 对未推送本地分支 `codex/dcc-host-migration`（`da735caa`）的处置说明
@@ -229,13 +228,11 @@ flowchart TD
    - 解除 `helper/main.cjs` 与 `justfile` 对 `../../auroraview-sdk/dist/inject/event_bridge.js` 的相对路径硬编码，改为消费 `auroraview-web-sdk` 锁定版本产物。
    - **正式版发版**：去掉 `0.1.0.dev0` 后缀，通过 OIDC 发布纯 Python wheel 到 PyPI；新增 Release workflow 自动采集并校验 Electron 二进制，产出带 `bundle-manifest.json`、`SHA256SUMS` 与 Chromium/FFmpeg 许可证的 `win32-x64` Portable Bundle。
    - **兼容性与协议增强**：在 `_pipes.py` 中基于 Win32 `PeekNamedPipe` / 非阻塞抽象解除 Python 3.12+ 限制，**兼容 Python 3.11（解锁 Blender 4.2 LTS）**；将 `runtime-lock.json` 与 `build_runtime.py` 扩展为多平台清单结构，为后续 macOS / Linux Bundle 铺路。
-4. **拆出独立仓库 `try-auroraview/auroraview-dcc-mcp`**
-   - 迁出 `packages/auroraview-dcc-mcp`，同时将 `python/auroraview/integration/backend.py`（`BackendSession`、`Connection`、`BackendCleanupError`）下沉至此包；Core 主仓保留向后兼容的 re-export shim。
-   - 正式发布 `auroraview-dcc-mcp` `0.1.0` 到 PyPI，并更新 README 过时的 `preview.1` 链接。
-5. **拆出独立仓库 `try-auroraview/auroraview-ai`**
+4. **拆出独立仓库 `try-auroraview/auroraview-ai`**
    - 迁出 `crates/auroraview-ai-agent` 与 `packages/auroraview-ai`（实测零 `auroraview-core` 依赖），让 `genai` 等大模型生态的高频升级彻底脱离 Core。
-6. **拆出独立仓库 `try-auroraview/auroraview-mcp`**
-   - 迁出 `crates/auroraview-mcp`（实测零 `auroraview-core` 依赖，纯 CDP WebSocket 桥接），从 Core `Cargo.lock` 彻底甩掉 `rmcp`、`warp`、`axum`、`bcrypt`、`jsonwebtoken` 以及 `dcc-mcp-protocols` git 依赖。
+5. **合并迁出至统一仓库 `try-auroraview/auroraview-mcp`（复用 `dcc-mcp-core` 框架）**
+   - 将原 `packages/auroraview-dcc-mcp`（含 `auroraview_dcc_mcp` 兼容导入垫片与 `BackendSession` 契约）与瘦身后的 `crates/auroraview-mcp`（移除手写 `rmcp`/OAuth/mDNS/AG-UI 重复实现，改用 `dcc-mcp-protocols v0.22.2`）统一合并至 **`try-auroraview/auroraview-mcp`**；过渡仓 `auroraview-dcc-mcp` 归档并重定向。
+   - 从 Core `Cargo.lock` 彻底甩掉 `rmcp`、`warp`、`axum`、`bcrypt`、`jsonwebtoken` 以及旧版 `dcc-mcp-protocols` git 依赖。
 
 ### Wave 2：发布 Rust 底座至 crates.io + 拆离 Rust 消费仓
 
@@ -292,7 +289,7 @@ flowchart TD
 3. **独立的 Trusted Publishing 与保护规则**
    - 每个对外发包的仓库单独配置 PyPI / npm / crates.io Trusted Publisher（OIDC），`main` 分支启用强制 PR 检查与语义化版本 Tag 策略。
 4. **波次放行门禁（Exit Criteria）**
-   - **Wave 1 Gate**：Core 不再包含 `packages/auroraview-sdk/` 与 `gallery/`；`auroraview-offscreen` 与 `auroraview-dcc-mcp` 均能在全新虚拟环境中独立 `pip install` 并通过单测；`auroraview-blender` CI 可直接从 PyPI/Release 拉取并校验 `auroraview-offscreen` wheel。
+   - **Wave 1 Gate**：Core 不再包含 `packages/auroraview-offscreen/`、`packages/auroraview-dcc-mcp/`、`packages/auroraview-ai/`、`crates/auroraview-ai-agent/`、`crates/auroraview-mcp/`（以及后续清理的 `packages/auroraview-sdk/` 与 `gallery/`）；`auroraview-offscreen` 与 `auroraview-mcp` 均能在全新虚拟环境中独立构建/安装并通过单测；`auroraview-blender` CI 可直接从 Release 拉取并校验 `auroraview-offscreen` wheel 与 runtime bundle。
    - **Wave 2 Gate**：`auroraview-core` 不再强依赖 `auroraview-plugins`；底座 4 crate 成功发布 crates.io；`auroraview-unreal`、`auroraview-desktop`、`auroraview-cli` 在各自独立仓库通过编译与测试；`auroraview-ue` 名称从活跃源码彻底消失。
    - **Wave 3 Gate**：Core `retained_window.py` 不再包含 `import bpy`；外部宿主可通过 `entry_points` 注册并通过 `auroraview-host-contract` 测试套件；Core 默认 Python wheel 不再强拉桌面托盘与错误上报运行时。
 
@@ -303,6 +300,6 @@ flowchart TD
 以下 4 项决策已于 2026-12-02 由仓库所有者审阅确认，作为 Wave 1–3 执行基准：
 
 1. **[已确认] CLI 与打包工具链合并度**：`auroraview-cli`、`auroraview-pack`、`auroraview-protect` 合并迁入单个 **`auroraview-cli`** 仓库，统一承接独立二进制分发工具链。
-2. **[已确认] 两个 MCP 仓库边界**：`auroraview-mcp`（Rust CDP→MCP 代理服务）与 `auroraview-dcc-mcp`（纯 Python 工具契约与 `BackendSession`）拆为**两个独立仓库**，分别匹配 Rust 与纯 Python 的发版及依赖生命周期。
+2. **[已修订并落地] 统一 MCP 仓库并复用 `dcc-mcp-core`**：按所有者 2026-12-02 后续决策，不再拆出两个 MCP 仓库，而是将 Python 契约（原 `packages/auroraview-dcc-mcp` + `BackendSession`）与瘦身后的 Rust CDP `DccAdapter`（移除手写 `rmcp`/OAuth/mDNS/AG-UI 重复实现，改用 `dcc-mcp-protocols v0.22.2`）统一合并至 **`try-auroraview/auroraview-mcp`**；同时提供 `auroraview_dcc_mcp` 兼容导入垫片，原过渡仓 `auroraview-dcc-mcp` 已归档重定向。
 3. **[已确认] crates.io 发布前置时机**：Wave 1 完成后即启动底座 4 个 crate（`auroraview-contract`、`auroraview-signals`、`auroraview-assets`、`auroraview-core`）向 crates.io 的首次发布，解锁 Wave 2。
 4. **[已确认] RFC 0020 权威落盘位置**：本 RFC 合入 `try-auroraview/auroraview` 的 `docs/rfcs/0020-multi-repo-split-and-naming-standardization.md`（基于 `origin/main` 的干净分支提交），后续在 `try-auroraview/.github` 补充组织仓库全景索引。
