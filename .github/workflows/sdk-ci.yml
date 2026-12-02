@@ -242,7 +242,7 @@ jobs:
   # E2E tests - test SDK integration with real browser
   e2e-tests:
     name: E2E Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [build-package]
     steps:

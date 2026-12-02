@@ -247,7 +247,7 @@ jobs:
   # Non-essential — never block release if this fails.
   update-gallery-screenshots:
     name: Update Gallery Screenshots
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [release-please, check-tag]
     if: |
       always() &&
