@@ -53,6 +53,8 @@ pub enum UserEvent {
     /// Close the window and exit the application
     /// This is triggered by window.close() API from JavaScript
     CloseWindow,
+    /// Unified native window command (drag, resize, show, hide, close)
+    WindowCommand(auroraview_core::events::WindowCommand),
     /// Show error page with full diagnostics
     /// Used when critical errors occur that prevent normal operation
     ShowError {

@@ -6,7 +6,7 @@
  * @module window
  */
 
-import type { Unsubscribe, WindowEventType, WindowEventData } from './core/types';
+import type { ResizeDirection, Unsubscribe, WindowEventType, WindowEventData } from './core/types';
 
 // ============================================
 // Window Types
@@ -491,6 +491,17 @@ export class Window {
   }
 
   /**
+   * Start native window resize along an edge or corner (for frameless windows).
+   * Call this on mousedown in custom resize handles.
+   */
+  startResize(direction: ResizeDirection): void {
+    const bridge = window.auroraview;
+    if (bridge?.startResize) {
+      bridge.startResize(direction);
+    }
+  }
+
+  /**
    * Navigate to a URL.
    *
    * @param url - URL to navigate to
@@ -696,4 +707,12 @@ export async function closeCurrentWindow(): Promise<void> {
  */
 export function startDrag(): void {
   Window.getCurrent().startDrag();
+}
+
+/**
+ * Start native edge/corner resize on the current window.
+ * Convenience function for frameless windows.
+ */
+export function startResize(direction: ResizeDirection): void {
+  Window.getCurrent().startResize(direction);
 }

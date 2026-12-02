@@ -150,6 +150,18 @@ describe('hasFeature()', () => {
     });
   });
 
+  describe('windowResize', () => {
+    it('returns true when startResize is a function', () => {
+      installBridge({ startResize: () => {} });
+      expect(hasFeature('windowResize')).toBe(true);
+    });
+
+    it('returns false when startResize is undefined', () => {
+      installBridge({ startResize: undefined });
+      expect(hasFeature('windowResize')).toBe(false);
+    });
+  });
+
   describe('multiWindow', () => {
     it('returns true when window.create is bound', () => {
       installBridge({ isMethodBound: (m: string) => m === 'window.create' });

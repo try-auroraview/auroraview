@@ -162,6 +162,10 @@ pub enum UserEvent {
     TrayIconDoubleClick,
     /// Request to start native window drag
     DragWindow,
+    /// Request to start native window edge/corner resize
+    DragResizeWindow(auroraview_core::builder::ResizeDirection),
+    /// Unified native window command
+    WindowCommand(auroraview_core::events::WindowCommand),
     /// Plugin event to be forwarded to WebView
     PluginEvent { event: String, data: String },
     /// Request to create a new child WebView window
@@ -270,7 +274,6 @@ impl EventLoopState {
 
     /// Set the IPC handler for Python callbacks
     #[cfg(feature = "python-bindings")]
-    #[allow(dead_code)]
     pub fn set_ipc_handler(&mut self, handler: Arc<IpcHandler>) {
         self.ipc_handler = Some(handler);
     }
@@ -302,11 +305,11 @@ impl EventLoopState {
         self.should_exit.load(Ordering::SeqCst)
     }
 
-    /// Emit a window event to Python callbacks
+    /// Emit a window event to Python callbacks and JavaScript
     #[cfg(feature = "python-bindings")]
     pub fn emit_window_event(&self, event_type: WindowEventType, data: serde_json::Value) {
+        let event_name = event_type.as_str();
         if let Some(handler) = &self.ipc_handler {
-            let event_name = event_type.as_str();
             tracing::debug!(
                 "Emitting window event: {} with data: {:?}",
                 event_name,
@@ -326,13 +329,34 @@ impl EventLoopState {
                     tracing::warn!("Window event callback error: {}", e);
                 }
             }
-
-            // Also emit to JavaScript via message queue
-            self.message_queue.push(WebViewMessage::EmitEvent {
-                event_name: event_name.to_string(),
-                data,
-            });
         }
+
+        // Always emit to JavaScript via message queue regardless of Python handler presence
+        self.message_queue.push(WebViewMessage::EmitEvent {
+            event_name: event_name.to_string(),
+            data,
+        });
+    }
+
+    /// Emit a cancellable window event (returns `false` if any listener vetoed).
+    #[cfg(feature = "python-bindings")]
+    pub fn emit_cancellable_window_event(
+        &self,
+        event_type: WindowEventType,
+        data: serde_json::Value,
+    ) -> bool {
+        let event_name = event_type.as_str();
+        let allowed = if let Some(handler) = &self.ipc_handler {
+            handler.emit_cancellable(event_name, data.clone())
+        } else {
+            true
+        };
+
+        self.message_queue.push(WebViewMessage::EmitEvent {
+            event_name: event_name.to_string(),
+            data,
+        });
+        allowed
     }
 
     /// Update visibility state and emit event if changed
@@ -392,10 +416,120 @@ pub struct WebViewEventHandler {
     state: Arc<Mutex<EventLoopState>>,
 }
 
-/// Process a single WebView message
+/// Convert core `ResizeDirection` to `tao::window::ResizeDirection`.
+pub(crate) fn to_tao_resize_direction(
+    dir: auroraview_core::builder::ResizeDirection,
+) -> tao::window::ResizeDirection {
+    use auroraview_core::builder::ResizeDirection as CoreDir;
+    use tao::window::ResizeDirection as TaoDir;
+    match dir {
+        CoreDir::North => TaoDir::North,
+        CoreDir::South => TaoDir::South,
+        CoreDir::East => TaoDir::East,
+        CoreDir::West => TaoDir::West,
+        CoreDir::NorthEast => TaoDir::NorthEast,
+        CoreDir::NorthWest => TaoDir::NorthWest,
+        CoreDir::SouthEast => TaoDir::SouthEast,
+        CoreDir::SouthWest => TaoDir::SouthWest,
+    }
+}
+
+/// Extract Win32 HWND from a `tao::window::Window`.
+#[cfg(target_os = "windows")]
+pub(crate) fn get_tao_window_hwnd(window: &Window) -> Option<isize> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    if let Ok(window_handle) = window.window_handle() {
+        if let RawWindowHandle::Win32(handle) = window_handle.as_raw() {
+            return Some(handle.hwnd.get() as isize);
+        }
+    }
+    None
+}
+
+/// Execute a native window command (`StartDrag`, `StartResize`, `Show`, `Hide`, etc.).
 ///
-/// This is extracted as a separate function to avoid code duplication
-/// across different event handlers (UserEvent::ProcessMessages, MainEventsCleared, poll_events_once).
+/// Returns `true` if the event loop should exit (`WindowCommand::Close`).
+pub(crate) fn execute_window_command(
+    window: &Window,
+    cmd: &auroraview_core::events::WindowCommand,
+) -> bool {
+    use auroraview_core::events::WindowCommand;
+    match cmd {
+        WindowCommand::StartDrag => {
+            #[cfg(target_os = "windows")]
+            if let Some(hwnd) = get_tao_window_hwnd(window) {
+                if auroraview_core::builder::start_system_move(hwnd).is_ok() {
+                    return false;
+                }
+            }
+            if let Err(e) = window.drag_window() {
+                tracing::warn!("[EventLoop] Failed to start window drag: {:?}", e);
+            }
+            false
+        }
+        WindowCommand::StartResize(dir) => {
+            #[cfg(target_os = "windows")]
+            if let Some(hwnd) = get_tao_window_hwnd(window) {
+                if let Err(e) = auroraview_core::builder::start_system_resize(hwnd, *dir) {
+                    tracing::warn!("[EventLoop] start_system_resize failed: {}", e);
+                    let _ = window.drag_resize_window(to_tao_resize_direction(*dir));
+                }
+                return false;
+            }
+            #[cfg(not(target_os = "windows"))]
+            if let Err(e) = window.drag_resize_window(to_tao_resize_direction(*dir)) {
+                tracing::warn!("[EventLoop] Failed to start window resize: {:?}", e);
+            }
+            false
+        }
+        WindowCommand::Close => {
+            window.set_visible(false);
+            true
+        }
+        WindowCommand::Show => {
+            window.set_visible(true);
+            false
+        }
+        WindowCommand::Hide => {
+            window.set_visible(false);
+            false
+        }
+        WindowCommand::SetDecorations(enabled) => {
+            window.set_decorations(*enabled);
+            #[cfg(target_os = "windows")]
+            if !enabled {
+                if let Some(hwnd) = get_tao_window_hwnd(window) {
+                    let _ = auroraview_core::builder::apply_frameless_popup_window_style(hwnd);
+                }
+            }
+            false
+        }
+        WindowCommand::SetResizable(enabled) => {
+            window.set_resizable(*enabled);
+            false
+        }
+        WindowCommand::Minimize => {
+            window.set_minimized(true);
+            false
+        }
+        WindowCommand::Maximize => {
+            window.set_maximized(true);
+            false
+        }
+        WindowCommand::Unmaximize => {
+            window.set_maximized(false);
+            false
+        }
+        WindowCommand::ToggleMaximize => {
+            window.set_maximized(!window.is_maximized());
+            false
+        }
+    }
+}
+
+/// Process a single WebView message.
+///
+/// Extracted to share handling across queue batch processing.
 fn process_webview_message(
     message: &WebViewMessage,
     webview: &WryWebView,
@@ -411,7 +545,6 @@ fn process_webview_message(
             }
         }
         WebViewMessage::EmitEvent { event_name, data } => {
-            // JSON is already valid JavaScript literal
             let json_str = data.to_string();
             let script = js_assets::build_emit_event_script(event_name, &json_str);
             if let Err(e) = webview.evaluate_script(&script) {
@@ -431,7 +564,6 @@ fn process_webview_message(
             }
         }
         WebViewMessage::SetVisible(visible) => {
-            // Handle at window level
             if let Some(win) = window {
                 tracing::debug!("[EventLoop] Setting window visibility: {}", visible);
                 win.set_visible(*visible);
@@ -496,16 +628,52 @@ impl WebViewEventHandler {
             Ok(guard) => (guard.message_queue.clone(), guard.webview.clone()),
             Err(_) => return 0,
         };
-        let mut count = 0;
-        while count < 64 {
+        #[cfg(feature = "python-bindings")]
+        if retained.is_some_and(|shared| shared.control.intent().close) {
+            return 0;
+        }
+
+        let messages = queue.drain_coalesced_up_to(64);
+        let count = messages.len();
+        if count == 0 {
+            return 0;
+        }
+
+        let mut pending_events: Vec<(String, serde_json::Value)> = Vec::new();
+        let flush_events = |events: &mut Vec<(String, serde_json::Value)>| {
+            if events.is_empty() {
+                return;
+            }
+            if let Some(webview_arc) = &webview {
+                if let Ok(wv) = webview_arc.lock() {
+                    let script = js_assets::build_emit_batch_script(events);
+                    if !script.is_empty() {
+                        if let Err(e) = wv.evaluate_script(&script) {
+                            tracing::error!("[EventLoop] Failed to emit event batch: {}", e);
+                        }
+                    }
+                }
+            }
+            events.clear();
+        };
+
+        let mut closing = false;
+        for message in messages {
             #[cfg(feature = "python-bindings")]
             if retained.is_some_and(|shared| shared.control.intent().close) {
+                closing = true;
                 break;
             }
-            let Some(message) = queue.pop() else { break };
-            count += 1;
             match message {
+                WebViewMessage::EmitEvent { event_name, data } => {
+                    pending_events.push((event_name, data));
+                }
+                WebViewMessage::WindowEvent { event_type, data } => {
+                    pending_events.push((event_type.as_str().to_string(), data));
+                }
                 WebViewMessage::Close => {
+                    flush_events(&mut pending_events);
+                    closing = true;
                     #[cfg(feature = "python-bindings")]
                     if let Some(shared) = retained {
                         shared.control.close();
@@ -520,6 +688,7 @@ impl WebViewEventHandler {
                     break;
                 }
                 WebViewMessage::SetVisible(visible) => {
+                    flush_events(&mut pending_events);
                     #[cfg(feature = "python-bindings")]
                     if let Some(shared) = retained {
                         if visible {
@@ -536,11 +705,12 @@ impl WebViewEventHandler {
                     }
                 }
                 other => {
-                    if let Some(webview) = &webview {
-                        if let Ok(webview) = webview.lock() {
+                    flush_events(&mut pending_events);
+                    if let Some(webview_arc) = &webview {
+                        if let Ok(wv) = webview_arc.lock() {
                             process_webview_message(
                                 &other,
-                                &webview,
+                                &wv,
                                 None,
                                 None,
                                 #[cfg(feature = "python-bindings")]
@@ -550,6 +720,11 @@ impl WebViewEventHandler {
                     }
                 }
             }
+        }
+
+        if !closing {
+            flush_events(&mut pending_events);
+            queue.wake_if_pending();
         }
         count
     }
@@ -865,9 +1040,15 @@ impl WebViewEventHandler {
             WindowEvent::CloseRequested => {
                 tracing::info!("Close requested - emitting closing event");
                 if let Ok(state) = self.state.lock() {
-                    // Emit closing event before requesting exit
+                    // Emit cancellable closing event; returning False from Python vetoes close
                     #[cfg(feature = "python-bindings")]
-                    state.emit_window_event(WindowEventType::Closing, serde_json::json!({}));
+                    if !state.emit_cancellable_window_event(
+                        WindowEventType::Closing,
+                        serde_json::json!({}),
+                    ) {
+                        tracing::info!("Window close cancelled by closing event handler");
+                        return;
+                    }
 
                     state.request_exit();
 
@@ -1067,14 +1248,8 @@ impl WebViewEventHandler {
         #[cfg(feature = "python-bindings")]
         let mut pending = PendingWindowState::default();
         let exit_code = event_loop.run_return(move |event, _, control_flow| {
-            // CRITICAL: Use Poll mode for WebView2 compatibility on Windows
-            // WebView2 requires continuous message pump processing for:
-            // - COM message handling
-            // - IPC message processing
-            // - JavaScript execution results
-            // - Rendering updates
-            // Poll mode ensures the Windows message loop runs continuously
-            *control_flow = ControlFlow::Poll;
+            // Use ControlFlow::Wait for 0% idle CPU; EventLoopProxy::send_event wakes it immediately.
+            *control_flow = ControlFlow::Wait;
 
             #[cfg(feature = "python-bindings")]
             if let Some(shared) = &retained {
@@ -1085,6 +1260,15 @@ impl WebViewEventHandler {
             }
 
             match event {
+                Event::NewEvents(tao::event::StartCause::Init) => {
+                    if let Ok(state_guard) = state_clone.lock() {
+                        if !state_guard.message_queue.is_empty() {
+                            if let Some(proxy) = &state_guard.event_loop_proxy {
+                                let _ = proxy.send_event(UserEvent::ProcessMessages);
+                            }
+                        }
+                    }
+                }
                 Event::UserEvent(UserEvent::ProcessMessages) => {
                     tracing::debug!("[EventLoop] Processing UserEvent::ProcessMessages");
                     let count = Self::process_queue_batch(
@@ -1128,12 +1312,37 @@ impl WebViewEventHandler {
                     tracing::debug!("[EventLoop] UserEvent::DragWindow received");
                     if let Ok(state_guard) = state_clone.lock() {
                         if let Some(window) = &state_guard.window {
-                            if let Err(e) = window.drag_window() {
-                                tracing::warn!("[EventLoop] Failed to start window drag: {:?}", e);
-                            } else {
-                                tracing::debug!("[EventLoop] Window drag started");
-                            }
+                            execute_window_command(
+                                window,
+                                &auroraview_core::events::WindowCommand::StartDrag,
+                            );
                         }
+                    }
+                }
+                Event::UserEvent(UserEvent::DragResizeWindow(dir)) => {
+                    tracing::debug!("[EventLoop] UserEvent::DragResizeWindow({:?}) received", dir);
+                    if let Ok(state_guard) = state_clone.lock() {
+                        if let Some(window) = &state_guard.window {
+                            execute_window_command(
+                                window,
+                                &auroraview_core::events::WindowCommand::StartResize(dir),
+                            );
+                        }
+                    }
+                }
+                Event::UserEvent(UserEvent::WindowCommand(cmd)) => {
+                    tracing::debug!("[EventLoop] UserEvent::WindowCommand({:?}) received", cmd);
+                    let mut should_close = false;
+                    if let Ok(state_guard) = state_clone.lock() {
+                        if let Some(window) = &state_guard.window {
+                            should_close = execute_window_command(window, &cmd);
+                        }
+                        if should_close {
+                            state_guard.request_exit();
+                        }
+                    }
+                    if should_close {
+                        *control_flow = ControlFlow::Exit;
                     }
                 }
                 Event::UserEvent(UserEvent::PluginEvent { event, data }) => {
@@ -1209,20 +1418,11 @@ impl WebViewEventHandler {
                     }
                 }
                 Event::MainEventsCleared => {
-                    // CRITICAL: Explicitly pump Windows messages for WebView2
-                    // tao's run_return() may not process all Windows messages that
-                    // WebView2 needs for proper rendering and COM message handling.
-                    // This ensures the WebView2 message pump stays active.
-                    //
-                    // OPTIMIZATION: Only process messages for the WebView window (not all thread messages)
-                    // This prevents interfering with DCC host application's message pump.
-                    #[cfg(target_os = "windows")]
-                    {
-                        use super::message_pump;
-
-                        // Get the window HWND for targeted message processing
-                        // CRITICAL: Release the lock BEFORE calling process_messages_for_hwnd
-                        // because DestroyWindow may trigger WM_DESTROY which could cause deadlock
+                    // For retained windows, pump Windows messages explicitly via the retained
+                    // helper. Non-retained standalone runs let tao's run_return pump Win32
+                    // messages directly so WM_CLOSE routes through CloseRequested/on_closing.
+                    #[cfg(all(feature = "python-bindings", target_os = "windows"))]
+                    if let Some(shared) = &retained {
                         let (hwnd_opt, should_exit_arc) = {
                             if let Ok(state_guard) = state_clone.lock() {
                                 (state_guard.get_hwnd(), state_guard.should_exit.clone())
@@ -1230,33 +1430,17 @@ impl WebViewEventHandler {
                                 (None, Arc::new(AtomicBool::new(false)))
                             }
                         };
-
                         if let Some(hwnd) = hwnd_opt {
-                            // Process only this window's messages (isolated from DCC main thread)
-                            // CRITICAL: Check return value for close intent
-                            #[cfg(feature = "python-bindings")]
-                            let should_close = if retained.is_some() {
-                                message_pump::process_retained_messages_for_hwnd(hwnd);
-                                retained.as_ref().is_some_and(|shared| shared.control.intent().close)
-                            } else {
-                                message_pump::process_messages_for_hwnd(hwnd)
-                            };
-                            #[cfg(not(feature = "python-bindings"))]
-                            let should_close = message_pump::process_messages_for_hwnd(hwnd);
-                            if should_close {
-                                tracing::info!("[EventLoop] Close detected from message pump, requesting exit");
-                                // Set exit flag directly using AtomicBool (lock-free)
+                            super::message_pump::process_retained_messages_for_hwnd(hwnd);
+                            if shared.control.intent().close {
+                                tracing::info!(
+                                    "[EventLoop] Close detected from retained message pump, requesting exit"
+                                );
                                 should_exit_arc.store(true, Ordering::SeqCst);
                             }
-                        } else {
-                            // Fallback: If HWND not available, use limited global processing
-                            // This should rarely happen (only during initialization)
-                            tracing::trace!("[event_loop] HWND not available, using fallback message pump");
-                            let _ = message_pump::process_all_messages_limited(100);
                         }
                     }
 
-                    // Process pending messages from the queue
                     let count = Self::process_queue_batch(
                         &state_clone,
                         #[cfg(feature = "python-bindings")]
@@ -1266,15 +1450,11 @@ impl WebViewEventHandler {
                         tracing::debug!("Processed {} messages in MainEventsCleared", count);
                     }
                     if state_clone.lock().is_ok_and(|guard| guard.should_exit()) {
-                        tracing::info!("Exit requested in MainEventsCleared, exiting event loop gracefully");
+                        tracing::info!(
+                            "Exit requested in MainEventsCleared, exiting event loop gracefully"
+                        );
                         *control_flow = ControlFlow::Exit;
                     }
-
-                    // In Poll mode, add a small sleep to reduce CPU usage
-                    // This is a workaround for WebView2 compatibility - we need Poll mode
-                    // for WebView2 message pump, but pure polling uses 100% CPU
-                    // 2ms sleep gives us ~500 iterations/second which is plenty for UI
-                    std::thread::sleep(std::time::Duration::from_millis(2));
                 }
                 Event::LoopDestroyed => {
                     tracing::info!("Event loop destroyed");
@@ -1307,6 +1487,15 @@ impl WebViewEventHandler {
             *control_flow = ControlFlow::Poll; // Non-blocking mode
 
             match event {
+                Event::NewEvents(tao::event::StartCause::Init) => {
+                    if let Ok(state_guard) = state_clone.lock() {
+                        if !state_guard.message_queue.is_empty() {
+                            if let Some(proxy) = &state_guard.event_loop_proxy {
+                                let _ = proxy.send_event(UserEvent::ProcessMessages);
+                            }
+                        }
+                    }
+                }
                 Event::UserEvent(UserEvent::ProcessMessages) => {
                     tracing::debug!("[OK] [poll_events_once] Processing messages");
                     Self::process_queue_batch(

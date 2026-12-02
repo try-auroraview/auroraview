@@ -45,15 +45,17 @@ Local development and CI use the same `just` tasks to avoid drift.
 
 ```
 crates/
-  auroraview-core/      Core protocols, RPC, event bus, session management
-  auroraview-cli/       CLI tools and embedded Skills
-  auroraview-plugins/   Plugin system
-python/auroraview/      Python package (AuroraView base class, DCC host layer)
-packages/auroraview-sdk/  TypeScript frontend SDK
+  auroraview-contract/  Zero-dependency host/backend traits & capability contracts
+  auroraview-core/      Core protocols, RPC, event bus, WebView builder & Win32 helpers
+  auroraview-signals/   Signal/slot registry and event primitives
+  auroraview-desktop/   Desktop window & browser runtime
+  auroraview-cli/       CLI tools, packager (`auroraview-pack`/`-protect`), embedded Skills
+  auroraview-plugins/   Plugin & extension (`auroraview-extensions`) system
+python/auroraview/      Python package (AuroraView base class, signals, `adapter/` contracts)
+packages/auroraview-sdk/  TypeScript frontend SDK (`@auroraview/sdk`)
 gallery/                Gallery demo app (E2E validation baseline)
 examples/               Code examples
-docs/                   VitePress documentation
-submodules/             Git submodules (pack, protect, signals, extensions)
+docs/                   VitePress documentation and RFCs
 ```
 
 ## Core API
@@ -73,15 +75,17 @@ class MyTool(AuroraView):
 ```
 
 Constructor params:
-- `parent`: `None` for Standalone; Qt object for DCC mode.
+- `parent`: `None` for Standalone; Qt object / HWND for DCC mode.
 - `url` / `html`: Content to load.
-- `title`, `width`, `height`, `fullscreen`, `debug`.
+- `title`, `width`, `height`, `frame`, `resizable`, `fullscreen`, `debug`.
 - `api`: Object exposed to `auroraview.api.*`.
 - `capture_file_drop`: `Optional[bool]` (default `None` → resolved to `False`). When `True`, OS drag-and-drop is intercepted and forwarded as `file_drop` IPC events with absolute paths. Mutually exclusive with HTML5 `dragover`/`drop`. See `docs/zh/guide/file-drop.md`.
 
-Lifecycle hooks: `on_show`, `on_hide`, `on_close`, `on_ready`.
+Frameless windows (`frame=False, resizable=True`): on Windows AuroraView switches the window to borderless `WS_POPUP` (eliminating DWM borders), enables zero-reflow edge/corner hit-testing in the injected bridge, and drives native sizing via `WM_SYSCOMMAND (SC_SIZE | WMSZ_*)` (`window.auroraview.startResize(direction)` / `startDrag()`).
 
-Event push: `self.emit(event_name, payload)` → triggers `auroraview.on(event_name, handler)` in JS.
+Lifecycle hooks: `on_loaded`, `on_shown`, `on_hidden`, `on_closing` (return `False` to veto close), `on_closed`, `on_resized`, `on_moved`. External DCC hosts register lazily via `auroraview.adapter` (`HostRegistry`, `"module:ClassName"` specs, and `"auroraview.hosts"` Python entry points) without adding host imports to Core.
+
+Event push & unsubscribe: `self.emit(event_name, payload)` → triggers `auroraview.on(event_name, handler)` in JS; `conn_id = webview.on(...)` / `webview.disconnect(conn_id)` (or `disconnect(event_name, conn_id)`) cleans up the Rust bridge registration when the last listener leaves.
 
 ### JS → Python Mapping
 
@@ -103,11 +107,17 @@ const result = await auroraview.call('api.method_name', { param: value });
 // Proxy shorthand
 const result = await auroraview.api.method_name({ param: value });
 
-// Subscribe to Python events
+// Subscribe to Python events (or one-shot with once / window:* wildcard)
 const unsubscribe = auroraview.on('event_name', (data) => { ... });
+auroraview.once('loaded', (data) => { ... });
 
 // Unsubscribe
 auroraview.off('event_name', handler);
+
+// Frameless native window drag / edge resize / host commands
+auroraview.startDrag();
+auroraview.startResize('se'); // 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
+auroraview.command('minimize');
 ```
 
 Ready event: `window.addEventListener('auroraviewready', () => { ... })`.

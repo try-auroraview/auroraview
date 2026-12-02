@@ -108,6 +108,80 @@ pub fn process_message(webview: &WryWebView, message: WebViewMessage, context: &
     }
 }
 
+/// Drain coalesced messages from `message_queue` and dispatch them to `webview`,
+/// merging consecutive `EmitEvent` / `WindowEvent` entries into a single JS batch call.
+///
+/// `on_control` is invoked for `SetVisible` and `Close` control messages so callers
+/// (event loop vs embedded host) can act on the window/lifecycle.
+pub fn drain_and_dispatch_with<F>(
+    message_queue: &crate::ipc::MessageQueue,
+    webview: &WryWebView,
+    context: &str,
+    native_load_url: bool,
+    mut on_control: F,
+) -> usize
+where
+    F: FnMut(&WebViewMessage),
+{
+    let messages = message_queue.drain_coalesced();
+    let total = messages.len();
+    if total == 0 {
+        return 0;
+    }
+
+    let mut pending_events: Vec<(String, serde_json::Value)> = Vec::new();
+
+    let flush_events = |events: &mut Vec<(String, serde_json::Value)>| {
+        if events.is_empty() {
+            return;
+        }
+        let script = js_assets::build_emit_batch_script(events);
+        if !script.is_empty() {
+            if let Err(e) = webview.evaluate_script(&script) {
+                tracing::error!(
+                    "[{}] Failed to emit event batch ({}): {}",
+                    context,
+                    events.len(),
+                    e
+                );
+            }
+        }
+        events.clear();
+    };
+
+    for message in messages {
+        match message {
+            WebViewMessage::EmitEvent { event_name, data } => {
+                pending_events.push((event_name, data));
+            }
+            WebViewMessage::WindowEvent { event_type, data } => {
+                pending_events.push((event_type.as_str().to_string(), data));
+            }
+            WebViewMessage::LoadUrl(url) => {
+                flush_events(&mut pending_events);
+                if native_load_url {
+                    if let Err(e) = webview.load_url(&url) {
+                        tracing::error!("[{}] Failed to load URL: {}", context, e);
+                    }
+                } else {
+                    let script = js_assets::build_load_url_script(&url);
+                    if let Err(e) = webview.evaluate_script(&script) {
+                        tracing::error!("[{}] Failed to load URL: {}", context, e);
+                    }
+                }
+            }
+            other => {
+                flush_events(&mut pending_events);
+                on_control(&other);
+                process_message(webview, other, context);
+            }
+        }
+    }
+
+    flush_events(&mut pending_events);
+    total
+}
+
 /// Process all messages in a queue using the unified handler.
 ///
 /// Returns `(processed_count, close_requested)`.
@@ -124,16 +198,12 @@ pub fn process_message_queue(
 ) -> (usize, bool) {
     if let Ok(webview_guard) = webview.lock() {
         let mut close_requested = false;
-
-        let count = message_queue.process_all(|message| {
-            tracing::trace!("[{}] processing message: {:?}", context, message);
-
-            if matches!(&message, WebViewMessage::Close) {
-                close_requested = true;
-            }
-
-            process_message(&webview_guard, message, context);
-        });
+        let count =
+            drain_and_dispatch_with(message_queue, &webview_guard, context, true, |message| {
+                if matches!(message, WebViewMessage::Close) {
+                    close_requested = true;
+                }
+            });
 
         if count > 0 {
             tracing::debug!("[{}] processed {} messages from queue", context, count);

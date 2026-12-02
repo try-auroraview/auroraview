@@ -839,3 +839,32 @@ fn test_background_color_hex() {
 fn test_dark_background_constant() {
     assert_eq!(DARK_BACKGROUND, (2, 6, 23, 255));
 }
+
+#[cfg(feature = "wry-builder")]
+#[rstest]
+#[case(
+    r#"{"type":"command","cmd":"window.start_resize","payload":{"direction":"se"}}"#,
+    IpcMessageType::Command,
+    Some(auroraview_core::events::WindowCommand::StartResize(
+        auroraview_core::builder::ResizeDirection::SouthEast
+    ))
+)]
+#[case(
+    r#"{"type":"command","cmd":"window.start_drag","payload":{}}"#,
+    IpcMessageType::Command,
+    Some(auroraview_core::events::WindowCommand::StartDrag)
+)]
+#[case(
+    r#"{"type":"__internal","action":"drag_window"}"#,
+    IpcMessageType::Internal,
+    Some(auroraview_core::events::WindowCommand::StartDrag)
+)]
+fn test_parse_command_and_internal_window_commands(
+    #[case] body: &str,
+    #[case] expected_type: IpcMessageType,
+    #[case] expected_cmd: Option<auroraview_core::events::WindowCommand>,
+) {
+    let parsed = IpcMessageHandler::parse(body).expect("message should parse");
+    assert_eq!(parsed.msg_type, expected_type);
+    assert_eq!(parsed.as_window_command(), expected_cmd);
+}

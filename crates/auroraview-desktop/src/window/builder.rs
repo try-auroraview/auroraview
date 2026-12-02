@@ -117,9 +117,17 @@ pub fn create_window_with_router(
         webview_builder = webview_builder.with_user_agent(user_agent);
     }
 
+    // Configure frameless auto-resize edge detection before event bridge initializes
+    if !config.decorations && config.resizable {
+        webview_builder = webview_builder
+            .with_initialization_script("window.__AURORAVIEW_FRAMELESS_RESIZE__ = true;");
+    }
+
     // Use shared router or create new one
     let ipc_router = router.unwrap_or_else(|| Arc::new(IpcRouter::new()));
     let router_for_ipc = ipc_router.clone();
+    let event_loop_proxy = event_loop.create_proxy();
+    let proxy_for_ipc = event_loop_proxy.clone();
 
     // Shared WebView reference for IPC response callback.
     // Starts as None; set to Some after WebView is built.
@@ -132,11 +140,18 @@ pub fn create_window_with_router(
         let body = request.body();
         debug!("[IPC] Message received: {}", body);
 
+        if let Some(parsed) = auroraview_core::builder::IpcMessageHandler::parse(body) {
+            if let Some(cmd) = parsed.as_window_command() {
+                let _ = proxy_for_ipc.send_event(UserEvent::WindowCommand(cmd));
+                return;
+            }
+        }
+
         if let Some(response) = router_for_ipc.handle(body) {
             debug!("[IPC] Response: {}", response);
-            // Send response back to JS via eval
+            // Send response back to JS via unified window.auroraview.trigger
             let script = format!(
-                "window.__auroraview_ipc_recv && window.__auroraview_ipc_recv({});",
+                "(function() {{ if (window.auroraview && window.auroraview.trigger) {{ window.auroraview.trigger('__auroraview_call_result', {}); }} }})();",
                 response
             );
             if let Ok(guard) = webview_for_ipc.lock() {
@@ -161,12 +176,18 @@ pub fn create_window_with_router(
         .build(&window)
         .map_err(|e| DesktopError::WebViewCreation(e.to_string()))?;
 
+    // Enforce true WS_POPUP frameless style on Windows (removes DWM border)
+    #[cfg(target_os = "windows")]
+    if !config.decorations {
+        if let Some(hwnd_val) = hwnd {
+            let _ = auroraview_core::builder::apply_frameless_popup_window_style(hwnd_val as isize);
+        }
+    }
+
     // Store WebView into the shared reference so IPC handler can use it
     if let Ok(mut guard) = webview_ref.lock() {
         *guard = Some(webview);
     }
-
-    let event_loop_proxy = event_loop.create_proxy();
 
     Ok(DesktopWindow {
         webview: webview_ref,

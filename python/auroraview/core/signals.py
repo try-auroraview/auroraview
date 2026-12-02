@@ -171,35 +171,45 @@ class Signal(Generic[T]):
         Returns:
             Number of handlers that were called
         """
-        # Get snapshot of handlers
+        called, _allowed = self._emit_internal(value)
+        return called
+
+    def emit_cancellable(self, value: Any = None) -> bool:
+        """Emit this signal and return False if any handler returned False."""
+        _called, allowed = self._emit_internal(value)
+        return allowed
+
+    def _emit_internal(self, value: Any = None) -> tuple:
         with self._lock:
             handlers = list(self._handlers.items())
             once_ids = self._once_handlers.copy()
 
         if not handlers:
-            return 0
+            return (0, True)
 
         called = 0
+        allowed = True
         to_remove: List[ConnectionId] = []
 
         for conn_id, handler in handlers:
             try:
                 if value is None:
-                    handler()
+                    res = handler()
                 else:
-                    handler(value)
+                    res = handler(value)
                 called += 1
+                if res is False:
+                    allowed = False
 
                 if conn_id in once_ids:
                     to_remove.append(conn_id)
             except Exception as e:
                 logger.exception(f"[Signal:{self._name}] Handler error: {e}")
 
-        # Remove once handlers after emission
         for conn_id in to_remove:
             self.disconnect(conn_id)
 
-        return called
+        return (called, allowed)
 
     @property
     def handler_count(self) -> int:
@@ -419,6 +429,13 @@ class SignalRegistry:
         if signal:
             return signal.emit(value)
         return 0
+
+    def emit_cancellable(self, name: str, value: Any = None) -> bool:
+        """Emit to a named signal and return False if any handler returned False."""
+        signal = self.get(name)
+        if signal:
+            return signal.emit_cancellable(value)
+        return True
 
     def __getitem__(self, name: str) -> Signal:
         """Allow dictionary-style access: registry["signal_name"].
