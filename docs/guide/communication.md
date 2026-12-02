@@ -15,10 +15,16 @@ The WebView injects a bridge script that defines a single global entry:
 - `window.auroraview.send_event(event, detail?) -> void`
   - **JS → Python (fire-and-forget)**
 - `window.auroraview.on(event, handler) -> () => void`
-  - **Python → JS (subscribe)**
+  - **Python → JS (subscribe)** — supports exact event names and `window:*` wildcard prefix
+- `window.auroraview.once(event, handler) -> () => void`
+  - **Python → JS (one-shot subscribe)** — unsubscribes before invoking `handler`
 - `window.auroraview.off(event, handler?) -> void`
+- `window.auroraview.command(command, payload?) -> void`
+  - **JS → Native Host (zero-roundtrip window command)** — dispatches `start_drag`, `start_resize`, `minimize`, `maximize`, `close`, etc. directly to the native window loop
+- `window.auroraview.startDrag() -> void` / `window.auroraview.startResize(direction) -> void`
+  - **Frameless window helpers** — initiate native OS move or edge/corner resize (`n`, `s`, `e`, `w`, `ne`, `nw`, `se`, `sw`), working on borderless `WS_POPUP` windows without `WS_THICKFRAME`
 - `window.auroraview.trigger(event, detail?) -> void`
-  - **Internal**: used by the backend to deliver Python events and resolve `call()` Promises.
+  - **Internal**: used by the backend (single-event or `_dispatchBatch`) to deliver Python events and resolve `call()` Promises.
   - Calling `trigger()` from JS does **not** reach Python.
 
 > Tip: If you are writing frontend code, prefer using the TypeScript SDK (`@auroraview/sdk`) via `createAuroraView()` / `getAuroraView()`.
@@ -26,9 +32,11 @@ The WebView injects a bridge script that defines a single global entry:
 ## Python API Overview
 
 - `webview.emit(event_name, payload)`
-  - **Python → JS** (delivered to `auroraview.on(event, ...)`)
-- `@webview.on(event_name)`
-  - **JS → Python** handler for `auroraview.send_event(event, ...)`
+  - **Python → JS** (delivered to `auroraview.on(event, ...)`; queued events are coalesced and flushed in batches)
+- `@webview.on(event_name)` / `conn_id = webview.on(event_name, handler)`
+  - **JS → Python** handler for `auroraview.send_event(event, ...)`; `webview.disconnect(conn_id)` (or `disconnect(event_name, conn_id)`) removes the listener and tears down the native bridge binding when the last listener leaves
+- `@webview.on_closing`
+  - Synchronous close hook (`return False` vetoes window close); non-veto host events can optionally be marshaled via `webview.set_event_dispatcher(...)`
 - `@webview.bind_call(method)`
   - **JS → Python** handler for `auroraview.call(method, params)`
 - `webview.bind_api(api_obj, namespace="api")`

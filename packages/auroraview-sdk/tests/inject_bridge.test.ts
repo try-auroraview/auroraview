@@ -690,3 +690,164 @@ describe('Pending call registry simulation', () => {
     await expect(promises[1]).rejects.toThrow('cancelled: page unloading');
   });
 });
+
+// ============================================================================
+// event_bridge.ts runtime behavior (command, startResize, once, wildcard, batch, auto-resize)
+// ============================================================================
+
+describe('event_bridge runtime', () => {
+  let originalWindow: unknown;
+  let originalDocument: unknown;
+  let originalElement: unknown;
+
+  beforeEach(() => {
+    vi.resetModules();
+    originalWindow = (globalThis as Record<string, unknown>).window;
+    originalDocument = (globalThis as Record<string, unknown>).document;
+    originalElement = (globalThis as Record<string, unknown>).Element;
+  });
+
+  afterEach(() => {
+    (globalThis as Record<string, unknown>).window = originalWindow;
+    (globalThis as Record<string, unknown>).document = originalDocument;
+    (globalThis as Record<string, unknown>).Element = originalElement;
+    vi.restoreAllMocks();
+  });
+
+  function setupMockDom(framelessResize = true) {
+    const winListeners = new Map<string, Array<(e: unknown) => void>>();
+    const docListeners = new Map<string, Array<(e: unknown) => void>>();
+    const postMessage = vi.fn();
+
+    class MockElement {
+      closest() {
+        return null;
+      }
+    }
+
+    const mockRootStyle = { cursor: '' };
+    const mockDocument = {
+      readyState: 'loading',
+      documentElement: { style: mockRootStyle },
+      addEventListener: vi.fn((type: string, fn: (e: unknown) => void) => {
+        const list = docListeners.get(type) ?? [];
+        list.push(fn);
+        docListeners.set(type, list);
+      }),
+    };
+
+    const mockWindow: Record<string, unknown> = {
+      innerWidth: 800,
+      innerHeight: 600,
+      location: { href: 'https://auroraview.localhost/index.html' },
+      __AURORAVIEW_FRAMELESS_RESIZE__: framelessResize,
+      ipc: { postMessage },
+      addEventListener: vi.fn((type: string, fn: (e: unknown) => void) => {
+        const list = winListeners.get(type) ?? [];
+        list.push(fn);
+        winListeners.set(type, list);
+      }),
+      dispatchEvent: vi.fn(),
+    };
+
+    (globalThis as Record<string, unknown>).Element = MockElement;
+    (globalThis as Record<string, unknown>).document = mockDocument;
+    (globalThis as Record<string, unknown>).window = mockWindow;
+
+    return { mockWindow, mockDocument, mockRootStyle, postMessage, docListeners, MockElement };
+  }
+
+  it('sends window.start_drag and window.start_resize via command IPC', async () => {
+    const { mockWindow, postMessage } = setupMockDom(false);
+    await import('../src/inject/event_bridge');
+
+    const av = mockWindow.auroraview as Record<string, (...args: unknown[]) => unknown>;
+    av.startDrag();
+    av.startResize('southeast');
+    av.startResize('nw');
+
+    const sent = postMessage.mock.calls.map((c) => JSON.parse(c[0] as string));
+    expect(sent).toContainEqual({ type: 'command', cmd: 'window.start_drag', payload: {} });
+    expect(sent).toContainEqual({
+      type: 'command',
+      cmd: 'window.start_resize',
+      payload: { direction: 'se' },
+    });
+    expect(sent).toContainEqual({
+      type: 'command',
+      cmd: 'window.start_resize',
+      payload: { direction: 'nw' },
+    });
+  });
+
+  it('supports once(), namespace wildcard window:*, and _dispatchBatch()', async () => {
+    const { mockWindow } = setupMockDom(false);
+    await import('../src/inject/event_bridge');
+
+    const av = mockWindow.auroraview as Record<string, (...args: unknown[]) => unknown>;
+    const onceFn = vi.fn();
+    const wildcardFn = vi.fn();
+    const exactFn = vi.fn();
+
+    av.once('window:resized', onceFn);
+    const canceledOnceFn = vi.fn();
+    av.once('window:resized', canceledOnceFn);
+    av.off('window:resized', canceledOnceFn);
+    av.on('window:*', wildcardFn);
+    av.on('window:moved', exactFn);
+
+    av._dispatchBatch([
+      ['window:resized', { width: 100, height: 200 }],
+      ['window:resized', { width: 300, height: 400 }],
+      ['window:moved', { x: 10, y: 20 }],
+      ['window:*', { ping: true }],
+    ]);
+
+    expect(onceFn).toHaveBeenCalledTimes(1);
+    expect(onceFn).toHaveBeenCalledWith({ width: 100, height: 200 });
+    expect(canceledOnceFn).not.toHaveBeenCalled();
+    expect(wildcardFn).toHaveBeenCalledTimes(4);
+    expect(exactFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('auto-resize edges update cursor on edge hover and call startResize on mousedown', async () => {
+    const { mockRootStyle, postMessage, docListeners, MockElement } = setupMockDom(true);
+    await import('../src/inject/event_bridge');
+
+    const mousemove = docListeners.get('mousemove') ?? [];
+    const mousedown = docListeners.get('mousedown') ?? [];
+    expect(mousemove.length).toBeGreaterThan(0);
+    expect(mousedown.length).toBeGreaterThan(0);
+
+    // Move to bottom-right corner (798, 598) -> 'se' -> nwse-resize
+    mousemove.forEach((fn) => fn({ clientX: 798, clientY: 598, buttons: 0, target: new MockElement() }));
+    expect(mockRootStyle.cursor).toBe('nwse-resize');
+
+    // Move inside client area (400, 300) -> cursor restored
+    mousemove.forEach((fn) => fn({ clientX: 400, clientY: 300, buttons: 0, target: new MockElement() }));
+    expect(mockRootStyle.cursor).toBe('');
+
+    // Mousedown on top-left corner (2, 2) triggers startResize('nw')
+    const preventDefault = vi.fn();
+    const stopImmediatePropagation = vi.fn();
+    mousedown.forEach((fn) =>
+      fn({
+        button: 0,
+        clientX: 2,
+        clientY: 2,
+        target: new MockElement(),
+        preventDefault,
+        stopImmediatePropagation,
+      })
+    );
+
+    const sent = postMessage.mock.calls.map((c) => JSON.parse(c[0] as string));
+    expect(sent).toContainEqual({
+      type: 'command',
+      cmd: 'window.start_resize',
+      payload: { direction: 'nw' },
+    });
+    expect(preventDefault).toHaveBeenCalled();
+    expect(stopImmediatePropagation).toHaveBeenCalled();
+  });
+});

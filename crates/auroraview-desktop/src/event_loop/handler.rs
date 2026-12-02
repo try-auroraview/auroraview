@@ -90,6 +90,13 @@ pub fn run_with_router(config: DesktopConfig, router: Option<Arc<IpcRouter>>) ->
         if !window_shown && std::time::Instant::now() >= show_time {
             info!("[desktop] Showing window");
             window.set_visible(true);
+            #[cfg(target_os = "windows")]
+            if !desktop_window.config.decorations {
+                if let Some(hwnd) = desktop_window.hwnd {
+                    let _ =
+                        auroraview_core::builder::apply_frameless_popup_window_style(hwnd as isize);
+                }
+            }
             window_shown = true;
         }
 
@@ -114,7 +121,30 @@ pub fn run_with_router(config: DesktopConfig, router: Option<Arc<IpcRouter>>) ->
                     window.set_visible(false);
                 }
                 UserEvent::DragWindow => {
-                    let _ = window.drag_window();
+                    execute_desktop_window_command(
+                        window,
+                        #[cfg(target_os = "windows")]
+                        desktop_window.hwnd,
+                        &auroraview_core::events::WindowCommand::StartDrag,
+                    );
+                }
+                UserEvent::DragResizeWindow(dir) => {
+                    execute_desktop_window_command(
+                        window,
+                        #[cfg(target_os = "windows")]
+                        desktop_window.hwnd,
+                        &auroraview_core::events::WindowCommand::StartResize(dir),
+                    );
+                }
+                UserEvent::WindowCommand(cmd) => {
+                    if execute_desktop_window_command(
+                        window,
+                        #[cfg(target_os = "windows")]
+                        desktop_window.hwnd,
+                        &cmd,
+                    ) {
+                        *control_flow = ControlFlow::Exit;
+                    }
                 }
                 UserEvent::EvalJs(script) => {
                     if let Ok(guard) = webview.lock() {
@@ -146,4 +176,90 @@ pub fn run_with_router(config: DesktopConfig, router: Option<Arc<IpcRouter>>) ->
 
     info!("[desktop] Event loop exited");
     Ok(())
+}
+
+fn execute_desktop_window_command(
+    window: &tao::window::Window,
+    #[cfg(target_os = "windows")] hwnd: Option<u64>,
+    cmd: &auroraview_core::events::WindowCommand,
+) -> bool {
+    use auroraview_core::builder::ResizeDirection as CoreDir;
+    use auroraview_core::events::WindowCommand;
+    use tao::window::ResizeDirection as TaoDir;
+
+    match cmd {
+        WindowCommand::StartDrag => {
+            #[cfg(target_os = "windows")]
+            if let Some(h) = hwnd {
+                if auroraview_core::builder::start_system_move(h as isize).is_ok() {
+                    return false;
+                }
+            }
+            let _ = window.drag_window();
+            false
+        }
+        WindowCommand::StartResize(dir) => {
+            #[cfg(target_os = "windows")]
+            if let Some(h) = hwnd {
+                if auroraview_core::builder::start_system_resize(h as isize, *dir).is_ok() {
+                    return false;
+                }
+            }
+            let tao_dir = match dir {
+                CoreDir::North => TaoDir::North,
+                CoreDir::South => TaoDir::South,
+                CoreDir::East => TaoDir::East,
+                CoreDir::West => TaoDir::West,
+                CoreDir::NorthEast => TaoDir::NorthEast,
+                CoreDir::NorthWest => TaoDir::NorthWest,
+                CoreDir::SouthEast => TaoDir::SouthEast,
+                CoreDir::SouthWest => TaoDir::SouthWest,
+            };
+            let _ = window.drag_resize_window(tao_dir);
+            false
+        }
+        WindowCommand::Close => {
+            window.set_visible(false);
+            true
+        }
+        WindowCommand::Show => {
+            window.set_visible(true);
+            false
+        }
+        WindowCommand::Hide => {
+            window.set_visible(false);
+            false
+        }
+        WindowCommand::SetDecorations(enabled) => {
+            window.set_decorations(*enabled);
+            #[cfg(target_os = "windows")]
+            if !enabled {
+                if let Some(h) = hwnd {
+                    let _ =
+                        auroraview_core::builder::apply_frameless_popup_window_style(h as isize);
+                }
+            }
+            false
+        }
+        WindowCommand::SetResizable(enabled) => {
+            window.set_resizable(*enabled);
+            false
+        }
+        WindowCommand::Minimize => {
+            window.set_minimized(true);
+            false
+        }
+        WindowCommand::Maximize => {
+            window.set_maximized(true);
+            false
+        }
+        WindowCommand::Unmaximize => {
+            window.set_maximized(false);
+            false
+        }
+        WindowCommand::ToggleMaximize => {
+            window.set_maximized(!window.is_maximized());
+            false
+        }
+    }
 }

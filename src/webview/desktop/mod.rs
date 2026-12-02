@@ -189,10 +189,23 @@ pub fn create_desktop(
     //
     // Strategy: Use process ID to ensure each process has its own WebView2 data folder.
     // This trades disk space for reliability - each process gets isolated WebView2 state.
+    // Create event loop proxy early so IPC handler can dispatch native window commands immediately
+    let event_loop_proxy = event_loop.create_proxy();
+
+    // CRITICAL: Set event loop proxy in message queue for immediate wake-up
+    // Without this, messages pushed to queue won't wake the event loop!
+    message_queue.set_event_loop_proxy(event_loop_proxy.clone());
+    tracing::info!("[standalone] Event loop proxy set in message queue for wake-up");
+
     // Use helper to configure WebView builder
     let build_start = std::time::Instant::now();
-    let webview_builder =
-        configure_webview_builder(&config, ipc_handler.clone(), message_queue.clone(), &window)?;
+    let webview_builder = configure_webview_builder(
+        &config,
+        ipc_handler.clone(),
+        message_queue.clone(),
+        &window,
+        Some(event_loop_proxy.clone()),
+    )?;
     let webview = webview_builder.build(&window)?;
     tracing::info!("[standalone] webview_builder.build() returned successfully");
     let build_duration = build_start.elapsed();
@@ -204,14 +217,6 @@ pub fn create_desktop(
 
     // Note: URL or HTML was already loaded via with_url() or with_html() above
     // No need for additional load_url() call
-
-    // Create event loop proxy for sending close events
-    let event_loop_proxy = event_loop.create_proxy();
-
-    // CRITICAL: Set event loop proxy in message queue for immediate wake-up
-    // Without this, messages pushed to queue won't wake the event loop!
-    message_queue.set_event_loop_proxy(event_loop_proxy.clone());
-    tracing::info!("[standalone] Event loop proxy set in message queue for wake-up");
 
     // Create lifecycle manager
     use crate::webview::lifecycle::LifecycleManager;
@@ -241,7 +246,7 @@ pub fn create_desktop(
     // This is a Win32 fallback for cases where tao/wry doesn't fully honor with_decorations(false)
     // on Windows 11 (observed with transparent frameless windows).
     #[cfg(target_os = "windows")]
-    if !config.decorations {
+    if !config.decorations && config.embed_mode != crate::webview::config::EmbedMode::Child {
         if let Some(hwnd) = cached_hwnd {
             let _ = apply_frameless_popup_window_style(hwnd as isize);
         }
@@ -357,6 +362,7 @@ pub fn create_desktop(
         window: Some(window),
         event_loop: Some(event_loop),
         message_queue,
+        ipc_handler,
         event_loop_proxy: Some(event_loop_proxy),
         lifecycle,
         auto_show,

@@ -453,6 +453,22 @@ fn user_event_all_variants_can_be_constructed() {
 }
 
 #[rstest]
+fn user_event_drag_resize_and_window_command() {
+    let resize_ev =
+        UserEvent::DragResizeWindow(auroraview_core::builder::ResizeDirection::SouthEast);
+    assert!(matches!(
+        resize_ev,
+        UserEvent::DragResizeWindow(auroraview_core::builder::ResizeDirection::SouthEast)
+    ));
+
+    let cmd_ev = UserEvent::WindowCommand(auroraview_core::events::WindowCommand::StartDrag);
+    assert!(matches!(
+        cmd_ev,
+        UserEvent::WindowCommand(auroraview_core::events::WindowCommand::StartDrag)
+    ));
+}
+
+#[rstest]
 fn user_event_eval_js_empty_then_nonempty() {
     let empty = UserEvent::EvalJs(String::new());
     let nonempty = UserEvent::EvalJs("code()".to_string());

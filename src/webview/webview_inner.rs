@@ -28,6 +28,8 @@ pub struct WebViewInner {
     pub(crate) event_loop: Option<tao::event_loop::EventLoop<UserEvent>>,
     /// Message queue for thread-safe communication
     pub(crate) message_queue: Arc<MessageQueue>,
+    /// IPC handler shared with EventLoopState so window events reach Python callbacks
+    pub(crate) ipc_handler: Arc<IpcHandler>,
     /// Event loop proxy for sending close events (standalone mode only)
     pub(crate) event_loop_proxy: Option<tao::event_loop::EventLoopProxy<UserEvent>>,
     /// Cross-platform lifecycle manager
@@ -188,7 +190,7 @@ impl WebViewInner {
         let backend = NativeBackend::create_embedded(
             parent_hwnd,
             config.clone(),
-            ipc_handler,
+            ipc_handler.clone(),
             message_queue.clone(),
             on_created,
         )?;
@@ -222,6 +224,7 @@ impl WebViewInner {
             window: None,     // Window is owned by backend
             event_loop: None, // Event loop is owned by backend
             message_queue,
+            ipc_handler,
             event_loop_proxy: None,
             lifecycle: Arc::new(LifecycleManager::new()),
             auto_show: true, // Embedded mode: visibility controlled by host
@@ -264,92 +267,19 @@ impl WebViewInner {
                         let hwnd = handle.hwnd.get() as u64;
                         let should_quit = message_pump::process_messages_for_hwnd(hwnd);
 
-                        // Process message queue
+                        // Process message queue (coalesced & batched)
                         if let Ok(webview) = self.webview.lock() {
-                            self.message_queue.process_all(|message| {
-                                use crate::ipc::WebViewMessage;
-                                match message {
-                                    WebViewMessage::EvalJs(script) => {
-                                        if let Err(e) = webview.evaluate_script(&script) {
-                                            tracing::error!("Failed to execute JavaScript: {}", e);
-                                        }
-                                    }
-                                    WebViewMessage::EmitEvent { event_name, data } => {
-                                        // JSON is already valid JavaScript literal, no escaping needed
-                                        let json_str = data.to_string();
-                                        let script = js_assets::build_emit_event_script(
-                                            &event_name,
-                                            &json_str,
-                                        );
-                                        if let Err(e) = webview.evaluate_script(&script) {
-                                            tracing::error!("Failed to emit event: {}", e);
-                                        }
-                                    }
-                                    WebViewMessage::LoadUrl(url) => {
-                                        let script = js_assets::build_load_url_script(&url);
-                                        if let Err(e) = webview.evaluate_script(&script) {
-                                            tracing::error!("Failed to load URL: {}", e);
-                                        }
-                                    }
-                                    WebViewMessage::LoadHtml(html) => {
-                                        if let Err(e) = webview.load_html(&html) {
-                                            tracing::error!("Failed to load HTML: {}", e);
-                                        }
-                                    }
-                                    WebViewMessage::WindowEvent { event_type, data } => {
-                                        // Window events are handled by emitting to JavaScript
-                                        let event_name = event_type.as_str();
-                                        // JSON is already valid JavaScript literal, no escaping needed
-                                        let json_str = data.to_string();
-                                        let script = js_assets::build_emit_event_script(
-                                            event_name, &json_str,
-                                        );
-                                        tracing::debug!(
-                                            "[WINDOW_EVENT] Emitting window event: {}",
-                                            event_name
-                                        );
-                                        if let Err(e) = webview.evaluate_script(&script) {
-                                            tracing::error!("Failed to emit window event: {}", e);
-                                        }
-                                    }
-                                    WebViewMessage::SetVisible(_) => {
-                                        // SetVisible is handled at window level, not webview level
-                                        // This is a no-op here
-                                    }
-                                    WebViewMessage::EvalJsAsync {
-                                        script,
-                                        callback_id,
-                                    } => {
-                                        // Execute JavaScript and send result back via IPC
-                                        let async_script = js_assets::build_eval_js_async_script(
-                                            &script,
-                                            callback_id,
-                                        );
-                                        if let Err(e) = webview.evaluate_script(&async_script) {
-                                            tracing::error!(
-                                                "Failed to execute async JavaScript (id={}): {}",
-                                                callback_id,
-                                                e
-                                            );
-                                        }
-                                    }
-                                    WebViewMessage::Reload => {
-                                        if let Err(e) = webview.evaluate_script("location.reload()")
-                                        {
-                                            tracing::error!("Failed to reload: {}", e);
-                                        }
-                                    }
-                                    WebViewMessage::StopLoading => {
-                                        if let Err(e) = webview.evaluate_script("window.stop()") {
-                                            tracing::error!("Failed to stop loading: {}", e);
-                                        }
-                                    }
-                                    WebViewMessage::Close => {
-                                        // Close is handled at event loop level
+                            crate::webview::message_processor::drain_and_dispatch_with(
+                                &self.message_queue,
+                                &webview,
+                                "WebViewInner",
+                                false,
+                                |message| {
+                                    if matches!(message, crate::ipc::WebViewMessage::Close) {
                                         tracing::info!("[WebViewInner] Close message received");
                                     }
-                                }
-                            });
+                                },
+                            );
                         }
 
                         should_quit
@@ -529,9 +459,11 @@ impl WebViewInner {
             self.message_queue.clone(),
         )));
 
-        // Store webview reference + style hints in state after creation
+        // Store webview reference, IPC handler, and style hints in state after creation
         if let Ok(mut state_guard) = state.lock() {
             state_guard.set_webview(self.webview.clone());
+            #[cfg(feature = "python-bindings")]
+            state_guard.set_ipc_handler(self.ipc_handler.clone());
             state_guard.set_window_style_hints(self.window_style_hints);
         }
 

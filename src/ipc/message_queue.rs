@@ -21,8 +21,9 @@
 
 use crossbeam_channel::{bounded, Receiver, Sender, TrySendError};
 use ipckit::graceful::ShutdownState;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 // Import UserEvent from webview event_loop module
 use crate::webview::event_loop::UserEvent;
@@ -102,8 +103,8 @@ pub struct MessageQueue {
     /// Configuration
     config: MessageQueueConfig,
 
-    /// Last time the event loop was woken up (for batching)
-    last_wake_time: Arc<Mutex<Option<Instant>>>,
+    /// Lock-free coalescing flag so ControlFlow::Wait is woken once per drain cycle
+    wake_pending: Arc<AtomicBool>,
 
     /// Shutdown state from ipckit for graceful shutdown coordination
     shutdown_state: Arc<ShutdownState>,
@@ -124,7 +125,7 @@ impl MessageQueue {
             event_loop_proxy: Arc::new(Mutex::new(None)),
             metrics: IpcMetrics::new(),
             config,
-            last_wake_time: Arc::new(Mutex::new(None)),
+            wake_pending: Arc::new(AtomicBool::new(false)),
             shutdown_state: Arc::new(ShutdownState::new()),
         }
     }
@@ -217,33 +218,26 @@ impl MessageQueue {
             tracing::debug!("[PUSH] [MessageQueue::push] Pushing message: {}", msg_type);
         }
 
-        // Try to send the message
-        match self.tx.try_send(message.clone()) {
+        // Send directly without cloning on the hot path
+        match self.tx.try_send(message) {
             Ok(_) => {
                 self.metrics.record_send();
                 let queue_len = self.len();
                 self.metrics.update_peak_queue_length(queue_len);
 
-                if matches!(&message, WebViewMessage::Close) {
-                    tracing::info!(
-                        "[PUSH] [MessageQueue::push] Close message sent successfully (queue length: {})",
-                        queue_len
-                    );
-                } else {
-                    tracing::debug!(
-                        "[PUSH] [MessageQueue::push] Message sent successfully (queue length: {})",
-                        queue_len
-                    );
-                }
+                tracing::debug!(
+                    "[PUSH] [MessageQueue::push] Message sent successfully (queue length: {})",
+                    queue_len
+                );
 
-                // Wake up the event loop immediately
+                // Wake up the event loop (coalesced via AtomicBool)
                 self.wake_event_loop();
             }
-            Err(TrySendError::Full(_)) => {
+            Err(TrySendError::Full(returned_msg)) => {
                 if self.config.block_on_full {
                     // Block until space is available
                     tracing::warn!("[WARNING] [MessageQueue::push] Queue full, blocking...");
-                    if let Err(e) = self.tx.send(message) {
+                    if let Err(e) = self.tx.send(returned_msg) {
                         self.metrics.record_failure();
                         tracing::error!(
                             "[ERROR] [MessageQueue::push] Failed to send message: {:?}",
@@ -276,13 +270,13 @@ impl MessageQueue {
     /// - `Ok(())` if the message was sent successfully
     /// - `Err(String)` if all retry attempts failed
     #[allow(dead_code)]
-    pub fn push_with_retry(&self, message: WebViewMessage) -> Result<(), String> {
+    pub fn push_with_retry(&self, mut message: WebViewMessage) -> Result<(), String> {
         let max_retries = self.config.max_retries;
         let retry_delay = std::time::Duration::from_millis(self.config.retry_delay_ms);
         let start_time = std::time::Instant::now();
 
         for attempt in 0..=max_retries {
-            match self.tx.try_send(message.clone()) {
+            match self.tx.try_send(message) {
                 Ok(_) => {
                     self.metrics.record_send();
                     let queue_len = self.len();
@@ -302,7 +296,8 @@ impl MessageQueue {
                     self.wake_event_loop();
                     return Ok(());
                 }
-                Err(TrySendError::Full(_)) => {
+                Err(TrySendError::Full(returned_msg)) => {
+                    message = returned_msg;
                     self.metrics.record_retry();
 
                     if attempt < max_retries {
@@ -346,53 +341,21 @@ impl MessageQueue {
     /// This prevents excessive event loop wake-ups during high-frequency operations
     /// (e.g., rapid eval_js calls), reducing CPU usage by 30-50%.
     fn wake_event_loop(&self) {
-        // Check if we should batch wake-ups
-        if self.config.batch_interval_ms > 0 {
-            // Try to acquire lock on last_wake_time
-            if let Ok(mut last_wake_guard) = self.last_wake_time.lock() {
-                let now = Instant::now();
-                let should_wake = match *last_wake_guard {
-                    Some(last_wake) => {
-                        let elapsed = now.duration_since(last_wake);
-                        let batch_interval =
-                            std::time::Duration::from_millis(self.config.batch_interval_ms);
-                        elapsed >= batch_interval
-                    }
-                    None => true, // First wake, always wake
-                };
-
-                if !should_wake {
-                    tracing::trace!(
-                        "[MessageQueue] Skipping wake (batching, interval={}ms)",
-                        self.config.batch_interval_ms
-                    );
-                    return;
-                }
-
-                // Update last wake time
-                *last_wake_guard = Some(now);
-            }
+        if self.wake_pending.swap(true, Ordering::AcqRel) {
+            return;
         }
 
-        // Perform the actual wake-up
         if let Ok(proxy_guard) = self.event_loop_proxy.lock() {
             if let Some(proxy) = proxy_guard.as_ref() {
-                tracing::info!("[WAKE] [MessageQueue] Sending wake-up event to event loop...");
-                match proxy.send_event(UserEvent::ProcessMessages) {
-                    Ok(_) => {
-                        tracing::info!("[OK] [MessageQueue] Event loop woken up successfully!");
-                    }
-                    Err(e) => {
-                        tracing::error!(
-                            "[ERROR] [MessageQueue] Failed to wake up event loop: {:?}",
-                            e
-                        );
-                    }
+                if let Err(e) = proxy.send_event(UserEvent::ProcessMessages) {
+                    self.wake_pending.store(false, Ordering::Release);
+                    tracing::error!(
+                        "[ERROR] [MessageQueue] Failed to wake up event loop: {:?}",
+                        e
+                    );
                 }
             } else {
-                // This is expected during initialization before the event loop starts.
-                // Messages are still queued and will be processed when the event loop runs.
-                // Only log at debug level to reduce noise.
+                self.wake_pending.store(false, Ordering::Release);
                 tracing::debug!(
                     "[MessageQueue] Event loop proxy not yet set - message queued, will be processed when event loop starts"
                 );
@@ -436,6 +399,76 @@ impl MessageQueue {
         }
     }
 
+    /// Re-arm event-loop wakeup when messages remain pending after a bounded drain slice.
+    pub fn wake_if_pending(&self) {
+        if !self.rx.is_empty() {
+            self.wake_event_loop();
+        }
+    }
+
+    /// Drain all pending messages while coalescing high-frequency latest-wins events
+    /// (`resized`, `moved`, `window:resized`, `window:moved`, `file_drop_hover`).
+    pub fn drain_coalesced(&self) -> Vec<WebViewMessage> {
+        self.drain_coalesced_up_to(usize::MAX)
+    }
+
+    /// Drain up to `max_items` messages while resetting the coalesced wake flag
+    /// and coalescing high-frequency latest-wins events.
+    pub fn drain_coalesced_up_to(&self, max_items: usize) -> Vec<WebViewMessage> {
+        self.wake_pending.store(false, Ordering::Release);
+
+        let mut raw = Vec::new();
+        while raw.len() < max_items {
+            match self.pop() {
+                Some(msg) => raw.push(msg),
+                None => break,
+            }
+        }
+        if raw.len() <= 1 {
+            return raw;
+        }
+
+        fn coalesce_key(msg: &WebViewMessage) -> Option<&str> {
+            match msg {
+                WebViewMessage::WindowEvent { event_type, .. } => match event_type {
+                    WindowEventType::Resized => Some("resized"),
+                    WindowEventType::Moved => Some("moved"),
+                    _ => None,
+                },
+                WebViewMessage::EmitEvent { event_name, .. } => match event_name.as_str() {
+                    "resized" | "moved" | "window:resized" | "window:moved" | "file_drop_hover" => {
+                        Some(event_name.as_str())
+                    }
+                    _ => None,
+                },
+                _ => None,
+            }
+        }
+
+        let mut last_idx: HashMap<String, usize> = HashMap::new();
+        for (idx, msg) in raw.iter().enumerate() {
+            if let Some(key) = coalesce_key(msg) {
+                last_idx.insert(key.to_string(), idx);
+            }
+        }
+
+        if last_idx.is_empty() {
+            return raw;
+        }
+
+        let mut result = Vec::with_capacity(raw.len());
+        for (idx, msg) in raw.into_iter().enumerate() {
+            let keep = match coalesce_key(&msg) {
+                Some(key) => last_idx.get(key) == Some(&idx),
+                None => true,
+            };
+            if keep {
+                result.push(msg);
+            }
+        }
+        result
+    }
+
     /// Process all pending messages
     ///
     /// This should be called from the WebView thread's event loop.
@@ -444,6 +477,7 @@ impl MessageQueue {
     where
         F: FnMut(WebViewMessage),
     {
+        self.wake_pending.store(false, Ordering::Release);
         let mut count = 0;
 
         while let Some(message) = self.pop() {
@@ -474,6 +508,7 @@ impl MessageQueue {
     where
         F: FnMut(WebViewMessage),
     {
+        self.wake_pending.store(false, Ordering::Release);
         let mut count = 0;
 
         if max_count == 0 {
