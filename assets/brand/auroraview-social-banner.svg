@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" fill="none">
+  <defs>
+    <linearGradient id="sb-canvas" x1="0" y1="0" x2="1280" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070B14"/>
+      <stop offset="50%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <radialGradient id="sb-aurora1" cx="24%" cy="32%" r="48%">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#070B14" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sb-aurora2" cx="82%" cy="74%" r="52%">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#070B14" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sb-bg" x1="24" y1="24" x2="488" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="52%" stop-color="#131B36"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="sb-frame" x1="24" y1="24" x2="488" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="48%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="sb-left" x1="120" y1="138" x2="290" y2="412" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="52%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+    <linearGradient id="sb-right" x1="230" y1="138" x2="404" y2="412" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="50%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="sb-ribbon" x1="158" y1="336" x2="354" y2="306" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C084FC"/>
+      <stop offset="48%" stop-color="#7DD3FC"/>
+      <stop offset="100%" stop-color="#99F6E4"/>
+    </linearGradient>
+    <linearGradient id="sb-word" x1="760" y1="210" x2="1120" y2="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1280" height="640" fill="url(#sb-canvas)"/>
+  <rect width="1280" height="640" fill="url(#sb-aurora1)"/>
+  <rect width="1280" height="640" fill="url(#sb-aurora2)"/>
+
+  <!-- Subtle Grid Accent -->
+  <rect x="36" y="36" width="1208" height="568" rx="28" stroke="#94A3B8" stroke-opacity="0.14" stroke-width="1.5"/>
+
+  <!-- Icon (256x256) -->
+  <g transform="translate(120, 192) scale(0.5)">
+    <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#sb-bg)"/>
+    <rect x="24" y="24" width="464" height="464" rx="112" stroke="url(#sb-frame)" stroke-width="18"/>
+    <circle cx="100" cy="92" r="11" fill="#5EEAD4"/>
+    <circle cx="138" cy="92" r="11" fill="#38BDF8"/>
+    <circle cx="176" cy="92" r="11" fill="#A855F7"/>
+    <line x1="68" y1="124" x2="444" y2="124" stroke="#94A3B8" stroke-opacity="0.14" stroke-width="2"/>
+    <path d="M220 154H292L194 408H116L220 154Z" fill="url(#sb-left)"/>
+    <path d="M220 154H292L396 408H318L256 244L220 154Z" fill="url(#sb-right)"/>
+    <path d="M168 338C208 296 304 296 344 338L326 376C292 346 220 346 186 376L168 338Z" fill="url(#sb-ribbon)"/>
+    <path d="M226 164H286L278 180H234L226 164Z" fill="#E0F2FE" fill-opacity="0.55"/>
+  </g>
+
+  <!-- Title & Slogan -->
+  <text x="424" y="294" font-family="'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="88" font-weight="800" letter-spacing="8">
+    <tspan fill="#F8FAFC">AURORA</tspan><tspan fill="url(#sb-word)">VIEW</tspan>
+  </text>
+  <text x="428" y="352" font-family="'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="26" font-weight="600" letter-spacing="3.5" fill="#CBD5E1">
+    RUST-POWERED WEBVIEW FOR PYTHON &amp; DCC
+  </text>
+
+  <!-- Platform pills -->
+  <g transform="translate(428, 396)">
+    <rect x="0" y="0" width="124" height="40" rx="20" fill="#1E293B" stroke="#38BDF8" stroke-opacity="0.35"/>
+    <text x="62" y="26" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="16" font-weight="600" fill="#7DD3FC">Python 3.7+</text>
+
+    <rect x="140" y="0" width="126" height="40" rx="20" fill="#1E293B" stroke="#5EEAD4" stroke-opacity="0.35"/>
+    <text x="203" y="26" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="16" font-weight="600" fill="#5EEAD4">Rust + PyO3</text>
+
+    <rect x="282" y="0" width="142" height="40" rx="20" fill="#1E293B" stroke="#A855F7" stroke-opacity="0.35"/>
+    <text x="353" y="26" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="16" font-weight="600" fill="#C4B5FD">Desktop &amp; DCC</text>
+
+    <rect x="440" y="0" width="136" height="40" rx="20" fill="#1E293B" stroke="#818CF8" stroke-opacity="0.35"/>
+    <text x="508" y="26" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="16" font-weight="600" fill="#A5B4FC">MCP Ready</text>
+  </g>
+</svg>

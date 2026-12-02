@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="avf-bg" x1="20" y1="20" x2="492" y2="492" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="avf-frame" x1="20" y1="20" x2="492" y2="492" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="48%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="avf-left" x1="100" y1="96" x2="290" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="52%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+    <linearGradient id="avf-right" x1="220" y1="96" x2="416" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="50%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="avf-ribbon" x1="144" y1="336" x2="368" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C084FC"/>
+      <stop offset="50%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#5EEAD4"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Optical small-size variant (16px-32px): bolder frame & larger A -->
+  <rect x="20" y="20" width="472" height="472" rx="116" fill="url(#avf-bg)" stroke="url(#avf-frame)" stroke-width="26"/>
+  <path d="M214 104H298L188 408H100L214 104Z" fill="url(#avf-left)"/>
+  <path d="M214 104H298L412 408H324L256 214L214 104Z" fill="url(#avf-right)"/>
+  <path d="M156 328C202 280 310 280 356 328L334 374C296 340 216 340 178 374L156 328Z" fill="url(#avf-ribbon)"/>
+</svg>

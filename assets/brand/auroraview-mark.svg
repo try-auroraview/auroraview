@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="avm-left" x1="88" y1="56" x2="292" y2="456" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="52%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+    <linearGradient id="avm-right" x1="212" y1="56" x2="432" y2="456" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14B8A6"/>
+      <stop offset="50%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#9333EA"/>
+    </linearGradient>
+    <linearGradient id="avm-ribbon" x1="128" y1="348" x2="384" y2="308" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A855F7"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#5EEAD4"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Borderless Pure Aurora "A" Mark -->
+  <path d="M206 60H306L174 452H68L206 60Z" fill="url(#avm-left)"/>
+  <path d="M206 60H306L444 452H338L256 204L206 60Z" fill="url(#avm-right)"/>
+  <path d="M138 344C194 286 318 286 374 344L348 400C302 358 210 358 164 400L138 344Z" fill="url(#avm-ribbon)"/>
+</svg>
