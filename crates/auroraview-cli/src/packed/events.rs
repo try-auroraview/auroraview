@@ -55,6 +55,8 @@ pub enum UserEvent {
     CloseWindow,
     /// Frameless movement and controls are handled by the owning native loop.
     WindowChrome(auroraview_core::window_chrome::Action),
+    /// Unified native window command (drag, resize, show, hide, close)
+    WindowCommand(auroraview_core::events::WindowCommand),
     /// Show error page with full diagnostics
     /// Used when critical errors occur that prevent normal operation
     ShowError {

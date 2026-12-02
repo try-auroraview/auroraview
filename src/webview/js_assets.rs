@@ -124,6 +124,14 @@ pub fn test_callback() -> String {
 pub fn build_init_script(config: &WebViewConfig) -> String {
     let mut script = String::with_capacity(32768); // Pre-allocate reasonable size
 
+    // Expose frameless auto-resize config before event_bridge initializes
+    if !config.decorations
+        && config.resizable
+        && config.embed_mode != crate::webview::config::EmbedMode::Child
+    {
+        script.push_str("window.__AURORAVIEW_FRAMELESS_RESIZE__ = true;\n");
+    }
+
     // Core scripts (always included) - loaded from auroraview-core
     script.push_str(&event_bridge());
     script.push('\n');
@@ -348,6 +356,29 @@ pub fn build_emit_event_script(event_name: &str, event_data: &str) -> String {
     get_emit_event_js()
         .replace("{EVENT_NAME}", event_name)
         .replace("{EVENT_DATA}", event_data)
+}
+
+/// Generate a single JavaScript evaluation script that dispatches a batch of events
+/// through `window.auroraview._dispatchBatch` (falling back to `trigger`).
+pub fn build_emit_batch_script(events: &[(String, serde_json::Value)]) -> String {
+    if events.is_empty() {
+        return String::new();
+    }
+    if events.len() == 1 {
+        let (ref name, ref data) = events[0];
+        return build_emit_event_script(name, &data.to_string());
+    }
+
+    let entries: Vec<serde_json::Value> = events
+        .iter()
+        .map(|(name, data)| serde_json::json!([name, data]))
+        .collect();
+    let batch_json = serde_json::Value::Array(entries).to_string();
+
+    format!(
+        "(function(){{var b={};if(window.auroraview&&window.auroraview._dispatchBatch){{window.auroraview._dispatchBatch(b);}}else if(window.auroraview&&window.auroraview.trigger){{for(var i=0;i<b.length;i++){{window.auroraview.trigger(b[i][0],b[i][1]);}}}}}})();",
+        batch_json
+    )
 }
 
 /// Generate script for async JavaScript execution with result callback

@@ -85,6 +85,25 @@ impl AuroraView {
         Ok(())
     }
 
+    /// Register a Python callback and return its subscription ID for individual removal.
+    fn on_with_id(&self, event_name: &str, callback: Py<PyAny>) -> PyResult<u64> {
+        let id = self
+            .ipc_handler
+            .register_python_callback_with_id(event_name, callback);
+        Ok(id)
+    }
+
+    /// Remove all callbacks for an event.
+    fn off(&self, event_name: &str) -> PyResult<()> {
+        self.ipc_handler.off(event_name);
+        Ok(())
+    }
+
+    /// Remove a specific callback by subscription ID.
+    fn off_id(&self, event_name: &str, sub_id: u64) -> PyResult<bool> {
+        Ok(self.ipc_handler.off_by_id(event_name, sub_id))
+    }
+
     /// Register multiple Python callbacks at once (batch registration)
     ///
     /// This is more efficient than calling on() multiple times because

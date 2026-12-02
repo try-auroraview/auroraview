@@ -155,6 +155,10 @@ register_host_adapter("auroraview_godot.adapter:GodotHostAdapter", 140)    # sep
 
 The string form is resolved lazily, so `auroraview_godot` is imported only when
 discovery actually probes it — the same mechanism the dispatcher already uses.
+External distributions can also advertise `"auroraview.hosts"` (`ENTRY_POINT_GROUP`)
+Python packaging entry points pointing to `"module:ClassName"` specs; `HostRegistry.load_entry_points()`
+(invoked idempotently from `register_builtins()`) registers each spec lazily without
+importing the host package at startup.
 
 ### 4.1 Key decision: blocking sync dispatch is NOT part of the contract
 

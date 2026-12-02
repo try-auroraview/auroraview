@@ -2,7 +2,7 @@
 
 use auroraview_core::builder::{
     compute_frameless_popup_window_styles, compute_frameless_window_styles,
-    fix_webview2_child_windows,
+    fix_webview2_child_windows, start_system_move, start_system_resize, ResizeDirection,
 };
 use rstest::rstest;
 
@@ -592,4 +592,39 @@ mod non_windows_stubs {
         optimize_transparent_window_resize(1);
         remove_clip_children_style(1);
     }
+}
+
+#[rstest]
+#[case("n", ResizeDirection::North, 0xF003)]
+#[case("NORTH", ResizeDirection::North, 0xF003)]
+#[case("s", ResizeDirection::South, 0xF006)]
+#[case("south", ResizeDirection::South, 0xF006)]
+#[case("e", ResizeDirection::East, 0xF002)]
+#[case("w", ResizeDirection::West, 0xF001)]
+#[case("ne", ResizeDirection::NorthEast, 0xF005)]
+#[case("north-east", ResizeDirection::NorthEast, 0xF005)]
+#[case("nw", ResizeDirection::NorthWest, 0xF004)]
+#[case("se", ResizeDirection::SouthEast, 0xF008)]
+#[case("southeast", ResizeDirection::SouthEast, 0xF008)]
+#[case("sw", ResizeDirection::SouthWest, 0xF007)]
+fn resize_direction_parse_and_sc_size(
+    #[case] input: &str,
+    #[case] expected: ResizeDirection,
+    #[case] expected_sc: usize,
+) {
+    let parsed = ResizeDirection::parse(input).expect("valid resize direction");
+    assert_eq!(parsed, expected);
+    assert_eq!(parsed.to_win32_sc_size(), expected_sc);
+}
+
+#[test]
+fn resize_direction_parse_invalid_returns_none() {
+    assert!(ResizeDirection::parse("").is_none());
+    assert!(ResizeDirection::parse("center").is_none());
+}
+
+#[test]
+fn start_system_resize_and_move_reject_zero_hwnd() {
+    assert!(start_system_resize(0, ResizeDirection::SouthEast).is_err());
+    assert!(start_system_move(0).is_err());
 }
