@@ -125,6 +125,18 @@ class TestSignalCancellableAndSingleRegistry:
 
 
 class TestHostAdapterAndRegistry:
+    @staticmethod
+    def _patch_entry_points(monkeypatch, entry_points_fn):
+        try:
+            import importlib.metadata as importlib_metadata
+        except ImportError:
+            try:
+                import importlib_metadata
+            except ImportError:
+                importlib_metadata = types.ModuleType("importlib_metadata")
+                monkeypatch.setitem(sys.modules, "importlib_metadata", importlib_metadata)
+        monkeypatch.setattr(importlib_metadata, "entry_points", entry_points_fn, raising=False)
+
     def test_entry_point_group_constant_matches_rfc(self):
         assert ENTRY_POINT_GROUP == "auroraview.hosts"
 
@@ -180,9 +192,7 @@ class TestHostAdapterAndRegistry:
                     ]
                 return []
 
-        import importlib.metadata as importlib_metadata
-
-        monkeypatch.setattr(importlib_metadata, "entry_points", lambda: _FakeEntryPoints())
+        self._patch_entry_points(monkeypatch, lambda: _FakeEntryPoints())
 
         reg = HostRegistry()
         reg.register(StandaloneHostAdapter, priority=AdapterPriority.STANDALONE)
@@ -200,13 +210,7 @@ class TestHostAdapterAndRegistry:
 
     def test_register_builtins_idempotent_with_entry_points(self, monkeypatch):
         calls = []
-        import importlib.metadata as importlib_metadata
-
-        monkeypatch.setattr(
-            importlib_metadata,
-            "entry_points",
-            lambda: calls.append("probed") or [],
-        )
+        self._patch_entry_points(monkeypatch, lambda: calls.append("probed") or [])
 
         reg = HostRegistry()
         reg.register_builtins()
