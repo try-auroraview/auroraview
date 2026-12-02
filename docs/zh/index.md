@@ -6,7 +6,7 @@ hero:
   text: DCC 软件的轻量级 WebView 框架
   tagline: 为 Maya、Houdini、Blender 等软件构建现代 Web UI，具有 Rust 级别的性能
   image:
-    src: /logo.png
+    src: /logo.svg
     alt: AuroraView
   actions:
     - theme: brand

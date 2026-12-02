@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="av-bg" x1="32" y1="24" x2="480" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="52%" stop-color="#131B36"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <radialGradient id="av-glow" cx="50%" cy="54%" r="44%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#8B5CF6" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="av-frame" x1="24" y1="24" x2="488" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="48%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="av-left" x1="120" y1="138" x2="290" y2="412" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="52%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+    <linearGradient id="av-right" x1="230" y1="138" x2="404" y2="412" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="50%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="av-ribbon" x1="158" y1="336" x2="354" y2="306" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C084FC"/>
+      <stop offset="48%" stop-color="#7DD3FC"/>
+      <stop offset="100%" stop-color="#99F6E4"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Midnight Aurora Window Container -->
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#av-bg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#av-glow)"/>
+  <rect x="24" y="24" width="464" height="464" rx="112" stroke="url(#av-frame)" stroke-width="18"/>
+
+  <!-- Subtle Window Header Dots -->
+  <circle cx="100" cy="92" r="11" fill="#5EEAD4"/>
+  <circle cx="138" cy="92" r="11" fill="#38BDF8"/>
+  <circle cx="176" cy="92" r="11" fill="#A855F7"/>
+
+  <!-- Subtle Header Hairline -->
+  <line x1="68" y1="124" x2="444" y2="124" stroke="#94A3B8" stroke-opacity="0.14" stroke-width="2"/>
+
+  <!-- Signature Flat-Top Geometric Aurora "A" (Evolved from v1) -->
+  <!-- Left leg + flat apex -->
+  <path d="M220 154H292L194 408H116L220 154Z" fill="url(#av-left)"/>
+  <!-- Right leg -->
+  <path d="M220 154H292L396 408H318L256 244L220 154Z" fill="url(#av-right)"/>
+  <!-- Inner luminous aurora wave crossbar -->
+  <path d="M168 338C208 296 304 296 344 338L326 376C292 346 220 346 186 376L168 338Z" fill="url(#av-ribbon)"/>
+  <!-- Crisp top specular edge on flat apex -->
+  <path d="M226 164H286L278 180H234L226 164Z" fill="#E0F2FE" fill-opacity="0.55"/>
+</svg>

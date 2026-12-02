@@ -6,7 +6,7 @@ hero:
   text: Lightweight WebView for DCC Software
   tagline: Build modern web-based UI for Maya, Houdini, Blender, and more with Rust performance
   image:
-    src: /logo.png
+    src: /logo.svg
     alt: AuroraView
   actions:
     - theme: brand

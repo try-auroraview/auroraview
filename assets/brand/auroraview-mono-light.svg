@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Monochrome Light (#F8FAFC) for dark backgrounds / watermark -->
+  <rect x="24" y="24" width="464" height="464" rx="112" stroke="#F8FAFC" stroke-width="22"/>
+  <circle cx="100" cy="92" r="11" fill="#F8FAFC"/>
+  <circle cx="138" cy="92" r="11" fill="#F8FAFC" fill-opacity="0.65"/>
+  <circle cx="176" cy="92" r="11" fill="#F8FAFC" fill-opacity="0.35"/>
+  <path d="M220 154H292L194 408H116L220 154Z" fill="#F8FAFC"/>
+  <path d="M220 154H292L396 408H318L256 244L220 154Z" fill="#F8FAFC" fill-opacity="0.82"/>
+  <path d="M168 338C208 296 304 296 344 338L326 376C292 346 220 346 186 376L168 338Z" fill="#F8FAFC"/>
+</svg>

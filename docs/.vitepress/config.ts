@@ -3,12 +3,13 @@ import { defineConfig } from 'vitepress'
 export default defineConfig({
 
   title: 'AuroraView',
-  description: 'A lightweight WebView framework for DCC software',
+  description: 'Rust-powered WebView framework for Python apps & DCC embedding',
   
   base: '/auroraview/',
   
   head: [
-    ['link', { rel: 'icon', type: 'image/png', href: '/auroraview/logo.png' }]
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/auroraview/favicon.svg' }],
+    ['link', { rel: 'icon', href: '/auroraview/favicon.ico' }]
   ],
 
   locales: {
@@ -119,7 +120,7 @@ export default defineConfig({
   },
 
   themeConfig: {
-    logo: '/logo.png',
+    logo: '/logo.svg',
     
     nav: [
       { text: 'Home', link: '/' },

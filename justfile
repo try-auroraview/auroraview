@@ -1920,7 +1920,10 @@ docs-serve: docs-dev
 docs-build: docs-install docs-generate-examples docs-python-api
     @echo "Building documentation..."
     mkdir -p docs/public
-    cp assets/icons/auroraview-logo-text.png docs/public/logo.png || echo "Logo not found, using placeholder"
+    cp assets/brand/exports/auroraview-icon-512.png docs/public/logo.png || echo "Logo not found, using placeholder"
+    cp assets/brand/auroraview-appicon.svg docs/public/logo.svg || true
+    cp assets/brand/auroraview-favicon.svg docs/public/favicon.svg || true
+    cp assets/icons/auroraview.ico docs/public/favicon.ico || true
     cd docs; vx bun run build
     @echo "[OK] Documentation built in docs/.vitepress/dist/"
 
@@ -1928,7 +1931,10 @@ docs-build: docs-install docs-generate-examples docs-python-api
 docs-build: docs-install docs-generate-examples docs-python-api
     @echo "Building documentation..."
     New-Item -ItemType Directory -Path docs/public -Force | Out-Null
-    if (Test-Path "assets/icons/auroraview-logo-text.png") { Copy-Item "assets/icons/auroraview-logo-text.png" "docs/public/logo.png" -Force } else { Write-Host "Logo not found, using placeholder" }
+    if (Test-Path "assets/brand/exports/auroraview-icon-512.png") { Copy-Item "assets/brand/exports/auroraview-icon-512.png" "docs/public/logo.png" -Force } else { Write-Host "Logo not found, using placeholder" }
+    if (Test-Path "assets/brand/auroraview-appicon.svg") { Copy-Item "assets/brand/auroraview-appicon.svg" "docs/public/logo.svg" -Force }
+    if (Test-Path "assets/brand/auroraview-favicon.svg") { Copy-Item "assets/brand/auroraview-favicon.svg" "docs/public/favicon.svg" -Force }
+    if (Test-Path "assets/icons/auroraview.ico") { Copy-Item "assets/icons/auroraview.ico" "docs/public/favicon.ico" -Force }
     cd docs; vx bun run build
     @echo "[OK] Documentation built in docs/.vitepress/dist/"
 
