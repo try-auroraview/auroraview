@@ -113,7 +113,10 @@ def main() -> None:
             ROOT / "assets" / "icons" / "auroraview-logo-text.png",
         ),
         # assets/images/
-        (EXPORTS_DIR / "auroraview-icon-512.png", ROOT / "assets" / "images" / "auroraview-logo.png"),
+        (
+            EXPORTS_DIR / "auroraview-icon-512.png",
+            ROOT / "assets" / "images" / "auroraview-logo.png",
+        ),
         (
             EXPORTS_DIR / "auroraview-logo-horizontal-light.png",
             ROOT / "assets" / "images" / "auroraview-logo-text.png",
@@ -129,7 +132,10 @@ def main() -> None:
         (FAVICON_SVG, ROOT / "docs" / "public" / "favicon.svg"),
         (ico_master, ROOT / "docs" / "public" / "favicon.ico"),
         # gallery/public/ (Gallery app)
-        (EXPORTS_DIR / "auroraview-icon-256.png", ROOT / "gallery" / "public" / "auroraview-logo.png"),
+        (
+            EXPORTS_DIR / "auroraview-icon-256.png",
+            ROOT / "gallery" / "public" / "auroraview-logo.png",
+        ),
         (FAVICON_SVG, ROOT / "gallery" / "public" / "logo.svg"),
         (ico_master, ROOT / "gallery" / "public" / "favicon.ico"),
     ]
