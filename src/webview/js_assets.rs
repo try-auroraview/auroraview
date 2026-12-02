@@ -124,11 +124,13 @@ pub fn test_callback() -> String {
 pub fn build_init_script(config: &WebViewConfig) -> String {
     let mut script = String::with_capacity(32768); // Pre-allocate reasonable size
 
+    #[cfg(target_os = "windows")]
+    let is_child_embed = config.embed_mode == crate::webview::config::EmbedMode::Child;
+    #[cfg(not(target_os = "windows"))]
+    let is_child_embed = false;
+
     // Expose frameless auto-resize config before event_bridge initializes
-    if !config.decorations
-        && config.resizable
-        && config.embed_mode != crate::webview::config::EmbedMode::Child
-    {
+    if !config.decorations && config.resizable && !is_child_embed {
         script.push_str("window.__AURORAVIEW_FRAMELESS_RESIZE__ = true;\n");
     }
 
