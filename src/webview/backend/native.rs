@@ -1045,6 +1045,23 @@ impl NativeBackend {
         let event_bridge_script = js_assets::build_init_script(config);
         builder = builder.with_initialization_script(&event_bridge_script);
 
+        // Capture Win32 HWND for native window commands (startDrag / startResize) on
+        // top-level and Owner floating windows (not Child embedded windows).
+        #[cfg(target_os = "windows")]
+        let window_hwnd_for_ipc: Option<isize> =
+            if config.embed_mode != crate::webview::config::EmbedMode::Child {
+                use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                window.window_handle().ok().and_then(|wh| {
+                    if let RawWindowHandle::Win32(h) = wh.as_raw() {
+                        Some(h.hwnd.get() as isize)
+                    } else {
+                        None
+                    }
+                })
+            } else {
+                None
+            };
+
         // Set IPC handler
         let ipc_handler_clone = ipc_handler.clone();
         builder = builder.with_ipc_handler(move |request| {
@@ -1052,6 +1069,25 @@ impl NativeBackend {
 
             let body_str = request.body();
             tracing::debug!("[OK] [NativeBackend] IPC body: {}", body_str);
+
+            if let Some(parsed) = auroraview_core::builder::IpcMessageHandler::parse(body_str) {
+                if let Some(cmd) = parsed.as_window_command() {
+                    let _ = &cmd;
+                    #[cfg(target_os = "windows")]
+                    if let Some(hwnd) = window_hwnd_for_ipc {
+                        match cmd {
+                            auroraview_core::events::WindowCommand::StartDrag => {
+                                let _ = auroraview_core::builder::start_system_move(hwnd);
+                            }
+                            auroraview_core::events::WindowCommand::StartResize(dir) => {
+                                let _ = auroraview_core::builder::start_system_resize(hwnd, dir);
+                            }
+                            _ => {}
+                        }
+                    }
+                    return;
+                }
+            }
 
             if let Ok(message) = serde_json::from_str::<serde_json::Value>(body_str) {
                 if let Some(msg_type) = message.get("type").and_then(|v| v.as_str()) {

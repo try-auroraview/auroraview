@@ -20,6 +20,7 @@ import {
   createWindow,
   closeCurrentWindow,
   startDrag,
+  startResize,
   type WindowOptions,
 } from '../src/window';
 
@@ -33,18 +34,21 @@ let mockCall: ReturnType<typeof vi.fn>;
 let mockOn: ReturnType<typeof vi.fn>;
 let mockTrigger: ReturnType<typeof vi.fn>;
 let mockStartDrag: ReturnType<typeof vi.fn>;
+let mockStartResize: ReturnType<typeof vi.fn>;
 
 function makeMockBridge(overrides: AnyRecord = {}): AnyRecord {
   mockCall = vi.fn().mockResolvedValue({});
   mockOn = vi.fn().mockReturnValue(() => {});
   mockTrigger = vi.fn();
   mockStartDrag = vi.fn();
+  mockStartResize = vi.fn();
 
   return {
     call: mockCall,
     on: mockOn,
     trigger: mockTrigger,
     startDrag: mockStartDrag,
+    startResize: mockStartResize,
     ...overrides,
   };
 }
@@ -388,6 +392,17 @@ describe('Window instance – content methods', () => {
     expect(() => Window.getCurrent().startDrag()).not.toThrow();
   });
 
+  it('startResize calls bridge.startResize with direction', () => {
+    Window.getCurrent().startResize('se');
+    expect(mockStartResize).toHaveBeenCalledWith('se');
+  });
+
+  it('startResize does nothing when bridge.startResize absent', () => {
+    const bridge = makeMockBridge({ startResize: undefined });
+    installBridge(bridge);
+    expect(() => Window.getCurrent().startResize('nw')).not.toThrow();
+  });
+
   it('navigate calls window.navigate with url', async () => {
     await Window.getCurrent().navigate('https://example.com');
     expect(mockCall).toHaveBeenCalledWith('window.navigate', { label: 'main', url: 'https://example.com' });
@@ -509,6 +524,11 @@ describe('Convenience functions', () => {
   it('startDrag calls bridge.startDrag on current window', () => {
     startDrag();
     expect(mockStartDrag).toHaveBeenCalled();
+  });
+
+  it('startResize calls bridge.startResize on current window', () => {
+    startResize('ne');
+    expect(mockStartResize).toHaveBeenCalledWith('ne');
   });
 });
 

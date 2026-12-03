@@ -230,12 +230,14 @@ pub fn run_desktop(
             }
         }
 
-        // Poll frequently to check if we should show the window (only if auto_show)
-        // Also poll to check for Ctrl+C signal and tray events
-        if (auto_show && !window_shown) || tray_enabled {
-            *control_flow = ControlFlow::Poll;
+        // Schedule bounded waits instead of ControlFlow::Poll busy-spinning
+        if auto_show && !window_shown {
+            *control_flow = ControlFlow::WaitUntil(show_time);
+        } else if tray_enabled {
+            *control_flow = ControlFlow::WaitUntil(
+                std::time::Instant::now() + std::time::Duration::from_millis(50),
+            );
         } else {
-            // Use WaitUntil with a timeout to periodically check for Ctrl+C
             *control_flow = ControlFlow::WaitUntil(
                 std::time::Instant::now() + std::time::Duration::from_millis(100),
             );
@@ -262,22 +264,54 @@ pub fn run_desktop(
             window_visible = true;
         }
 
-        if let tao::event::Event::WindowEvent {
-            event: tao::event::WindowEvent::CloseRequested,
-            ..
-        } = event
-        {
-            if hide_on_close && tray_enabled {
-                // Hide to tray instead of closing
-                tracing::info!("[Standalone] Window close requested, hiding to tray");
-                window.set_visible(false);
-                window_visible = false;
-            } else {
-                tracing::info!("[Standalone] Window close requested, exiting");
-                // Set Exit control flow - WebView and Window will be dropped automatically
-                // This helps avoid the Chrome_WidgetWin_0 unregister error
-                *control_flow = ControlFlow::Exit;
+        match event {
+            tao::event::Event::WindowEvent {
+                event: tao::event::WindowEvent::CloseRequested,
+                ..
+            } => {
+                if hide_on_close && tray_enabled {
+                    // Hide to tray instead of closing
+                    tracing::info!("[Standalone] Window close requested, hiding to tray");
+                    window.set_visible(false);
+                    window_visible = false;
+                } else {
+                    tracing::info!("[Standalone] Window close requested, exiting");
+                    *control_flow = ControlFlow::Exit;
+                }
             }
+            tao::event::Event::UserEvent(user_event) => {
+                use crate::webview::event_loop::{execute_window_command, UserEvent};
+                match user_event {
+                    UserEvent::DragWindow => {
+                        execute_window_command(
+                            &window,
+                            &auroraview_core::events::WindowCommand::StartDrag,
+                        );
+                    }
+                    UserEvent::DragResizeWindow(dir) => {
+                        execute_window_command(
+                            &window,
+                            &auroraview_core::events::WindowCommand::StartResize(dir),
+                        );
+                    }
+                    UserEvent::WindowCommand(cmd) => {
+                        if execute_window_command(&window, &cmd) {
+                            *control_flow = ControlFlow::Exit;
+                        }
+                    }
+                    UserEvent::CloseWindow => {
+                        *control_flow = ControlFlow::Exit;
+                    }
+                    UserEvent::PluginEvent { event, data } => {
+                        if let Ok(wv) = webview.lock() {
+                            let script = crate::webview::js_assets::build_emit_event_script(&event, &data);
+                            let _ = wv.evaluate_script(&script);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
         }
     });
 

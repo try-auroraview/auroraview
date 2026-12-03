@@ -14,7 +14,7 @@ crates/auroraview-cli/tests/packed_env_var_tests.rs | 4 | Forward-compatible env
 crates/auroraview-core/src/builder/click_through.rs | 3 | Win32 window style mutation and subclass procedure for click-through behavior.
 crates/auroraview-core/src/builder/com_init.rs | 1 | COM apartment initialization through the Win32 API.
 crates/auroraview-core/src/builder/vibrancy.rs | 8 | DWM/User32 dynamic symbol calls and window composition attributes.
-crates/auroraview-core/src/builder/window_style.rs | 31 | Win32 subclassing, DWM attributes, owner/parent mutation, and GDI brush lifecycle.
+crates/auroraview-core/src/builder/window_style.rs | 33 | Win32 subclassing, DWM attributes, owner/parent mutation, GDI brush lifecycle, and frameless resize/move WM_SYSCOMMAND dispatch.
 crates/auroraview-core/src/utils.rs | 1 | Win32 process handle query and handle close.
 crates/auroraview-core/src/window/mod.rs | 2 | Win32 message posting and HWND destruction for native windows.
 crates/auroraview-core/tests/window_background_tests.rs | 5 | Win32 FFI is required to create/destroy a hidden native window and inspect its actual GDI class brush; safe Rust cannot read this OS-owned state.

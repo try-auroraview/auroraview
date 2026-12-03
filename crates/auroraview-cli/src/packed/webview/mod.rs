@@ -254,6 +254,19 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
         .build(&event_loop)
         .with_context(|| "Failed to create window")?;
 
+    // Enforce true WS_POPUP frameless style on Windows (removes DWM border)
+    #[cfg(target_os = "windows")]
+    if config.window.frameless {
+        use wry::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        if let Ok(wh) = window.window_handle() {
+            if let RawWindowHandle::Win32(h) = wh.as_raw() {
+                let _ = auroraview_core::builder::apply_frameless_popup_window_style(
+                    h.hwnd.get() as isize
+                );
+            }
+        }
+    }
+
     metrics.mark_window_created();
 
     // Create WebContext
@@ -265,6 +278,13 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
         config.content_security_policy.as_deref(),
         config.window.strict_csp,
     );
+
+    if config.window.frameless && config.window.resizable {
+        init_script = format!(
+            "window.__AURORAVIEW_FRAMELESS_RESIZE__ = true;\n{}",
+            init_script
+        );
+    }
 
     if let Some(ref js_code) = config.inject_js {
         if !js_code.trim().is_empty() {
@@ -887,6 +907,112 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
                                 backend.shutdown();
                             }
                             *control_flow = ControlFlow::Exit;
+                        }
+                        UserEvent::WindowCommand(cmd) => {
+                            #[cfg(not(target_os = "windows"))]
+                            use auroraview_core::builder::ResizeDirection as CoreDir;
+                            use auroraview_core::events::WindowCommand;
+                            #[cfg(not(target_os = "windows"))]
+                            use tao::window::ResizeDirection as TaoDir;
+
+                            if let Ok(win) = window_for_event.try_borrow() {
+                                match cmd {
+                                    WindowCommand::StartDrag => {
+                                        #[cfg(target_os = "windows")]
+                                        {
+                                            use wry::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                                            if let Ok(wh) = win.window_handle() {
+                                                if let RawWindowHandle::Win32(h) = wh.as_raw() {
+                                                    let _ = auroraview_core::builder::start_system_move(
+                                                        h.hwnd.get() as isize,
+                                                    );
+                                                }
+                                            }
+                                        }
+                                        #[cfg(not(target_os = "windows"))]
+                                        {
+                                            let _ = win.drag_window();
+                                        }
+                                    }
+                                    WindowCommand::StartResize(dir) => {
+                                        #[cfg(target_os = "windows")]
+                                        {
+                                            use wry::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                                            if let Ok(wh) = win.window_handle() {
+                                                if let RawWindowHandle::Win32(h) = wh.as_raw() {
+                                                    let _ = auroraview_core::builder::start_system_resize(
+                                                        h.hwnd.get() as isize,
+                                                        dir,
+                                                    );
+                                                }
+                                            }
+                                        }
+                                        #[cfg(not(target_os = "windows"))]
+                                        {
+                                            let tao_dir = match dir {
+                                                CoreDir::North => TaoDir::North,
+                                                CoreDir::South => TaoDir::South,
+                                                CoreDir::East => TaoDir::East,
+                                                CoreDir::West => TaoDir::West,
+                                                CoreDir::NorthEast => TaoDir::NorthEast,
+                                                CoreDir::NorthWest => TaoDir::NorthWest,
+                                                CoreDir::SouthEast => TaoDir::SouthEast,
+                                                CoreDir::SouthWest => TaoDir::SouthWest,
+                                            };
+                                            let _ = win.drag_resize_window(tao_dir);
+                                        }
+                                    }
+                                    WindowCommand::Show => win.set_visible(true),
+                                    WindowCommand::Hide => win.set_visible(false),
+                                    WindowCommand::SetDecorations(enabled) => {
+                                        win.set_decorations(enabled);
+                                        #[cfg(target_os = "windows")]
+                                        if !enabled {
+                                            use wry::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                                            if let Ok(wh) = win.window_handle() {
+                                                if let RawWindowHandle::Win32(h) = wh.as_raw() {
+                                                    let _ = auroraview_core::builder::apply_frameless_popup_window_style(
+                                                        h.hwnd.get() as isize,
+                                                    );
+                                                }
+                                            }
+                                        }
+                                    }
+                                    WindowCommand::SetResizable(enabled) => {
+                                        win.set_resizable(enabled);
+                                    }
+                                    WindowCommand::Minimize => {
+                                        win.set_minimized(true);
+                                    }
+                                    WindowCommand::Maximize => {
+                                        win.set_maximized(true);
+                                    }
+                                    WindowCommand::Unmaximize => {
+                                        win.set_maximized(false);
+                                    }
+                                    WindowCommand::ToggleMaximize => {
+                                        win.set_maximized(!win.is_maximized());
+                                    }
+                                    WindowCommand::Close => {
+                                        if let Ok(router) = plugin_router.read() {
+                                            let request = PluginRequest::new(
+                                                "process",
+                                                "kill_all",
+                                                serde_json::json!({}),
+                                            );
+                                            let _ = router.handle(request);
+                                        }
+                                        if let Some(backend) = python_backend_state
+                                            .read()
+                                            .ok()
+                                            .and_then(|state| state.clone())
+                                        {
+                                            backend.shutdown();
+                                        }
+                                        *control_flow = ControlFlow::Exit;
+                                    }
+                                }
+                            }
                         }
                         UserEvent::PythonCrash {
                             exit_code,

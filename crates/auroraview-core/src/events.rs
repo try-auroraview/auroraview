@@ -9,6 +9,67 @@
 //! - **Window Events**: Window lifecycle and state changes
 //! - **Plugin Events**: Plugin-related notifications
 
+use crate::builder::ResizeDirection;
+
+/// Low-latency native window commands dispatched from JS or internal runtime.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WindowCommand {
+    /// Close the window
+    Close,
+    /// Show the window
+    Show,
+    /// Hide the window
+    Hide,
+    /// Start native interactive window drag (move)
+    StartDrag,
+    /// Start native interactive window resize along a specific edge/corner
+    StartResize(ResizeDirection),
+    /// Toggle native window decorations
+    SetDecorations(bool),
+    /// Toggle window resizability
+    SetResizable(bool),
+    /// Minimize the window
+    Minimize,
+    /// Maximize the window
+    Maximize,
+    /// Unmaximize (restore) the window
+    Unmaximize,
+    /// Toggle maximized state
+    ToggleMaximize,
+}
+
+/// Parse a window command from either canonical `command` names (`window.start_drag`,
+/// `window.start_resize`, `window.close`, `window.show`, `window.hide`, `minimize`,
+/// `maximize`, etc.) or legacy `__internal` action names (`drag_window`, `drag_resize_window`).
+pub fn parse_window_command(action: &str, payload: &serde_json::Value) -> Option<WindowCommand> {
+    match action {
+        "drag_window" | "window.start_drag" | "start_drag" => Some(WindowCommand::StartDrag),
+        "drag_resize_window" | "window.start_resize" | "start_resize" => {
+            let dir_str = payload
+                .get("direction")
+                .or_else(|| payload.get("dir"))
+                .and_then(|v| v.as_str())?;
+            ResizeDirection::parse(dir_str).map(WindowCommand::StartResize)
+        }
+        "window.close" | "close_window" | "close" => Some(WindowCommand::Close),
+        "window.show" | "show_window" | "show" => Some(WindowCommand::Show),
+        "window.hide" | "hide_window" | "hide" => Some(WindowCommand::Hide),
+        "window.minimize" | "minimize" => Some(WindowCommand::Minimize),
+        "window.maximize" | "maximize" => Some(WindowCommand::Maximize),
+        "window.unmaximize" | "unmaximize" => Some(WindowCommand::Unmaximize),
+        "window.toggle_maximize" | "toggle_maximize" => Some(WindowCommand::ToggleMaximize),
+        "window.set_decorations" => payload
+            .get("decorations")
+            .and_then(|v| v.as_bool())
+            .map(WindowCommand::SetDecorations),
+        "window.set_resizable" => payload
+            .get("resizable")
+            .and_then(|v| v.as_bool())
+            .map(WindowCommand::SetResizable),
+        _ => None,
+    }
+}
+
 /// Core user event types (platform-agnostic)
 ///
 /// These events are used for communication between threads and the WebView
@@ -31,6 +92,12 @@ pub enum CoreUserEvent {
 
     /// Request to start native window drag
     DragWindow,
+
+    /// Request to start native window edge/corner resize
+    DragResizeWindow(ResizeDirection),
+
+    /// Unified native window command
+    WindowCommand(WindowCommand),
 }
 
 /// Extended user events for standalone/CLI mode

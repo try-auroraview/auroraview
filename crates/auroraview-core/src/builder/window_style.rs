@@ -1750,6 +1750,156 @@ pub fn remove_clip_children_style(_hwnd: isize) {
     // No-op on non-Windows platforms
 }
 
+/// Window resize edge or corner direction for frameless resizing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum ResizeDirection {
+    /// Top edge
+    North,
+    /// Bottom edge
+    South,
+    /// Right edge
+    East,
+    /// Left edge
+    West,
+    /// Top-right corner
+    NorthEast,
+    /// Top-left corner
+    NorthWest,
+    /// Bottom-right corner
+    SouthEast,
+    /// Bottom-left corner
+    SouthWest,
+}
+
+impl ResizeDirection {
+    /// Parse a direction string (case-insensitive, supports short and long forms).
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "n" | "north" | "top" => Some(Self::North),
+            "s" | "south" | "bottom" => Some(Self::South),
+            "e" | "east" | "right" => Some(Self::East),
+            "w" | "west" | "left" => Some(Self::West),
+            "ne" | "northeast" | "north-east" | "north_east" | "top-right" | "topright" => {
+                Some(Self::NorthEast)
+            }
+            "nw" | "northwest" | "north-west" | "north_west" | "top-left" | "topleft" => {
+                Some(Self::NorthWest)
+            }
+            "se" | "southeast" | "south-east" | "south_east" | "bottom-right" | "bottomright" => {
+                Some(Self::SouthEast)
+            }
+            "sw" | "southwest" | "south-west" | "south_west" | "bottom-left" | "bottomleft" => {
+                Some(Self::SouthWest)
+            }
+            _ => None,
+        }
+    }
+
+    /// Return the canonical short code (`n`, `s`, `e`, `w`, `ne`, `nw`, `se`, `sw`).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::North => "n",
+            Self::South => "s",
+            Self::East => "e",
+            Self::West => "w",
+            Self::NorthEast => "ne",
+            Self::NorthWest => "nw",
+            Self::SouthEast => "se",
+            Self::SouthWest => "sw",
+        }
+    }
+
+    /// Win32 `WM_SYSCOMMAND` parameter (`SC_SIZE | WMSZ_*`) for native sizing loops.
+    ///
+    /// Unlike `WM_NCLBUTTONDOWN` with `HT*`, `WM_SYSCOMMAND` with `0xF001..0xF008`
+    /// initiates Windows' native interactive sizing loop even on `WS_POPUP` frameless
+    /// windows that have `WS_THICKFRAME` removed.
+    pub fn to_win32_sc_size(&self) -> usize {
+        match self {
+            Self::West => 0xF001,      // SC_SIZE | WMSZ_LEFT
+            Self::East => 0xF002,      // SC_SIZE | WMSZ_RIGHT
+            Self::North => 0xF003,     // SC_SIZE | WMSZ_TOP
+            Self::NorthWest => 0xF004, // SC_SIZE | WMSZ_TOPLEFT
+            Self::NorthEast => 0xF005, // SC_SIZE | WMSZ_TOPRIGHT
+            Self::South => 0xF006,     // SC_SIZE | WMSZ_BOTTOM
+            Self::SouthWest => 0xF007, // SC_SIZE | WMSZ_BOTTOMLEFT
+            Self::SouthEast => 0xF008, // SC_SIZE | WMSZ_BOTTOMRIGHT
+        }
+    }
+}
+
+/// Start a native OS interactive window resize operation from a borderless/frameless window.
+///
+/// On Windows, calls `ReleaseCapture()` and posts `WM_SYSCOMMAND` (`SC_SIZE | WMSZ_*`)
+/// to `hwnd`. This works reliably on `WS_POPUP` frameless windows without requiring
+/// `WS_THICKFRAME` (which would otherwise re-enable DWM borders on Windows 11).
+#[cfg(target_os = "windows")]
+pub fn start_system_resize(hwnd: isize, direction: ResizeDirection) -> Result<(), String> {
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
+    use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_SYSCOMMAND};
+
+    if hwnd == 0 {
+        return Err("Invalid HWND (0) for start_system_resize".to_string());
+    }
+
+    // SAFETY: hwnd is non-zero and represents a Win32 window handle; ReleaseCapture
+    // and PostMessageW are standard Win32 user32 APIs.
+    unsafe {
+        let _ = ReleaseCapture();
+        let hwnd_win = HWND(hwnd as *mut _);
+        PostMessageW(
+            Some(hwnd_win),
+            WM_SYSCOMMAND,
+            WPARAM(direction.to_win32_sc_size()),
+            LPARAM(0),
+        )
+        .map_err(|e| format!("PostMessageW(WM_SYSCOMMAND, SC_SIZE) failed: {}", e))
+    }
+}
+
+/// Stub for non-Windows platforms (handled via `tao::Window::drag_resize_window`).
+#[cfg(not(target_os = "windows"))]
+pub fn start_system_resize(_hwnd: isize, _direction: ResizeDirection) -> Result<(), String> {
+    Err("start_system_resize requires tao Window on non-Windows platforms".to_string())
+}
+
+/// Start a native OS interactive window move operation on Windows.
+///
+/// Uses `ReleaseCapture()` + `PostMessageW(hwnd, WM_SYSCOMMAND, 0xF012, 0)`
+/// (`SC_MOVE | HTCAPTION`), which works reliably on `WS_POPUP` frameless windows.
+#[cfg(target_os = "windows")]
+pub fn start_system_move(hwnd: isize) -> Result<(), String> {
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
+    use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_SYSCOMMAND};
+
+    const SC_MOVE_CAPTION: usize = 0xF012;
+
+    if hwnd == 0 {
+        return Err("Invalid HWND (0) for start_system_move".to_string());
+    }
+
+    // SAFETY: hwnd is non-zero and represents a Win32 window handle.
+    unsafe {
+        let _ = ReleaseCapture();
+        let hwnd_win = HWND(hwnd as *mut _);
+        PostMessageW(
+            Some(hwnd_win),
+            WM_SYSCOMMAND,
+            WPARAM(SC_MOVE_CAPTION),
+            LPARAM(0),
+        )
+        .map_err(|e| format!("PostMessageW(WM_SYSCOMMAND, SC_MOVE) failed: {}", e))
+    }
+}
+
+/// Stub for non-Windows platforms (handled via `tao::Window::drag_window`).
+#[cfg(not(target_os = "windows"))]
+pub fn start_system_move(_hwnd: isize) -> Result<(), String> {
+    Err("start_system_move requires tao Window on non-Windows platforms".to_string())
+}
+
 // ============================================================================
 // Real-window tests (Windows only)
 //
