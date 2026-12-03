@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" fill="none">
+  <defs>
+    <linearGradient id="bg-d" x1="0" y1="0" x2="1120" y2="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="hdr-d" x1="0" y1="0" x2="1120" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="card-host-d" x1="40" y1="78" x2="1080" y2="178" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="card-py-d" x1="40" y1="216" x2="1080" y2="316" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#172554"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="card-rs-d" x1="40" y1="356" x2="1080" y2="466" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1F1D36"/>
+      <stop offset="100%" stop-color="#172554"/>
+    </linearGradient>
+    <linearGradient id="card-web-d" x1="40" y1="506" x2="1080" y2="602" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F293A"/>
+      <stop offset="100%" stop-color="#132A2E"/>
+    </linearGradient>
+    <linearGradient id="card-ui-d" x1="40" y1="642" x2="1080" y2="726" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#0F293A"/>
+    </linearGradient>
+    <marker id="arr-d" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arr-mint-d" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#5EEAD4"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1120" height="760" rx="20" fill="url(#bg-d)" stroke="#334155" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="48" y="44" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="22" font-weight="800" fill="#F8FAFC" letter-spacing="0.5">
+    AuroraView Architecture
+  </text>
+  <text x="1076" y="44" text-anchor="end" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="url(#hdr-d)">
+    Desktop · DCC Hosts · Rust Core · Native WebView · AI / MCP
+  </text>
+  <line x1="40" y1="60" x2="1080" y2="60" stroke="url(#hdr-d)" stroke-opacity="0.35" stroke-width="1.5"/>
+
+  <!-- LAYER 1: HOST ENVIRONMENTS -->
+  <rect x="40" y="76" width="1040" height="102" rx="14" fill="url(#card-host-d)" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.5"/>
+  <text x="62" y="102" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#7DD3FC" letter-spacing="1.2">
+    1. HOST ENVIRONMENTS &amp; AGENTS
+  </text>
+
+  <!-- Host Pills -->
+  <rect x="62" y="114" width="222" height="50" rx="10" fill="#0F172A" stroke="#5EEAD4" stroke-opacity="0.4"/>
+  <text x="173" y="136" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="14" font-weight="700" fill="#F8FAFC">Standalone Desktop</text>
+  <text x="173" y="154" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11.5" fill="#94A3B8">run_desktop() · Tray · Pack</text>
+
+  <rect x="298" y="114" width="278" height="50" rx="10" fill="#0F172A" stroke="#38BDF8" stroke-opacity="0.45"/>
+  <text x="437" y="136" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="14" font-weight="700" fill="#F8FAFC">Qt-Based DCC Hosts</text>
+  <text x="437" y="154" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11.5" fill="#94A3B8">Maya · Houdini · 3ds Max · Nuke</text>
+
+  <rect x="590" y="114" width="244" height="50" rx="10" fill="#0F172A" stroke="#818CF8" stroke-opacity="0.45"/>
+  <text x="712" y="136" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="14" font-weight="700" fill="#F8FAFC">Non-Qt &amp; Game Engines</text>
+  <text x="712" y="154" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11.5" fill="#94A3B8">Blender · Unreal · Unity (HWND)</text>
+
+  <rect x="848" y="114" width="210" height="50" rx="10" fill="#0F172A" stroke="#A855F7" stroke-opacity="0.45"/>
+  <text x="953" y="136" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="14" font-weight="700" fill="#F8FAFC">AI Agents &amp; MCP</text>
+  <text x="953" y="154" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11.5" fill="#94A3B8">MCP Tools · AG-UI SSE</text>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="560" y1="178" x2="560" y2="210" stroke="#38BDF8" stroke-width="2" marker-end="url(#arr-d)"/>
+  <rect x="386" y="183" width="348" height="22" rx="11" fill="#0F172A" stroke="#334155"/>
+  <text x="560" y="198" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#CBD5E1">
+    Python API · Qt Event Loop · Parent HWND Lifecycle
+  </text>
+
+  <!-- LAYER 2: PYTHON LAYER -->
+  <rect x="40" y="216" width="1040" height="100" rx="14" fill="url(#card-py-d)" stroke="#60A5FA" stroke-opacity="0.45" stroke-width="1.5"/>
+  <text x="62" y="242" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#93C5FD" letter-spacing="1.2">
+    2. PYTHON LAYER &amp; HOST ADAPTERS (auroraview — Python 3.7–3.13, Zero Runtime Deps)
+  </text>
+
+  <rect x="62" y="254" width="234" height="48" rx="9" fill="#0F172A" stroke="#3B82F6" stroke-opacity="0.4"/>
+  <text x="179" y="275" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#F8FAFC">QtWebView (QtPy)</text>
+  <text x="179" y="292" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94A3B8">QWidget · QDockWidget · Warmup</text>
+
+  <rect x="310" y="254" width="236" height="48" rx="9" fill="#0F172A" stroke="#3B82F6" stroke-opacity="0.4"/>
+  <text x="428" y="275" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#F8FAFC">AuroraView / WindowManager</text>
+  <text x="428" y="292" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94A3B8">HWND Owner/Child · Multi-Window</text>
+
+  <rect x="560" y="254" width="246" height="48" rx="9" fill="#0F172A" stroke="#3B82F6" stroke-opacity="0.4"/>
+  <text x="683" y="275" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#F8FAFC">API Binding · Signals · State</text>
+  <text x="683" y="292" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94A3B8">bind_api · @on · @command · Channel</text>
+
+  <rect x="820" y="254" width="238" height="48" rx="9" fill="#0F172A" stroke="#A855F7" stroke-opacity="0.45"/>
+  <text x="939" y="275" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#F8FAFC">McpServer &amp; HeadlessWebView</text>
+  <text x="939" y="292" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94A3B8">Agent Tools · Playwright / CDP Test</text>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="560" y1="316" x2="560" y2="350" stroke="#38BDF8" stroke-width="2" marker-end="url(#arr-d)" marker-start="url(#arr-d)"/>
+  <rect x="372" y="322" width="376" height="22" rx="11" fill="#0F172A" stroke="#334155"/>
+  <text x="560" y="337" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#CBD5E1">
+    PyO3 ABI3 Native Extension (_core.pyd / .so) · UI-Thread Task Queue
+  </text>
+
+  <!-- LAYER 3: RUST CORE -->
+  <rect x="40" y="356" width="1040" height="110" rx="14" fill="url(#card-rs-d)" stroke="#A855F7" stroke-opacity="0.5" stroke-width="1.5"/>
+  <text x="62" y="382" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#D8B4FE" letter-spacing="1.2">
+    3. RUST CORE WORKSPACE (auroraview-core · wry 0.54 · tao 0.34 · webview2-com)
+  </text>
+
+  <rect x="62" y="396" width="188" height="54" rx="9" fill="#0F172A" stroke="#A855F7" stroke-opacity="0.4"/>
+  <text x="156" y="418" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">IPC &amp; Event Router</text>
+  <text x="156" y="436" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94A3B8">RPC · Events · Channels</text>
+
+  <rect x="262" y="396" width="198" height="54" rx="9" fill="#0F172A" stroke="#A855F7" stroke-opacity="0.4"/>
+  <text x="361" y="418" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">Custom Protocols</text>
+  <text x="361" y="436" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94A3B8">auroraview:// · maya:// · CSP</text>
+
+  <rect x="472" y="396" width="194" height="54" rx="9" fill="#0F172A" stroke="#A855F7" stroke-opacity="0.4"/>
+  <text x="569" y="418" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">Native Plugins</text>
+  <text x="569" y="436" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94A3B8">fs · process · dialog · shell</text>
+
+  <rect x="678" y="396" width="186" height="54" rx="9" fill="#0F172A" stroke="#A855F7" stroke-opacity="0.4"/>
+  <text x="771" y="418" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">Desktop &amp; Pack</text>
+  <text x="771" y="436" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94A3B8">CLI · Tray · Single Exe</text>
+
+  <rect x="876" y="396" width="182" height="54" rx="9" fill="#0F172A" stroke="#A855F7" stroke-opacity="0.4"/>
+  <text x="967" y="418" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">MCP &amp; Extensions</text>
+  <text x="967" y="436" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94A3B8">CDP · 25+ Chrome APIs</text>
+
+  <!-- Connector 3 -> 4 -->
+  <line x1="560" y1="466" x2="560" y2="500" stroke="#5EEAD4" stroke-width="2" marker-end="url(#arr-mint-d)" marker-start="url(#arr-mint-d)"/>
+  <rect x="424" y="472" width="272" height="22" rx="11" fill="#0F172A" stroke="#334155"/>
+  <text x="560" y="487" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#5EEAD4">
+    OS Native WebView Engine (~5 MB Footprint)
+  </text>
+
+  <!-- LAYER 4: SYSTEM WEBVIEW -->
+  <rect x="40" y="506" width="1040" height="96" rx="14" fill="url(#card-web-d)" stroke="#2DD4BF" stroke-opacity="0.5" stroke-width="1.5"/>
+  <text x="62" y="532" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#5EEAD4" letter-spacing="1.2">
+    4. SYSTEM NATIVE WEBVIEW RUNTIME
+  </text>
+
+  <rect x="62" y="544" width="322" height="44" rx="9" fill="#0F172A" stroke="#2DD4BF" stroke-opacity="0.4"/>
+  <text x="223" y="564" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#F8FAFC">Windows — WebView2 (Chromium Edge)</text>
+  <text x="223" y="580" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94A3B8">Primary DCC Target · Child/Owner HWND</text>
+
+  <rect x="398" y="544" width="322" height="44" rx="9" fill="#0F172A" stroke="#2DD4BF" stroke-opacity="0.4"/>
+  <text x="559" y="564" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#F8FAFC">macOS — WKWebView</text>
+  <text x="559" y="580" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94A3B8">Native Cocoa / NSView Integration</text>
+
+  <rect x="734" y="544" width="324" height="44" rx="9" fill="#0F172A" stroke="#2DD4BF" stroke-opacity="0.4"/>
+  <text x="896" y="564" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#F8FAFC">Linux — WebKitGTK</text>
+  <text x="896" y="580" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94A3B8">GTK3 / X11 &amp; Wayland Support</text>
+
+  <!-- Connector 4 -> 5 -->
+  <line x1="560" y1="602" x2="560" y2="636" stroke="#5EEAD4" stroke-width="2" marker-end="url(#arr-mint-d)" marker-start="url(#arr-mint-d)"/>
+  <rect x="292" y="608" width="536" height="22" rx="11" fill="#0F172A" stroke="#334155"/>
+  <text x="560" y="623" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#7DD3FC">
+    window.auroraview Bridge — api.* · call() · send_event() · on() · trigger() · state
+  </text>
+
+  <!-- LAYER 5: FRONTEND UI -->
+  <rect x="40" y="642" width="1040" height="88" rx="14" fill="url(#card-ui-d)" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.5"/>
+  <text x="62" y="668" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="13" font-weight="700" fill="#7DD3FC" letter-spacing="1.2">
+    5. MODERN WEB FRONTEND &amp; AGENT UI
+  </text>
+  <text x="62" y="698" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="14" font-weight="600" fill="#F8FAFC">
+    React · Vue · Svelte · TypeScript · Tailwind CSS
+  </text>
+  <text x="62" y="717" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="12" fill="#94A3B8">
+    @auroraview/sdk (Typed IPC)  ·  auroraview-agent-ui (AI Chat &amp; Sidebars)  ·  Chrome Extension Polyfills  ·  Vite HMR
+  </text>
+</svg>

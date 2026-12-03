@@ -70,17 +70,13 @@ See the **[DCC Integration Guide](./docs/dcc/index.md)** and **[Getting Started 
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    Host["Host Environment<br/>Standalone Desktop / Maya / Houdini / 3ds Max / Blender / Nuke / Unreal"]
-    Py["auroraview (Python Package)<br/>QtWebView · AuroraView · run_desktop · Signals · State · Testing"]
-    Bridge["PyO3 ABI3 Bindings (Single Native Extension)"]
-    Rust["Rust Core Workspace<br/>auroraview-core · auroraview-desktop · auroraview-dcc · auroraview-plugins · auroraview-mcp"]
-    Web["System Native WebView<br/>Windows: WebView2 · macOS: WKWebView · Linux: WebKitGTK"]
-    JS["Frontend Web UI<br/>React / Vue / TypeScript + window.auroraview IPC Bridge"]
-
-    Host --> Py --> Bridge --> Rust --> Web <--> JS
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/auroraview-architecture-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/brand/auroraview-architecture-light.svg">
+    <img src="./assets/images/architecture.png" alt="AuroraView Architecture — Desktop, DCC Hosts, Python Layer, Rust Core, System Native WebView, and Frontend UI" width="100%">
+  </picture>
+</p>
 
 ### Technical Stack
 

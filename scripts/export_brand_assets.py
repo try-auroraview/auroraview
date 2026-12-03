@@ -25,6 +25,8 @@ HORIZONTAL_LIGHT_SVG = BRAND_DIR / "auroraview-logo-horizontal-light.svg"
 STACKED_DARK_SVG = BRAND_DIR / "auroraview-logo-stacked-dark.svg"
 STACKED_LIGHT_SVG = BRAND_DIR / "auroraview-logo-stacked-light.svg"
 SOCIAL_BANNER_SVG = BRAND_DIR / "auroraview-social-banner.svg"
+ARCH_DARK_SVG = BRAND_DIR / "auroraview-architecture-dark.svg"
+ARCH_LIGHT_SVG = BRAND_DIR / "auroraview-architecture-light.svg"
 
 ICON_SIZES = [16, 24, 32, 48, 64, 128, 256, 512, 1024]
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
@@ -97,8 +99,10 @@ def main() -> None:
     write_png(STACKED_DARK_SVG, EXPORTS_DIR / "auroraview-logo-stacked-dark.png", 920, 720)
     write_png(STACKED_LIGHT_SVG, EXPORTS_DIR / "auroraview-logo-stacked-light.png", 920, 720)
 
-    # 5. GitHub Social Preview banner (1280x640)
+    # 5. GitHub Social Preview banner (1280x640) & Architecture diagrams (2x retina)
     write_png(SOCIAL_BANNER_SVG, EXPORTS_DIR / "auroraview-social-banner.png", 1280, 640)
+    write_png(ARCH_DARK_SVG, EXPORTS_DIR / "auroraview-architecture-dark.png", 1680, 1140)
+    write_png(ARCH_LIGHT_SVG, EXPORTS_DIR / "auroraview-architecture-light.png", 1680, 1140)
 
     # 6. Sync runtime, docs, and gallery icon targets across the repository
     print("Syncing assets across repository...")

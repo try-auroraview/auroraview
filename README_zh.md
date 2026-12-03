@@ -71,17 +71,13 @@ AuroraView 同时服务于 **独立 Python 桌面应用** 与 **专业 DCC 软�
 
 ## 架构概览
 
-```mermaid
-flowchart TB
-    Host["宿主环境<br/>独立桌面应用 / Maya / Houdini / 3ds Max / Blender / Nuke / Unreal"]
-    Py["auroraview（Python 层）<br/>QtWebView · AuroraView · run_desktop · Signals · State · Testing"]
-    Bridge["PyO3 ABI3 绑定（单个原生扩展）"]
-    Rust["Rust 核心工作空间<br/>auroraview-core · auroraview-desktop · auroraview-dcc · auroraview-plugins · auroraview-mcp"]
-    Web["系统原生 WebView<br/>Windows: WebView2 · macOS: WKWebView · Linux: WebKitGTK"]
-    JS["前端 Web UI<br/>React / Vue / TypeScript + window.auroraview 通信桥"]
-
-    Host --> Py --> Bridge --> Rust --> Web <--> JS
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/auroraview-architecture-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/brand/auroraview-architecture-light.svg">
+    <img src="./assets/images/architecture.png" alt="AuroraView 架构图 — 独立桌面与 DCC 宿主、Python 适配层、Rust 核心、系统原生 WebView 与现代前端" width="100%">
+  </picture>
+</p>
 
 ### 技术栈与设计要点
 
