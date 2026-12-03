@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.16](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.15...auroraview-v0.5.16) (2026-12-03)
+
+
+### Documentation
+
+* add dual-theme visual architecture diagram to README ([e982c08](https://github.com/try-auroraview/auroraview/commit/e982c08001343adf23dc2714576e64e803b1ebbc))
+* refresh README and upgrade brand logo to v2 ([5261bdd](https://github.com/try-auroraview/auroraview/commit/5261bddbbb74dca37c96b3f2291bbcb32283eca8))
+* **rfc:** add RFC 0020 multi-repo split and naming standardization ([#546](https://github.com/try-auroraview/auroraview/issues/546)) ([2229a55](https://github.com/try-auroraview/auroraview/commit/2229a55a999c6e1b91557a87a02e7ae7bf451fea))
+
 ## [0.5.15](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.14...auroraview-v0.5.15) (2026-11-14)
 
 
