@@ -128,7 +128,7 @@ jobs:
             const sdkJobs = [
               'SDK CI / Type Check', 'SDK CI / Unit Tests (Node 20)', 'SDK CI / Unit Tests (Node 22)',
               'SDK CI / Coverage Report', 'SDK CI / Build Package', 'SDK CI / Build Assets',
-              'SDK CI / E2E Tests', 'SDK CI / Gallery Integration', 'SDK CI / SDK Ready',
+              'SDK CI / E2E Tests', 'SDK CI / SDK Ready',
             ];
 
             for (const candidate of candidates) {
@@ -228,79 +228,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-
-  # Build Gallery standalone executables for all platforms
-  build-gallery:
-    needs: [release-please, check-tag]
-    if: |
-      always() &&
-      ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
-       (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true'))
-    uses: ./.github/workflows/build-gallery.yml
-    permissions:
-      contents: read
-      actions: write
-    secrets: inherit
-
-
-  # Update Gallery screenshots in assets/images/
-  # Non-essential — never block release if this fails.
-  update-gallery-screenshots:
-    name: Update Gallery Screenshots
-    runs-on: ubuntu-24.04
-    needs: [release-please, check-tag]
-    if: |
-      always() &&
-      ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
-       (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true'))
-    continue-on-error: true
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: main
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Setup vx helpers
-        uses: loonghao/vx@vx-v0.9.33
-        with:
-          version: '0.9.33'
-          github-token: ${{ github.token }}
-          tools: 'just bun'
-          cache: 'false'
-
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-
-      - name: Build Gallery frontend
-        run: vx just gallery-ci-build
-
-      - name: Install Playwright
-        run: |
-          pip install playwright
-          playwright install chromium --with-deps
-
-      - name: Take Gallery screenshots
-        run: |
-          python scripts/test_gallery_e2e.py --screenshots-only --update-assets
-
-      - name: Commit updated screenshots
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-          # Check if there are changes
-          if git diff --quiet assets/images/; then
-            echo "No screenshot changes detected"
-          else
-            git add assets/images/gallery_*.png
-            git commit -m "docs: update gallery screenshots [skip ci]"
-            git push
-            echo "Screenshots updated and pushed"
-          fi
 
   # Promote the exact npm archive already checked on an identical source tree.
   reuse-pr-sdk:
@@ -637,10 +564,6 @@ jobs:
           rm -f dist/auroraview-cli-*.tar.gz || true
           rm -f dist/auroraview-cli-*.zip || true
 
-          # Remove Gallery artifacts
-          rm -f dist/auroraview-gallery-*.tar.gz || true
-          rm -f dist/auroraview-gallery-*.zip || true
-
           # Remove sdist (tar.gz) to avoid 100MB PyPI limit
           # sdist often exceeds limit due to bundled assets and Rust code
           # Users can build from GitHub source if needed
@@ -719,7 +642,7 @@ jobs:
   upload-release-assets:
     name: Upload Release Assets
     runs-on: ubuntu-latest
-    needs: [release-please, check-tag, check-pr-artifacts, pypi-publish, build-cli, build-gallery, reuse-pr-wheels, build-wheels, build-sdist]
+    needs: [release-please, check-tag, check-pr-artifacts, pypi-publish, build-cli, reuse-pr-wheels, build-wheels, build-sdist]
     if: |
       always() &&
       ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
@@ -757,13 +680,6 @@ jobs:
         with:
           name: cli-all-platforms
           path: cli-artifacts
-        continue-on-error: true
-
-      - name: Download Gallery artifacts
-        uses: actions/download-artifact@v8
-        with:
-          name: gallery-all-platforms
-          path: gallery-artifacts
         continue-on-error: true
 
       - name: Download sdist artifact
@@ -815,41 +731,6 @@ jobs:
             done
           fi
 
-          # Rename Gallery artifacts to include version
-          if [ -d "gallery-artifacts" ]; then
-            for file in gallery-artifacts/*; do
-              if [ -f "$file" ]; then
-                basename=$(basename "$file")
-                case "$basename" in
-                  auroraview-gallery-windows-x64.zip)
-                    newname="auroraview-gallery-${VERSION}-x86_64-pc-windows-msvc.zip"
-                    ;;
-                  auroraview-gallery-windows-arm64.zip)
-                    newname="auroraview-gallery-${VERSION}-aarch64-pc-windows-msvc.zip"
-                    ;;
-                  auroraview-gallery-linux-x64.tar.gz)
-                    newname="auroraview-gallery-${VERSION}-x86_64-unknown-linux-gnu.tar.gz"
-                    ;;
-                  auroraview-gallery-linux-arm64.tar.gz)
-                    newname="auroraview-gallery-${VERSION}-aarch64-unknown-linux-gnu.tar.gz"
-                    ;;
-                  auroraview-gallery-macos-arm64.tar.gz)
-                    newname="auroraview-gallery-${VERSION}-aarch64-apple-darwin.tar.gz"
-                    ;;
-                  auroraview-gallery-macos-x64.tar.gz)
-                    newname="auroraview-gallery-${VERSION}-x86_64-apple-darwin.tar.gz"
-                    ;;
-                  *)
-                    echo "Unexpected Gallery release asset: $basename" >&2
-                    exit 1
-                    ;;
-                esac
-                mv "$file" "release-artifacts/$newname"
-                echo "Renamed: $basename -> $newname"
-              fi
-            done
-          fi
-
           # Copy sdist to release artifacts
           if [ -d "sdist-artifacts" ]; then
             for file in sdist-artifacts/*.tar.gz; do
@@ -880,7 +761,6 @@ jobs:
           echo "### Uploaded to GitHub Release" >> $GITHUB_STEP_SUMMARY
           echo "- Wheels (Windows x64, macOS universal2, Linux x86_64)" >> $GITHUB_STEP_SUMMARY
           echo "- CLI binaries (x64 and ARM64)" >> $GITHUB_STEP_SUMMARY
-          echo "- Gallery binaries (x64 and ARM64)" >> $GITHUB_STEP_SUMMARY
           echo "- Source distribution (sdist)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Uploaded to PyPI" >> $GITHUB_STEP_SUMMARY
@@ -889,4 +769,4 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Not Available" >> $GITHUB_STEP_SUMMARY
           echo "- ARM64 Python wheels (webkit2gtk/wry cross-compilation not feasible)" >> $GITHUB_STEP_SUMMARY
-          echo "- ARM64 users: build from source or use CLI/Gallery ARM64 binaries" >> $GITHUB_STEP_SUMMARY
+          echo "- ARM64 users: build from source or use CLI ARM64 binaries" >> $GITHUB_STEP_SUMMARY

@@ -94,7 +94,6 @@ just test-python-integration  # Python integration tests
 # SDK and Gallery
 just sdk-test              # SDK unit tests
 just sdk-ci                # Full SDK CI
-just gallery-test          # Gallery E2E tests
 
 # MCP
 just mcp-test              # MCP tests

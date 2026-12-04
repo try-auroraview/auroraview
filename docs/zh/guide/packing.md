@@ -146,9 +146,6 @@ LOG_LEVEL = "info"
 ### 使用 Just 命令
 
 ```bash
-# 构建并打包 Gallery
-just gallery-pack
-
 # 使用自定义配置打包
 just pack --config path/to/config.toml
 ```

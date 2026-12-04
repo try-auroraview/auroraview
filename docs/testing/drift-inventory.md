@@ -12,13 +12,9 @@ Background: a suite can silently leave the CI run set. `testpaths` in
 - pytest invocations found in workflows: **13**
 - test files collected under `tests`: **89**
 - executed by at least one CI job: **84**
-- allowlisted (justified, see drift-allowlist.md): **5**
+- allowlisted (justified, see drift-allowlist.md): **2**
 
 ## Paths each CI job passes to pytest
-
-### `build-gallery.yml::e2e-test::Run CDP E2E tests`
-
-- include: `tests/test_gallery_cdp.py`
 
 ### `dcc-integration.yml::test-blender::Run Blender integration tests`
 
@@ -77,10 +73,6 @@ Background: a suite can silently leave the CI run set. `testpaths` in
 ### `python-ci.yml::integration-tests::Run integration tests`
 
 - include: `tests/python/integration/`
-- exclude: `tests/python/integration/test_gallery_e2e.py`
-- exclude: `tests/python/integration/test_gallery_real_e2e.py`
-- exclude: `tests/python/integration/test_gallery_contract.py`
-- exclude: `tests/python/integration/test_gallery_plugin_api.py`
 
 ### `python-ci.yml::python37-compat::Install and test`
 
@@ -95,9 +87,6 @@ Background: a suite can silently leave the CI run set. `testpaths` in
 
 ## Allowlisted suites
 
-- `tests/python/integration/test_gallery_contract.py`
-- `tests/python/integration/test_gallery_plugin_api.py`
-- `tests/python/integration/test_gallery_real_e2e.py`
 - `tests/test_child.py`
 - `tests/test_examples_startup.py`
 

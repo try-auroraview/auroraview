@@ -255,11 +255,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           QT_OPENGL: software
         run: |
-          pytest tests/python/integration/ -v --tb=short --timeout=60 \
-            --ignore=tests/python/integration/test_gallery_e2e.py \
-            --ignore=tests/python/integration/test_gallery_real_e2e.py \
-            --ignore=tests/python/integration/test_gallery_contract.py \
-            --ignore=tests/python/integration/test_gallery_plugin_api.py
+          pytest tests/python/integration/ -v --tb=short --timeout=60
 
       # Blocking gate: fail when pytest collects a suite that no CI job ever
       # executes. `testpaths` cannot catch this -- it is only read by a bare

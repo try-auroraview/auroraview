@@ -154,7 +154,6 @@ ignore:
   - "*.yaml"
   - ".github/"
   - "scripts/"
-  - "gallery/"
   # Auto-generated files
   - "python/auroraview/_version.py"
   # Rust module definition files (no logic to test)
