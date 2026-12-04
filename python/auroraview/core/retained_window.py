@@ -96,10 +96,10 @@ class RetainedWindow:
 
     _instances: ClassVar[Set["RetainedWindow"]] = set()
     _exiting: ClassVar[bool] = False
-    _exit_handler_registered: ClassVar[bool] = False
 
     def __init__(self, view: "AuroraView") -> None:
         from auroraview._core import RetainedControl
+        from auroraview.core.retained_host import resolve_retained_host
         from auroraview.integration.framework import AuroraView
 
         if not isinstance(view, AuroraView):
@@ -130,16 +130,9 @@ class RetainedWindow:
             raise RuntimeError(
                 "RetainedWindow requires the initial Core to be created on the host thread"
             )
-        blender_host = False
-        try:
-            import bpy  # noqa: F401
-
-            blender_host = True
-        except ImportError:
-            if not _is_main_interpreter():
-                raise RuntimeError(
-                    "RetainedWindow standalone host must use the main interpreter"
-                ) from None
+        host = resolve_retained_host()
+        if host.requires_main_interpreter and not _is_main_interpreter():
+            raise RuntimeError("RetainedWindow standalone host must use the main interpreter")
 
         self.view = view
         self._webview = webview
@@ -152,10 +145,10 @@ class RetainedWindow:
         self._close_hook_sent = False
         self._cleaned = False
         self._timer = None
-        self._blender_host = blender_host
+        self._host = host
         self._pending_scheduled = False
         self._phase_events = []
-        self._ensure_blender_exit_handler()
+        host.install_exit_hook(type(self).close_all_for_exit)
         # The constructor core was created on this host thread. It must be
         # destroyed here; only the owner-created core may reach run_retained.
         webview._core = None
@@ -317,7 +310,7 @@ class RetainedWindow:
         if threading.get_ident() == self._host_thread:
             self._poll()
             return
-        if self._blender_host:
+        if self._host.polls_on_host_timer:
             return
         with _pending_lock:
             if self._pending_scheduled:
@@ -401,7 +394,7 @@ class RetainedWindow:
         type(self.view)._instances.discard(self.view)
         self._instances.discard(self)
         getattr(webview, "_retained_failure_handlers", {}).clear()
-        self._release_blender_exit_handler()
+        self._release_exit_hook()
         self._cleaned = True
         self._control.host_cleaned()
         if not self._close_hook_sent:
@@ -418,58 +411,23 @@ class RetainedWindow:
             logger.debug("Retained hook %s took %.3f s", name, time.monotonic() - started)
 
     def _start_poll_timer(self) -> None:
-        try:
-            import bpy
-        except ImportError:
-            return
+        self._timer = self._host.start_poll(self._poll_until_cleaned)
 
-        def poll():
-            self._poll()
-            return None if self._cleaned else 0.02
-
-        self._timer = poll
-        bpy.app.timers.register(poll, first_interval=0.02, persistent=True)
+    def _poll_until_cleaned(self) -> bool:
+        self._poll()
+        return self._cleaned
 
     def _stop_poll_timer(self) -> None:
-        timer = self._timer
+        handle = self._timer
         self._timer = None
-        if timer is None:
+        if handle is None:
             return
-        try:
-            import bpy
+        self._host.stop_poll(handle)
 
-            if bpy.app.timers.is_registered(timer):
-                bpy.app.timers.unregister(timer)
-        except (ImportError, ValueError):
-            logger.debug("Retained poll timer already stopped", exc_info=True)
-
-    @classmethod
-    def _ensure_blender_exit_handler(cls) -> None:
-        try:
-            import bpy
-        except ImportError:
+    def _release_exit_hook(self) -> None:
+        if self._instances:
             return
-        if not hasattr(bpy.app.handlers, "exit_pre"):
-            raise RuntimeError("Blender exit_pre is required for retained windows")
-        handler = _blender_exit_pre
-        bpy.app.handlers.persistent(handler)
-        if handler not in bpy.app.handlers.exit_pre:
-            bpy.app.handlers.exit_pre.append(handler)
-        cls._exit_handler_registered = True
-
-    @classmethod
-    def _release_blender_exit_handler(cls) -> None:
-        if cls._instances:
-            return
-        try:
-            import bpy
-
-            handlers = bpy.app.handlers.exit_pre
-            if _blender_exit_pre in handlers:
-                handlers.remove(_blender_exit_pre)
-        except (ImportError, AttributeError, ValueError):
-            logger.debug("Retained Blender exit handler already unavailable", exc_info=True)
-        cls._exit_handler_registered = False
+        self._host.release_exit_hook()
 
     @classmethod
     def close_all_for_exit(cls, timeout: float = 2.0) -> None:
@@ -509,7 +467,3 @@ class RetainedWindow:
                     instance._control.active_callbacks(),
                     instance._control.startup_error,
                 )
-
-
-def _blender_exit_pre(_user_exit: bool) -> None:
-    RetainedWindow.close_all_for_exit()
