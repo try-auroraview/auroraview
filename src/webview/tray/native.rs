@@ -1,22 +1,22 @@
-//! System tray support for desktop mode
-//!
-//! This module provides system tray functionality using the `tray-icon` crate.
-//! It allows creating tray icons with context menus and handling tray events.
+//! Native system tray built on the `tray-icon` crate.
 
 use std::path::PathBuf;
 
 // Use muda re-exported from tray-icon for version compatibility
-use tray_icon::menu::{CheckMenuItem, Menu, MenuId, MenuItem, PredefinedMenuItem, Submenu};
-use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
+use tray_icon::menu::{
+    CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu,
+};
+use tray_icon::{Icon, MouseButton, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
-use super::config::{TrayConfig, TrayMenuItem, TrayMenuItemType};
+use super::{TrayError, TrayEvent};
+use crate::webview::config::{TrayConfig, TrayMenuItem, TrayMenuItemType};
 
 /// System tray manager
 pub struct TrayManager {
     /// The tray icon instance
     tray_icon: Option<TrayIcon>,
-    /// Menu item ID to callback mapping (public for event loop access)
-    pub menu_ids: std::collections::HashMap<MenuId, String>,
+    /// Menu item ID to callback mapping
+    menu_ids: std::collections::HashMap<MenuId, String>,
 }
 
 impl TrayManager {
@@ -74,7 +74,7 @@ impl TrayManager {
         }
 
         // Use embedded default icon
-        const DEFAULT_ICON_BYTES: &[u8] = include_bytes!("../../assets/icons/auroraview-32.png");
+        const DEFAULT_ICON_BYTES: &[u8] = include_bytes!("../../../assets/icons/auroraview-32.png");
         let img = ::image::load_from_memory(DEFAULT_ICON_BYTES).map_err(|e| {
             TrayError::IconLoadFailed(format!("Failed to load default icon: {}", e))
         })?;
@@ -177,6 +177,27 @@ impl TrayManager {
     pub fn is_enabled(&self) -> bool {
         self.tray_icon.is_some()
     }
+
+    /// Return the next pending left-click interaction with the tray icon, if any.
+    pub fn poll_tray_event(&self) -> Option<TrayEvent> {
+        match TrayIconEvent::receiver().try_recv().ok()? {
+            TrayIconEvent::Click {
+                button: MouseButton::Left,
+                ..
+            } => Some(TrayEvent::Click),
+            TrayIconEvent::DoubleClick {
+                button: MouseButton::Left,
+                ..
+            } => Some(TrayEvent::DoubleClick),
+            _ => None,
+        }
+    }
+
+    /// Return the configured id of the next clicked menu item, if any.
+    pub fn poll_menu_event(&self) -> Option<String> {
+        let event = MenuEvent::receiver().try_recv().ok()?;
+        self.menu_ids.get(&event.id).cloned()
+    }
 }
 
 impl Drop for TrayManager {
@@ -185,15 +206,4 @@ impl Drop for TrayManager {
             tracing::info!("[Tray] System tray icon destroyed");
         }
     }
-}
-
-/// Tray error types
-#[derive(Debug, thiserror::Error)]
-pub enum TrayError {
-    #[error("Failed to load tray icon: {0}")]
-    IconLoadFailed(String),
-    #[error("Failed to build tray: {0}")]
-    BuildFailed(String),
-    #[error("Failed to build menu: {0}")]
-    MenuBuildFailed(String),
 }
