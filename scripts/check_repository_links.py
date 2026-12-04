@@ -25,7 +25,6 @@ SOURCE_DIRECTORIES = (
     "crates",
     "docs",
     "examples",
-    "gallery",
     "packages",
     "python",
     "scripts",

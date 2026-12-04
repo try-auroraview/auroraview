@@ -14078,7 +14078,7 @@ async def demo_gallery_testing():
     gallery_dist = project_root / "gallery" / "dist" / "index.html"
 
     if not gallery_dist.exists():
-        print("Gallery not built. Run 'just gallery-build' first.")
+        print("Gallery not built. Build it in the auroraview-gallery repository first.")
         print("Skipping Gallery demo.")
         return
 

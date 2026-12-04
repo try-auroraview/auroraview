@@ -52,9 +52,6 @@ if not _is_package_installed():
     _add_sys_path(PROJECT_ROOT / "python")
     _add_sys_path(PROJECT_ROOT)
 
-# Always add gallery path for gallery-related tests
-_add_sys_path(PROJECT_ROOT / "gallery")
-
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_event_loop_policy():

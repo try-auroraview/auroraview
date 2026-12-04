@@ -8,7 +8,7 @@ Get the latest Gallery release:
 
 | Platform | Download |
 |----------|----------|
-| Windows | [auroraview-gallery-windows.zip](https://github.com/try-auroraview/auroraview/releases/latest) |
+| Windows | [auroraview-gallery-windows.zip](https://github.com/try-auroraview/auroraview-gallery/releases/latest) |
 
 > **Note**: Gallery is a standalone application packaged with `auroraview-cli`. It includes all dependencies and does not require Python installation.
 
