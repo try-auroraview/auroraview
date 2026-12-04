@@ -90,6 +90,8 @@ default = []
 wry-builder = ["wry"]
 # Re-export the native plugin system as `auroraview_core::plugins`
 plugins = ["dep:auroraview-plugins"]
+# Desktop browser UI pages (`assets::get_browser_controller_html`)
+browser-ui = ["auroraview-assets/browser-pages"]
 # HTTP discovery endpoint (`service_discovery::HttpDiscovery`)
 http-discovery = ["dep:warp", "dep:tokio"]
 
