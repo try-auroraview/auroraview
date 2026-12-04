@@ -23,8 +23,8 @@ path = "src/lib.rs"
 # HostRegistry that core never reads.
 auroraview-contract = { path = "../auroraview-contract", version = "1.0" }
 
-# Plugin system
-auroraview-plugins = { path = "../auroraview-plugins" }
+# Plugin system (optional: enable the `plugins` feature)
+auroraview-plugins = { path = "../auroraview-plugins", optional = true }
 
 # Signal system (Qt-style signals/slots)
 auroraview-signals = { path = "../auroraview-signals" }
@@ -63,8 +63,9 @@ thiserror = "2.0"
 mdns-sd = "0.17"
 parking_lot = "0.12"
 dashmap = "6.1"
-tokio = { version = "1", features = ["sync", "net", "rt-multi-thread", "macros"] }
-warp = { version = "0.4", features = ["server"] }
+# HTTP discovery server (optional: enable the `http-discovery` feature)
+tokio = { version = "1", features = ["sync", "net", "rt-multi-thread", "macros"], optional = true }
+warp = { version = "0.4", features = ["server"], optional = true }
 dirs = "6.0"
 
 # Templates
@@ -87,6 +88,10 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsA
 default = []
 # Enable wry-based builder extensions
 wry-builder = ["wry"]
+# Re-export the native plugin system as `auroraview_core::plugins`
+plugins = ["dep:auroraview-plugins"]
+# HTTP discovery endpoint (`service_discovery::HttpDiscovery`)
+http-discovery = ["dep:warp", "dep:tokio"]
 
 [dev-dependencies]
 rstest = "0.26"

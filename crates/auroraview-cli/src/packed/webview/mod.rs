@@ -28,9 +28,9 @@ use anyhow::{Context, Result};
 use auroraview_core::assets::{
     build_error_page, build_packed_init_script_with_csp, get_loading_html,
 };
-use auroraview_core::plugins::{PathScope, PluginRequest, ScopeConfig, ShellScope};
 use auroraview_core::protocol::MemoryAssets;
 use auroraview_pack::{OverlayData, PackMode, PackedMetrics};
+use auroraview_plugins::{PathScope, PluginRequest, ScopeConfig, ShellScope};
 use tao::event_loop::{ControlFlow, EventLoop, EventLoopBuilder};
 #[cfg(target_os = "windows")]
 use tao::platform::windows::EventLoopBuilderExtWindows;
