@@ -128,9 +128,9 @@ tokio = { version = "1.48", features = ["rt-multi-thread", "sync", "time", "macr
 # Signal handling (Ctrl+C)
 ctrlc = "3.4"
 
-# System tray support
-tray-icon = "0.21"
-muda = "0.17"
+# System tray support (desktop-shell feature)
+tray-icon = { version = "0.21", optional = true }
+muda = { version = "0.17", optional = true }
 
 # Error handling
 anyhow = "1.0"
@@ -262,6 +262,9 @@ ext-module = ["pyo3/extension-module"]
 
 # Rendering backend
 win-webview2 = ["dep:webview2"]
+
+# System tray for desktop mode (not part of python-bindings)
+desktop-shell = ["dep:tray-icon", "dep:muda"]
 
 # IPC backend
 process-ipc = ["ipc-channel"]

@@ -16,7 +16,7 @@ use auroraview_core::builder::apply_frameless_popup_window_style;
 use super::create_desktop;
 use crate::ipc::{IpcHandler, MessageQueue};
 use crate::webview::config::WebViewConfig;
-use crate::webview::tray::TrayManager;
+use crate::webview::tray::{TrayEvent, TrayManager};
 
 /// Run desktop WebView with event_loop.run() (blocking until window closes).
 ///
@@ -36,9 +36,6 @@ pub fn run_desktop(
     ipc_handler: Arc<IpcHandler>,
     message_queue: Arc<MessageQueue>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    use tray_icon::menu::MenuEvent;
-    use tray_icon::TrayIconEvent;
-
     // Save config values before config is consumed
     let auto_show = config.auto_show;
     let headless = config.headless;
@@ -79,13 +76,6 @@ pub fn run_desktop(
     let hide_on_close = tray_config.as_ref().is_some_and(|t| t.hide_on_close);
     let show_on_click = tray_config.as_ref().is_some_and(|t| t.show_on_click);
     let show_on_double_click = tray_config.as_ref().is_some_and(|t| t.show_on_double_click);
-
-    // Store menu IDs for event handling
-    let menu_ids = tray_manager
-        .as_ref()
-        .map(|m| Arc::new(m.menu_ids.clone()))
-        .unwrap_or_else(|| Arc::new(std::collections::HashMap::new()));
-    let menu_ids_clone = menu_ids.clone();
 
     // Window starts hidden - will be shown after a short delay to let loading screen render
     // (only if auto_show is enabled and not in headless mode)
@@ -137,13 +127,10 @@ pub fn run_desktop(
         }
 
         // Process tray icon events
-        if tray_enabled {
-            if let Ok(event) = TrayIconEvent::receiver().try_recv() {
+        if let Some(tray) = tray_manager.as_ref() {
+            if let Some(event) = tray.poll_tray_event() {
                 match event {
-                    TrayIconEvent::Click {
-                        button: tray_icon::MouseButton::Left,
-                        ..
-                    } if show_on_click && !window_visible => {
+                    TrayEvent::Click if show_on_click && !window_visible => {
                         tracing::debug!("[Standalone] Tray click - showing window");
                         window.set_visible(true);
                         #[cfg(target_os = "windows")]
@@ -157,10 +144,7 @@ pub fn run_desktop(
                         window.set_focus();
                         window_visible = true;
                     }
-                    TrayIconEvent::DoubleClick {
-                        button: tray_icon::MouseButton::Left,
-                        ..
-                    } if show_on_double_click => {
+                    TrayEvent::DoubleClick if show_on_double_click => {
                         tracing::debug!("[Standalone] Tray double-click - toggling window");
                         if window_visible {
                             window.set_visible(false);
@@ -184,8 +168,8 @@ pub fn run_desktop(
             }
 
             // Process menu events
-            if let Ok(event) = MenuEvent::receiver().try_recv() {
-                if let Some(id) = menu_ids_clone.get(&event.id) {
+            if let Some(id) = tray.poll_menu_event() {
+                {
                     tracing::info!("[Standalone] Tray menu clicked: {}", id);
                     // Handle built-in menu actions
                     match id.as_str() {
