@@ -270,15 +270,9 @@ The `module_search_paths` configuration controls Python's import path at runtime
 ### Using Just Commands
 
 ```bash
-# Build and pack Gallery
-just gallery-pack
-
 # Pack with custom config
 just pack --config path/to/config.toml
 
-# Build frontend first, then pack
-just gallery-build
-just gallery-pack
 ```
 
 ### Using CLI Directly

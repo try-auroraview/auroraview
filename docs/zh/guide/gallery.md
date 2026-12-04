@@ -8,7 +8,7 @@ AuroraView Gallery 是一个综合展示应用，演示了 AuroraView 框架的�
 
 | 平台 | 下载 |
 |------|------|
-| Windows | [auroraview-gallery-windows.zip](https://github.com/try-auroraview/auroraview/releases/latest) |
+| Windows | [auroraview-gallery-windows.zip](https://github.com/try-auroraview/auroraview-gallery/releases/latest) |
 
 > **注意**：Gallery 是使用 `auroraview-cli` 打包的独立应用程序。它包含所有依赖项，不需要安装 Python。
 

@@ -104,7 +104,7 @@ def main() -> None:
     write_png(ARCH_DARK_SVG, EXPORTS_DIR / "auroraview-architecture-dark.png", 1680, 1140)
     write_png(ARCH_LIGHT_SVG, EXPORTS_DIR / "auroraview-architecture-light.png", 1680, 1140)
 
-    # 6. Sync runtime, docs, and gallery icon targets across the repository
+    # 6. Sync runtime, and docs icon targets across the repository
     print("Syncing assets across repository...")
     sync_pairs = [
         # assets/icons/ (used by Rust crates, packager, CLI, tray)
@@ -135,13 +135,6 @@ def main() -> None:
         (APPICON_SVG, ROOT / "docs" / "public" / "logo.svg"),
         (FAVICON_SVG, ROOT / "docs" / "public" / "favicon.svg"),
         (ico_master, ROOT / "docs" / "public" / "favicon.ico"),
-        # gallery/public/ (Gallery app)
-        (
-            EXPORTS_DIR / "auroraview-icon-256.png",
-            ROOT / "gallery" / "public" / "auroraview-logo.png",
-        ),
-        (FAVICON_SVG, ROOT / "gallery" / "public" / "logo.svg"),
-        (ico_master, ROOT / "gallery" / "public" / "favicon.ico"),
     ]
     for src, dst in sync_pairs:
         copy_asset(src, dst)

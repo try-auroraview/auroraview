@@ -14,18 +14,6 @@
 #
 # Rationale for each entry is also documented in docs/testing/drift-allowlist.md
 
-# Needs a packed gallery build, Playwright browsers and a live CDP endpoint.
-# python-ci.yml integration-tests ignores it explicitly.
-tests/python/integration/test_gallery_real_e2e.py
-
-# Needs a packed gallery build plus PluginManager subprocesses that spawn
-# `python -c ...` workers; python-ci.yml integration-tests ignores it.
-tests/python/integration/test_gallery_plugin_api.py
-
-# Needs a packed gallery build plus Playwright; python-ci.yml integration-tests
-# ignores it explicitly.
-tests/python/integration/test_gallery_contract.py
-
 # Spawns every example under examples/ as a real GUI subprocess and waits for a
 # window; needs a display and a built example set, and is timing sensitive.
 tests/test_examples_startup.py
