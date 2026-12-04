@@ -18,8 +18,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from auroraview.core.serializable import Serializable
+
 from .persistence import PersistenceMixin
-from .serializable import Serializable
 
 
 class DownloadState(Enum):
