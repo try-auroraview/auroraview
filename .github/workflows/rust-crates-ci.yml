@@ -441,6 +441,14 @@ jobs:
             fi
           done
           rm -f "$tree_file"
+          features_file="$(mktemp)"
+          trap 'rm -f "$features_file"' EXIT
+          cargo tree -p auroraview-core --no-default-features -e features > "$features_file"
+          if grep -q 'auroraview-assets feature "browser-pages"' "$features_file"; then
+            echo "::error::auroraview-core embeds the browser pages without the browser-ui feature"
+            exit 1
+          fi
+)
 
   # Pack crate (depends on protect)
   test-pack:

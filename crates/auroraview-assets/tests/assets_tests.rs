@@ -14,16 +14,18 @@ use rstest::rstest;
 fn page_html_paths() {
     assert_eq!(Page::Loading.html_path(), "loading/index.html");
     assert_eq!(Page::Error.html_path(), "error/index.html");
-    assert_eq!(Page::Browser.html_path(), "browser/index.html");
-    assert_eq!(
-        Page::BrowserController.html_path(),
-        "browser-controller/index.html"
-    );
 }
 
 #[rstest]
-fn page_all_returns_four() {
-    assert_eq!(Page::all().len(), 4);
+fn page_all_returns_enabled_pages() {
+    assert_eq!(
+        Page::all().len(),
+        if cfg!(feature = "browser-pages") {
+            4
+        } else {
+            2
+        }
+    );
 }
 
 #[rstest]
@@ -31,8 +33,6 @@ fn page_all_contains_all_variants() {
     let all = Page::all();
     assert!(all.contains(&Page::Loading));
     assert!(all.contains(&Page::Error));
-    assert!(all.contains(&Page::Browser));
-    assert!(all.contains(&Page::BrowserController));
 }
 
 #[rstest]
@@ -50,8 +50,8 @@ fn page_debug() {
 
 #[rstest]
 fn page_eq() {
-    assert_eq!(Page::Browser, Page::Browser);
-    assert_ne!(Page::Browser, Page::Error);
+    assert_eq!(Page::Loading, Page::Loading);
+    assert_ne!(Page::Loading, Page::Error);
 }
 
 #[rstest]
@@ -60,9 +60,8 @@ fn page_hash() {
     let mut set = HashSet::new();
     set.insert(Page::Loading);
     set.insert(Page::Error);
-    set.insert(Page::Browser);
-    set.insert(Page::BrowserController);
-    assert_eq!(set.len(), 4);
+    set.insert(Page::Loading);
+    assert_eq!(set.len(), 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -165,8 +164,23 @@ fn list_assets_returns_vec() {
 #[rstest]
 #[case(Page::Loading, "loading/index.html")]
 #[case(Page::Error, "error/index.html")]
-#[case(Page::Browser, "browser/index.html")]
-#[case(Page::BrowserController, "browser-controller/index.html")]
 fn page_html_path_parametrised(#[case] page: Page, #[case] expected: &str) {
     assert_eq!(page.html_path(), expected);
+}
+
+#[cfg(feature = "browser-pages")]
+#[rstest]
+#[case(Page::Browser, "browser/index.html")]
+#[case(Page::BrowserController, "browser-controller/index.html")]
+fn browser_page_html_path(#[case] page: Page, #[case] expected: &str) {
+    assert_eq!(page.html_path(), expected);
+    assert!(Page::all().contains(&page));
+}
+
+#[cfg(not(feature = "browser-pages"))]
+#[rstest]
+fn browser_pages_are_not_embedded_by_default() {
+    assert!(list_assets()
+        .iter()
+        .all(|path| !path.starts_with("browser/") && !path.starts_with("browser-controller/")));
 }

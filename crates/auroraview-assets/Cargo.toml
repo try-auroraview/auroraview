@@ -27,6 +27,8 @@ auroraview-workspace-hack = { version = "0.1", path = "../auroraview-workspace-h
 
 [features]
 default = []
+# Embed and expose the desktop browser pages (`browser`, `browser-controller`).
+browser-pages = []
 
 [dev-dependencies]
 tempfile = "3.20"

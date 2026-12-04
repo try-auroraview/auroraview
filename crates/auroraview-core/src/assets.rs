@@ -242,6 +242,7 @@ fn fallback_error_html() -> String {
 /// - Navigation toolbar (back, forward, reload, home)
 /// - URL/search bar with modern styling
 /// - Theme support (light/dark)
+#[cfg(feature = "browser-ui")]
 pub fn get_browser_controller_html() -> String {
     auroraview_assets::get_page_html(auroraview_assets::Page::BrowserController)
         .expect("Browser controller page should be available from auroraview-assets")

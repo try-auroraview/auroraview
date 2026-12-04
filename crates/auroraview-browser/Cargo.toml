@@ -16,7 +16,7 @@ path = "src/lib.rs"
 
 [dependencies]
 # Core library
-auroraview-core = { path = "../auroraview-core", features = ["wry-builder"] }
+auroraview-core = { path = "../auroraview-core", features = ["wry-builder", "browser-ui"] }
 
 # Independent feature crates (optional - browser has built-in implementations)
 auroraview-tabs = { path = "../auroraview-tabs", optional = true }
