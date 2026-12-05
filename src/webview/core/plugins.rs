@@ -3,7 +3,7 @@
 //! This module provides Python bindings for the plugin system,
 //! allowing JavaScript to invoke plugin commands like file system operations.
 
-use auroraview_core::plugins::{
+use auroraview_plugins::{
     create_router, create_router_with_scope, PathScope, PluginEventCallback, PluginRequest,
     PluginResponse, PluginRouter, ScopeConfig,
 };

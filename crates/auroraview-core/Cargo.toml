@@ -23,14 +23,11 @@ path = "src/lib.rs"
 # HostRegistry that core never reads.
 auroraview-contract = { path = "../auroraview-contract", version = "1.0" }
 
-# Plugin system (optional: enable the `plugins` feature)
-auroraview-plugins = { path = "../auroraview-plugins", optional = true }
-
 # Signal system (Qt-style signals/slots)
-auroraview-signals = { path = "../auroraview-signals" }
+auroraview-signals = { path = "../auroraview-signals", version = "0.5.15" } # x-release-please-version
 
 # Frontend assets (Vite-built pages: loading, error, browser)
-auroraview-assets = { path = "../auroraview-assets" }
+auroraview-assets = { path = "../auroraview-assets", version = "0.5.15" } # x-release-please-version
 
 # Logging
 tracing = "0.1"
@@ -88,8 +85,6 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsA
 default = []
 # Enable wry-based builder extensions
 wry-builder = ["wry"]
-# Re-export the native plugin system as `auroraview_core::plugins`
-plugins = ["dep:auroraview-plugins"]
 # Desktop browser UI pages (`assets::get_browser_controller_html`)
 browser-ui = ["auroraview-assets/browser-pages"]
 # HTTP discovery endpoint (`service_discovery::HttpDiscovery`)

@@ -26,6 +26,10 @@
           "type": "json",
           "path": "packages/auroraview-sdk/package.json",
           "jsonpath": "$.version"
+        },
+        {
+          "type": "generic",
+          "path": "crates/auroraview-core/Cargo.toml"
         }
       ]
     }
