@@ -6,8 +6,9 @@
 //!
 //! - `loading` - Loading screen with progress indication
 //! - `error` - Next.js-style error overlay with diagnostics
-//! - `browser` - Simple browser UI with tabs
-//! - `browser-controller` - Full-featured browser controller (Edge-like)
+//! - `browser` - Simple browser UI with tabs (requires the `browser-pages` feature)
+//! - `browser-controller` - Full-featured browser controller (Edge-like, requires the
+//!   `browser-pages` feature)
 //!
 //! # Usage
 //!
@@ -34,6 +35,8 @@ use std::borrow::Cow;
 #[include = "*.svg"]
 #[include = "*.png"]
 #[include = "*.ico"]
+#[cfg_attr(not(feature = "browser-pages"), exclude = "browser/*")]
+#[cfg_attr(not(feature = "browser-pages"), exclude = "browser-controller/*")]
 pub struct Assets;
 
 /// Available pages
@@ -44,8 +47,10 @@ pub enum Page {
     /// Error overlay with diagnostics (Next.js style)
     Error,
     /// Simple browser UI with basic tabs
+    #[cfg(feature = "browser-pages")]
     Browser,
     /// Full-featured browser controller (Edge-like)
+    #[cfg(feature = "browser-pages")]
     BrowserController,
 }
 
@@ -55,19 +60,28 @@ impl Page {
         match self {
             Page::Loading => "loading/index.html",
             Page::Error => "error/index.html",
+            #[cfg(feature = "browser-pages")]
             Page::Browser => "browser/index.html",
+            #[cfg(feature = "browser-pages")]
             Page::BrowserController => "browser-controller/index.html",
         }
     }
 
     /// Get all available pages
     pub fn all() -> &'static [Page] {
-        &[
-            Page::Loading,
-            Page::Error,
-            Page::Browser,
-            Page::BrowserController,
-        ]
+        #[cfg(feature = "browser-pages")]
+        {
+            &[
+                Page::Loading,
+                Page::Error,
+                Page::Browser,
+                Page::BrowserController,
+            ]
+        }
+        #[cfg(not(feature = "browser-pages"))]
+        {
+            &[Page::Loading, Page::Error]
+        }
     }
 }
 
@@ -124,17 +138,19 @@ mod tests {
     fn test_page_paths() {
         assert_eq!(Page::Loading.html_path(), "loading/index.html");
         assert_eq!(Page::Error.html_path(), "error/index.html");
-        assert_eq!(Page::Browser.html_path(), "browser/index.html");
-        assert_eq!(
-            Page::BrowserController.html_path(),
-            "browser-controller/index.html"
-        );
     }
 
     #[test]
     fn test_all_pages() {
         let pages = Page::all();
-        assert_eq!(pages.len(), 4);
+        assert_eq!(
+            pages.len(),
+            if cfg!(feature = "browser-pages") {
+                4
+            } else {
+                2
+            }
+        );
     }
 
     #[test]

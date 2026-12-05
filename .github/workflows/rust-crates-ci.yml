@@ -415,6 +415,10 @@ jobs:
               exit 1
             fi
           done
+          if cargo tree -p auroraview-core --no-default-features -e features -i auroraview-assets | grep -q 'browser-pages'; then
+            echo "::error::auroraview-core embeds the browser pages without the browser-ui feature"
+            exit 1
+          fi
 
   # Pack crate (depends on protect)
   test-pack:
