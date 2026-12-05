@@ -11,7 +11,7 @@ name: Rust Crates CI
 #   auroraview-plugin-core (standalone)
 #   auroraview-plugin-fs -> auroraview-plugin-core
 #   auroraview-plugins -> auroraview-plugin-core, auroraview-plugin-fs, auroraview-extensions
-#   auroraview-core -> auroraview-signals, auroraview-plugins (optional `plugins` feature)
+#   auroraview-core -> auroraview-signals, auroraview-assets, auroraview-contract
 #   auroraview-pack (submodule) -> auroraview-protect (optional)
 #   auroraview-cli -> auroraview-core, auroraview-pack
 #   auroraview (root) -> auroraview-core, auroraview-signals
@@ -404,8 +404,8 @@ jobs:
           echo "Testing auroraview-core..."
           cargo test -p auroraview-core
           cargo clippy -p auroraview-core -- -D warnings
-          cargo test -p auroraview-core --features plugins,http-discovery,wry-builder
-          cargo clippy -p auroraview-core --all-targets --features plugins,http-discovery,wry-builder -- -D warnings
+          cargo test -p auroraview-core --features http-discovery,wry-builder,browser-ui
+          cargo clippy -p auroraview-core --all-targets --features http-discovery,wry-builder,browser-ui -- -D warnings
 
       - name: Guard optional auroraview-core dependencies
         run: |
