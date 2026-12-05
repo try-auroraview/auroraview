@@ -598,10 +598,7 @@ panel.show()
 
 ### 交互式 Gallery 示例中心
 
-```bash
-vx just gallery       # 运行 React 交互式 Gallery
-vx just gallery-pack  # 打包独立 Gallery 可执行文件
-```
+交互式 Gallery 已迁移到独立仓库：[try-auroraview/auroraview-gallery](https://github.com/try-auroraview/auroraview-gallery)。
 
 ### 安装 `auroraview-cli`
 
@@ -721,8 +718,6 @@ vx just build
 vx just harness-quick
 vx just harness-verify
 
-# Gallery 打包 E2E 测试（CDP + Playwright）
-vx just harness-gallery-e2e
 ```
 
 ### 目录结构

@@ -174,45 +174,6 @@ class TestPackedServiceApi:
             packed_view.register_protocol("asset", lambda uri: {"data": b""})
         assert packed_view._protocol_handlers == {}
 
-    def test_gallery_startup_registers_service_handlers(self, packed_view, monkeypatch):
-        import atexit
-        from pathlib import Path
-
-        import auroraview.core.packed as packed_module
-
-        gallery_dir = Path(__file__).parents[3] / "gallery"
-        monkeypatch.setattr(sys, "path", [str(gallery_dir)] + sys.path)
-        monkeypatch.setenv("AURORAVIEW_RESTART_CMD", "")
-        monkeypatch.delenv("AURORAVIEW_CDP_PORT", raising=False)
-        with patch.object(atexit, "register"), patch.object(
-            packed_module.signal, "signal"
-        ), patch.dict(sys.modules):
-            sys.modules.pop("main", None)
-            gallery = importlib.import_module("main")
-            import backend.child_manager as child_manager
-
-            monkeypatch.setattr(child_manager, "_manager", None)
-            monkeypatch.setattr(
-                child_manager.ChildWindowManager, "start", MagicMock(return_value=0)
-            )
-            gallery.PluginManager = MagicMock()
-            gallery.register_ai_apis = None  # Optional providers are outside startup.
-            with patch.object(packed_module, "run_api_server") as server:
-                gallery.run_gallery()
-            server.assert_called_once()
-            view = server.call_args[0][0]
-            try:
-                assert view._core is None
-                assert {
-                    "api.get_samples",
-                    "api.get_categories",
-                    "api.run_sample",
-                    "api.launch_example_as_child",
-                    "features.get_bookmarks",
-                } <= set(view.get_bound_methods())
-            finally:
-                view.close()
-
     def test_closed_service_rejects_new_binding(self, packed_view):
         packed_view.close()
         with pytest.raises(RuntimeError, match="closed"):

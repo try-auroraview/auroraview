@@ -186,7 +186,7 @@ jobs:
   # ARM64 users should:
   # - Install from source: pip install . (requires Rust toolchain)
   # - Download pre-built wheels from GitHub Releases (if available)
-  # - Use CLI/Gallery ARM64 binaries which are pure Rust and don't need Python
+  # - Use CLI ARM64 binaries which are pure Rust and don't need Python
 
   # ============================================================================
   # Python 3.7 builds (non-abi3) - Separate wheel for each platform

@@ -599,10 +599,7 @@ panel.show()
 
 ### Interactive Gallery
 
-```bash
-vx just gallery       # Run the interactive React Gallery
-vx just gallery-pack  # Build standalone Gallery executable
-```
+The interactive Gallery lives in its own repository: [try-auroraview/auroraview-gallery](https://github.com/try-auroraview/auroraview-gallery).
 
 ### Install `auroraview-cli`
 
@@ -722,8 +719,6 @@ vx just build
 vx just harness-quick
 vx just harness-verify
 
-# Gallery packed E2E (CDP + Playwright)
-vx just harness-gallery-e2e
 ```
 
 ### Project Structure

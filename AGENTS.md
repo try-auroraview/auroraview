@@ -28,7 +28,6 @@ Every tool command goes through `vx`; task orchestration goes through
 | `crates/` | Rust crates (`auroraview-core` protocol + WebView backend abstraction, `auroraview-cli`, `auroraview-pack`, …) |
 | `python/auroraview/` | Python package — `AuroraView` base class and DCC host layer |
 | `packages/auroraview-sdk/` | TypeScript/JS front-end SDK |
-| `gallery/` | Gallery demo app, used as the E2E baseline |
 | `examples/` | Runnable examples |
 | `tests/` | Python unit + integration tests; Rust integration tests live in `crates/<name>/tests/` |
 | `docs/` | VitePress site for humans (DCC integration, API, RFCs); `docs/zh/` is the Chinese mirror |

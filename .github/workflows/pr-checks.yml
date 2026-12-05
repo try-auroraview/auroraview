@@ -4,22 +4,21 @@ name: PR Checks
 # Optimized with path-based filtering to run only necessary checks based on changed files.
 #
 # Package Isolation Strategy (2025-12):
-# - Each package (Rust crates, SDK, MCP, Gallery, Docs) has its own CI workflow
+# - Each package (Rust crates, SDK, MCP, Docs) has its own CI workflow
 # - PR checks call these workflows based on detected changes
 # - Only affected packages are built and tested
 # - Dependency chains are respected (e.g., core changes trigger CLI tests)
 #
 # Artifact Reuse Strategy:
-# - sdk-build: Builds SDK once, artifacts reused by gallery-e2e and gallery-pack
-# - cli-build: Builds CLI once, artifacts reused by gallery-pack
-# - pre-build: Builds wheels once, artifacts reused by python-tests, wheel-build, qt-tests, gallery-pack
+# - sdk-build: Builds SDK once, artifacts reused by downstream jobs
+# - cli-build: Builds CLI once, artifacts reused by downstream jobs
+# - pre-build: Builds wheels once, artifacts reused by python-tests, wheel-build, qt-tests
 # - This eliminates duplicate builds and significantly reduces CI time
 #
 # Path Filter Categories:
 # - rust-*: Fine-grained Rust crate changes (signals, core, pack, cli, etc.)
 # - python: Python source code changes -> triggers Python tests
 # - sdk: TypeScript SDK changes -> triggers SDK builds
-# - gallery: Gallery app changes -> triggers Gallery tests
 # - docs: Documentation changes -> triggers docs build only
 # - ci: CI configuration changes -> triggers all checks
 # - tests: Test file changes -> triggers relevant tests
@@ -58,7 +57,6 @@ jobs:
       rust: ${{ steps.filter.outputs.rust }}
       python: ${{ steps.filter.outputs.python }}
       sdk: ${{ steps.filter.outputs.sdk }}
-      gallery: ${{ steps.filter.outputs.gallery }}
       docs: ${{ steps.filter.outputs.docs }}
       ci: ${{ steps.filter.outputs.ci }}
       tests: ${{ steps.filter.outputs.tests }}
@@ -78,7 +76,6 @@ jobs:
       needs_rust_checks: ${{ steps.composite.outputs.needs_rust_checks }}
       needs_python_tests: ${{ steps.composite.outputs.needs_python_tests }}
       needs_sdk_build: ${{ steps.composite.outputs.needs_sdk_build }}
-      needs_gallery_tests: ${{ steps.composite.outputs.needs_gallery_tests }}
       needs_docs_build: ${{ steps.composite.outputs.needs_docs_build }}
       # Rust crate dependency flags (includes transitive deps)
       needs_rust_core: ${{ steps.rust-deps.outputs.needs_core }}
@@ -129,8 +126,6 @@ jobs:
               - 'noxfile.py'
             sdk:
               - 'packages/auroraview-sdk/**'
-            gallery:
-              - 'gallery/**'
             docs:
               - 'docs/**'
               - '*.md'
@@ -138,12 +133,8 @@ jobs:
             ci:
               - '.github/**'
               - 'justfile'
-              - 'scripts/ci/test_gallery_ci.py'
-              - 'scripts/ci/stage_gallery_wheel.py'
-              - 'scripts/ci/test_gallery_lifecycle.ps1'
               - 'scripts/ci/check_wheel_native_import.py'
               - 'scripts/ci/test_check_wheel_native_import.py'
-              - 'tests/test_gallery_cdp.py'
               - 'scripts/audit_unsafe.py'
               - 'scripts/unsafe_allowlist.txt'
               - '.pre-commit-config.yaml'
@@ -207,7 +198,6 @@ jobs:
           rust="${{ steps.filter.outputs.rust }}"
           python="${{ steps.filter.outputs.python }}"
           sdk="${{ steps.filter.outputs.sdk }}"
-          gallery="${{ steps.filter.outputs.gallery }}"
           docs="${{ steps.filter.outputs.docs }}"
           ci="${{ steps.filter.outputs.ci }}"
 
@@ -239,13 +229,6 @@ jobs:
             echo "needs_sdk_build=false" >> $GITHUB_OUTPUT
           fi
 
-          # needs_gallery_tests: when Gallery or SDK changes (Gallery depends on SDK)
-          if [[ "$gallery" == "true" || "$sdk" == "true" || "$ci" == "true" ]]; then
-            echo "needs_gallery_tests=true" >> $GITHUB_OUTPUT
-          else
-            echo "needs_gallery_tests=false" >> $GITHUB_OUTPUT
-          fi
-
           # needs_docs_build: when docs change
           if [[ "$docs" == "true" || "$ci" == "true" ]]; then
             echo "needs_docs_build=true" >> $GITHUB_OUTPUT
@@ -263,7 +246,6 @@ jobs:
           echo "| Rust | ${{ steps.filter.outputs.rust }} | Rust checks, CLI build |" >> $GITHUB_STEP_SUMMARY
           echo "| Python | ${{ steps.filter.outputs.python }} | Python tests |" >> $GITHUB_STEP_SUMMARY
           echo "| SDK | ${{ steps.filter.outputs.sdk }} | SDK build |" >> $GITHUB_STEP_SUMMARY
-          echo "| Gallery | ${{ steps.filter.outputs.gallery }} | Gallery E2E |" >> $GITHUB_STEP_SUMMARY
           echo "| Docs | ${{ steps.filter.outputs.docs }} | Docs build |" >> $GITHUB_STEP_SUMMARY
           echo "| CI | ${{ steps.filter.outputs.ci }} | All checks |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -281,7 +263,6 @@ jobs:
           echo "- needs_rust_checks: ${{ steps.composite.outputs.needs_rust_checks }}" >> $GITHUB_STEP_SUMMARY
           echo "- needs_python_tests: ${{ steps.composite.outputs.needs_python_tests }}" >> $GITHUB_STEP_SUMMARY
           echo "- needs_sdk_build: ${{ steps.composite.outputs.needs_sdk_build }}" >> $GITHUB_STEP_SUMMARY
-          echo "- needs_gallery_tests: ${{ steps.composite.outputs.needs_gallery_tests }}" >> $GITHUB_STEP_SUMMARY
           echo "- needs_docs_build: ${{ steps.composite.outputs.needs_docs_build }}" >> $GITHUB_STEP_SUMMARY
 
   # =============================================================================
@@ -340,9 +321,6 @@ jobs:
 
       - name: Check canonical repository links
         run: vx just check-repository-links
-
-      - name: Check Gallery release and diagnostic contracts
-        run: vx just gallery-ci-check
 
       - name: Cache Rust
         uses: actions/cache@v5
@@ -1028,7 +1006,7 @@ jobs:
 
   # =============================================================================
   # CLI Build Test - Ensures CLI releases will work (parallel)
-  # Uploads artifacts for reuse by gallery-pack job
+  # Uploads CLI artifacts for reuse by downstream jobs
   # =============================================================================
   cli-build:
     name: CLI Build (${{ matrix.os }})
@@ -1081,453 +1059,13 @@ jobs:
       - name: Test CLI (--help)
         run: vx just ci-cli-smoke ${{ matrix.target }} ${{ matrix.exe-name }}
 
-      # Upload CLI artifact for reuse by gallery-pack
+      # Upload CLI artifact for reuse by downstream jobs
       - name: Upload CLI artifact
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact-name }}
           path: target/${{ matrix.target }}/release/${{ matrix.exe-name }}
           retention-days: 1
-
-  # =============================================================================
-  # Gallery Frontend Build - Fast-fail frontend validation
-  # Builds gallery/dist once and uploads it for reuse by downstream jobs
-  # =============================================================================
-  gallery-frontend:
-    name: Gallery Frontend Build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs: [path-filter, sdk-build]
-    if: |
-      always() &&
-      needs.path-filter.outputs.needs_gallery_tests == 'true' &&
-      (needs.sdk-build.result == 'success' || needs.sdk-build.result == 'skipped')
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup AuroraView Environment
-        uses: ./.github/actions/setup-auroraview
-        with:
-          install-dependencies: 'false'
-          cache-key-suffix: 'pr-gallery-frontend'
-
-      - name: Download SDK package
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-package
-          path: packages/auroraview-sdk/dist/
-
-      - name: Build SDK (fallback)
-        if: needs.sdk-build.result == 'skipped'
-        run: vx just sdk-build
-
-      - name: Build Gallery frontend
-        run: |
-          vx just gallery-ci-install
-          cd gallery
-          vx bun run build
-
-      - name: Upload Gallery frontend artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: gallery-frontend-dist
-          path: gallery/dist/
-          retention-days: 1
-
-  # =============================================================================
-  # Gallery E2E Tests - Playwright tests
-  # Reuses SDK build artifacts to avoid duplicate builds
-  # =============================================================================
-  gallery-e2e:
-    name: Gallery E2E Tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    needs: [path-filter, sdk-build, gallery-frontend]
-    if: |
-      always() &&
-      needs.path-filter.outputs.needs_gallery_tests == 'true' &&
-      (needs.sdk-build.result == 'success' || needs.sdk-build.result == 'skipped') &&
-      needs.gallery-frontend.result == 'success'
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup AuroraView Environment
-        uses: ./.github/actions/setup-auroraview
-        with:
-          install-dependencies: 'false'
-          cache-key-suffix: 'pr-gallery-e2e'
-
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-
-      # Download pre-built SDK package if available
-      - name: Download SDK package
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-package
-          path: packages/auroraview-sdk/dist/
-
-      # Build SDK only if sdk-build was skipped (no SDK changes)
-      - name: Build SDK (fallback)
-        if: needs.sdk-build.result == 'skipped'
-        run: vx just sdk-build
-
-      - name: Download Gallery frontend artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: gallery-frontend-dist
-          path: gallery/dist/
-
-      - name: Install Gallery Playwright dependencies
-        run: vx just gallery-ci-playwright-install
-
-      - name: Run Gallery Playwright E2E tests
-        run: vx just gallery-test-playwright
-
-
-      - name: Upload test screenshots
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: gallery-e2e-screenshots
-          path: test-screenshots/
-          retention-days: 7
-
-      - name: Post screenshots to PR
-        if: github.event_name == 'pull_request' && always() && github.event.pull_request.head.repo.full_name == github.repository
-        continue-on-error: true
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const fs = require('fs');
-            const path = require('path');
-
-            const screenshotsDir = 'test-screenshots';
-            if (!fs.existsSync(screenshotsDir)) {
-              console.log('No screenshots directory found');
-              return;
-            }
-
-            const files = fs.readdirSync(screenshotsDir).filter(f => f.endsWith('.png'));
-            if (files.length === 0) {
-              console.log('No screenshots found');
-              return;
-            }
-
-            // Get artifact URL
-            const runId = context.runId;
-            const artifactUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${runId}`;
-
-            // Build comment body
-            let body = '## 📸 Gallery E2E Screenshots\n\n';
-            body += `Screenshots from this PR's E2E tests. [View all artifacts](${artifactUrl})\n\n`;
-            body += '| Page | Screenshot |\n';
-            body += '|------|------------|\n';
-
-            const pageNames = {
-              'gallery_home': '🏠 Home',
-              'gallery_getting_started': '🚀 Getting Started',
-              'gallery_api_patterns': '💻 API Patterns',
-              'gallery_window_features': '🪟 Window Features',
-              'gallery_settings': '⚙️ Settings'
-            };
-
-            for (const file of files) {
-              const name = file.replace('.png', '');
-              const displayName = pageNames[name] || name;
-              body += `| ${displayName} | [View](${artifactUrl}) |\n`;
-            }
-
-            body += '\n<details><summary>ℹ️ How to view screenshots</summary>\n\n';
-            body += '1. Click "View all artifacts" above\n';
-            body += '2. Scroll to "Artifacts" section\n';
-            body += '3. Download `gallery-e2e-screenshots`\n';
-            body += '</details>';
-
-            // Find existing comment
-            const { data: comments } = await github.rest.issues.listComments({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number
-            });
-
-            const botComment = comments.find(c =>
-              c.user.type === 'Bot' &&
-              c.body.includes('Gallery E2E Screenshots')
-            );
-
-            if (botComment) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: botComment.id,
-                body: body
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body: body
-              });
-            }
-
-  # =============================================================================
-  # Gallery Pack Build Test - Ensures gallery packaging works
-  # Reuses CLI and SDK build artifacts to avoid duplicate builds
-  # =============================================================================
-  gallery-pack:
-    name: Gallery Pack Build (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    needs: [path-filter, cli-build, pre-build, sdk-build, gallery-frontend]
-    if: |
-      always() &&
-      needs.path-filter.outputs.needs_gallery_tests == 'true' &&
-      (needs.cli-build.result == 'success' || needs.cli-build.result == 'skipped') &&
-      (needs.pre-build.result == 'success' || needs.pre-build.result == 'skipped') &&
-      needs.gallery-frontend.result == 'success'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            exe-ext: .exe
-            exe-name: auroraview-cli.exe
-            wheel-artifact: wheels-windows-x64
-            cli-artifact: cli-windows-x64
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            exe-ext: ''
-            exe-name: auroraview-cli
-            wheel-artifact: wheels-linux-x86_64
-            cli-artifact: cli-linux-x86_64
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            exe-ext: ''
-            exe-name: auroraview-cli
-            wheel-artifact: wheels-macos-universal2-apple-darwin
-            cli-artifact: cli-macos-arm64
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup AuroraView Environment
-        uses: ./.github/actions/setup-auroraview
-        with:
-          install-dependencies: 'false'
-          cache-key-suffix: 'pr-gallery-pack-${{ matrix.target }}'
-
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-
-      - name: Download pre-built auroraview wheel
-        if: needs.pre-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: ${{ matrix.wheel-artifact }}
-          # dist/ is restored from the build cache and may contain older wheels.
-          path: test-results/gallery-wheel/input/
-
-      - name: Install auroraview wheel
-        if: needs.pre-build.result == 'success'
-        shell: bash
-        env:
-          GALLERY_SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-          GALLERY_WHEEL_ARTIFACT: ${{ matrix.wheel-artifact }}
-        run: |
-          vx just gallery-ci-stage-wheel test-results/gallery-wheel/input
-
-      # Download pre-built CLI from cli-build job
-      - name: Download pre-built CLI
-        if: needs.cli-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: ${{ matrix.cli-artifact }}
-          path: cli-bin/
-
-      - name: Setup pre-built CLI
-        if: needs.cli-build.result == 'success'
-        shell: bash
-        run: |
-          mkdir -p target/${{ matrix.target }}/release
-          cp cli-bin/${{ matrix.exe-name }} target/${{ matrix.target }}/release/
-          chmod +x target/${{ matrix.target }}/release/${{ matrix.exe-name }} || true
-          echo "Using pre-built CLI:"
-          ls -la target/${{ matrix.target }}/release/${{ matrix.exe-name }}
-
-      # Install runtime libraries for Linux (always needed to run CLI)
-      - name: Install Linux runtime dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0
-
-      # Fallback: Build CLI only if cli-build was skipped
-      - name: Build CLI (fallback, Windows)
-        if: needs.cli-build.result == 'skipped' && runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          vx just ci-assets-build
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-          $installPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $installPath) {
-            throw 'Visual Studio installation with MSVC tools not found'
-          }
-          $vsDevCmd = Join-Path $installPath 'Common7\Tools\VsDevCmd.bat'
-          cmd /c "`"$vsDevCmd`" -arch=x64 -host_arch=x64 && rustup target add ${{ matrix.target }} && cargo build -p auroraview-cli --release --target ${{ matrix.target }}"
-
-      - name: Build CLI (fallback, Non-Windows)
-        if: needs.cli-build.result == 'skipped' && runner.os != 'Windows'
-        run: vx just ci-cli-build ${{ matrix.target }}
-
-      # Download pre-built SDK package if available
-      - name: Download SDK package
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-package
-          path: packages/auroraview-sdk/dist/
-
-      - name: Download Gallery frontend artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: gallery-frontend-dist
-          path: gallery/dist/
-
-      # Build SDK only if sdk-build was skipped
-      - name: Build SDK (fallback)
-        if: needs.sdk-build.result == 'skipped'
-        run: vx just sdk-build
-
-      - name: Pack Gallery (generate executable)
-        shell: bash
-        env:
-          LD_LIBRARY_PATH: /usr/lib/x86_64-linux-gnu:${{ env.LD_LIBRARY_PATH }}
-        run: |
-          ./target/${{ matrix.target }}/release/auroraview-cli${{ matrix.exe-ext }} pack \
-            --config gallery/auroraview.pack.toml \
-            --output-dir target/pack
-
-      - name: Verify pack output
-        shell: bash
-        run: |
-          echo "Checking pack output..."
-          ls -la target/pack/
-          # Pack now outputs executable directly, not a project directory
-          if [[ "${{ runner.os }}" == "Windows" ]]; then
-            expected_exe="target/pack/auroraview-gallery.exe"
-          else
-            expected_exe="target/pack/auroraview-gallery"
-          fi
-          if [ -f "$expected_exe" ]; then
-            echo "Pack executable generated successfully: $expected_exe"
-            ls -la "$expected_exe"
-          else
-            echo "ERROR: Pack executable not found: $expected_exe"
-            exit 1
-          fi
-
-      # Test that the packed executable can start and Python backend initializes correctly
-      # This catches issues like missing _core.pyd that only manifest at runtime
-      - name: Test packed executable startup
-        if: runner.os == 'Windows'
-        shell: pwsh
-        timeout-minutes: 2
-        run: |
-          $exe = "target/pack/auroraview-gallery.exe"
-          Write-Host "Testing packed executable startup: $exe"
-
-          # Start the process
-          $process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
-
-          # Wait up to 15 seconds for startup
-          $timeout = 15
-          for ($i = 0; $i -lt $timeout; $i++) {
-            Start-Sleep -Seconds 1
-            Write-Host "Waiting for startup... ($i/$timeout seconds)"
-
-            # Check if process exited with error
-            if ($process.HasExited) {
-              if ($process.ExitCode -ne 0) {
-                Write-Host "ERROR: Process exited with code $($process.ExitCode)"
-                exit 1
-              }
-              Write-Host "Process exited normally"
-              break
-            }
-          }
-
-          # If still running after timeout, consider it a success and kill it
-          if (-not $process.HasExited) {
-            Write-Host "SUCCESS: Packed executable started and running for $timeout seconds"
-            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-          }
-
-      - name: Test packed executable startup (Unix)
-        if: runner.os != 'Windows'
-        shell: bash
-        timeout-minutes: 2
-        run: |
-          exe="target/pack/auroraview-gallery"
-          echo "Testing packed executable startup: $exe"
-
-          # Make executable
-          chmod +x "$exe"
-
-          # On Linux, we need a virtual display for GTK
-          if [[ "${{ runner.os }}" == "Linux" ]]; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq xvfb || true
-            xvfb-run --auto-servernum "$exe" &
-            PID=$!
-          else
-            # macOS - run directly
-            "$exe" &
-            PID=$!
-          fi
-
-          # Wait up to 15 seconds
-          for i in {1..15}; do
-            sleep 1
-            echo "Waiting for startup... ($i/15 seconds)"
-
-            if ! kill -0 $PID 2>/dev/null; then
-              wait $PID || EXIT_CODE=$?
-              if [ "${EXIT_CODE:-0}" -ne 0 ]; then
-                echo "ERROR: Process exited with code $EXIT_CODE"
-                exit 1
-              fi
-              echo "Process exited normally"
-              break
-            fi
-          done
-
-          # If still running, success
-          if kill -0 $PID 2>/dev/null; then
-            echo "SUCCESS: Packed executable started and running for 15 seconds"
-            kill $PID 2>/dev/null || true
-          fi
-
-      - name: Upload pack artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: gallery-pack-${{ matrix.os }}
-          path: target/pack/auroraview-gallery${{ matrix.exe-ext }}
-          retention-days: 3
-
-      - name: Upload native wheel staging receipt
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: gallery-native-wheel-${{ matrix.target }}
-          path: test-results/gallery-wheel/receipt.json
-          if-no-files-found: ignore
 
   # =============================================================================
   # Docs Build - Only for documentation changes
@@ -1563,7 +1101,7 @@ jobs:
   pr-ready:
     name: PR Ready
     runs-on: ubuntu-latest
-    needs: [path-filter, pre-build, python37-test, quick-checks, clippy, python-tests, rust-tests, wheel-build, qt-tests, cli-build, gallery-frontend, gallery-e2e, gallery-pack, sdk-build, benchmark, docs-build]
+    needs: [path-filter, pre-build, python37-test, quick-checks, clippy, python-tests, rust-tests, wheel-build, qt-tests, cli-build, sdk-build, benchmark, docs-build]
     if: always()
     steps:
       - name: Check results
@@ -1576,7 +1114,6 @@ jobs:
           echo "- Rust: ${{ needs.path-filter.outputs.rust }}" >> $GITHUB_STEP_SUMMARY
           echo "- Python: ${{ needs.path-filter.outputs.python }}" >> $GITHUB_STEP_SUMMARY
           echo "- SDK: ${{ needs.path-filter.outputs.sdk }}" >> $GITHUB_STEP_SUMMARY
-          echo "- Gallery: ${{ needs.path-filter.outputs.gallery }}" >> $GITHUB_STEP_SUMMARY
           echo "- Docs: ${{ needs.path-filter.outputs.docs }}" >> $GITHUB_STEP_SUMMARY
           echo "- CI: ${{ needs.path-filter.outputs.ci }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -1609,9 +1146,6 @@ jobs:
           wheel-build|${{ needs.wheel-build.result }}
           qt-tests|${{ needs.qt-tests.result }}
           cli-build|${{ needs.cli-build.result }}
-          gallery-frontend|${{ needs.gallery-frontend.result }}
-          gallery-e2e|${{ needs.gallery-e2e.result }}
-          gallery-pack|${{ needs.gallery-pack.result }}
           sdk-build|${{ needs.sdk-build.result }}
           benchmark|${{ needs.benchmark.result }}
           docs-build|${{ needs.docs-build.result }}

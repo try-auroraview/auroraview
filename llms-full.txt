@@ -601,15 +601,13 @@ Performance targets: first visible < 300ms, FPS >= 60, idle CPU <= 5%, memory in
 
 ```bash
 vx just e2e-install        # Install toolchain
-vx just e2e-proofshot      # Quick validation
-vx just e2e-iterate        # Self-improvement loop
 vx just e2e-pr             # Upload evidence to PR
 vx just e2e-snapshot       # Manual exploration
 ```
 
 Self-improvement loop:
-1. Build: `vx just gallery-pack-debug`
-2. Start: `vx just e2e-start`
+1. Start the application under test with CDP enabled on port 9222
+2. Attach: `vx just e2e-snapshot`
 3. Verify: `vx just e2e-snapshot` / `vx just e2e-screenshot`
 4. Analyze: Review screenshots, console errors, SUMMARY.md
 5. Fix: Modify code based on findings

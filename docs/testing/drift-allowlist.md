@@ -16,18 +16,6 @@ for every entry, as required by the acceptance criteria.
 
 ## Entries
 
-### `tests/python/integration/test_gallery_contract.py`
-
-ignores it explicitly.
-
-### `tests/python/integration/test_gallery_plugin_api.py`
-
-`python -c ...` workers; python-ci.yml integration-tests ignores it.
-
-### `tests/python/integration/test_gallery_real_e2e.py`
-
-python-ci.yml integration-tests ignores it explicitly.
-
 ### `tests/test_child.py`
 
 runtime. Fix the patch target before moving this into a CI job.

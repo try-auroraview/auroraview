@@ -37,8 +37,6 @@ vx just harness-quick
 # Full validation aligned with CI
 vx just harness-verify
 
-# Gallery packed E2E validation
-vx just harness-gallery-e2e
 ```
 
 ## Development Workflow
