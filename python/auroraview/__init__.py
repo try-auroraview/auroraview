@@ -355,25 +355,45 @@ from .utils import (
 # Runtime diagnostics (host, dispatcher, thread, Qt)
 from .diagnostics import diagnostics, format_diagnostics
 
-# Browser module for multi-tab support
-from .browser import Browser, TabContainer, TabState
+# Browser and feature modules are resolved on first access (see __getattr__).
+_LAZY_EXPORTS = {
+    "Browser": "browser",
+    "TabContainer": "browser",
+    "TabState": "browser",
+    "BookmarkManager": "features",
+    "Bookmark": "features",
+    "BookmarkFolder": "features",
+    "HistoryManager": "features",
+    "HistoryEntry": "features",
+    "DownloadManager": "features",
+    "DownloadItem": "features",
+    "DownloadState": "features",
+    "SettingsManager": "features",
+    "Setting": "features",
+    "NotificationManager": "features",
+    "Notification": "features",
+    "NotificationType": "features",
+}
+_LAZY_SUBMODULES = ("browser", "features")
 
-# Feature modules (browser-like capabilities)
-from .features import (
-    BookmarkManager,
-    Bookmark,
-    BookmarkFolder,
-    HistoryManager,
-    HistoryEntry,
-    DownloadManager,
-    DownloadItem,
-    DownloadState,
-    SettingsManager,
-    Setting,
-    NotificationManager,
-    Notification,
-    NotificationType,
-)
+
+def __getattr__(name):
+    """Import ``browser`` / ``features`` and their symbols on first use."""
+    import importlib
+
+    if name in _LAZY_SUBMODULES:
+        return importlib.import_module("." + name, __name__)
+    submodule = _LAZY_EXPORTS.get(name)
+    if submodule is None:
+        raise AttributeError("module {!r} has no attribute {!r}".format(__name__, name))
+    value = getattr(importlib.import_module("." + submodule, __name__), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted(set(globals()) | set(_LAZY_EXPORTS) | set(_LAZY_SUBMODULES))
+
 
 # Child window support
 from .child import (
@@ -461,10 +481,7 @@ from . import core  # auroraview.core - WebView, Backend, Settings, Cookies
 from . import integration  # auroraview.integration - AuroraView, Bridge, Qt
 from . import ui  # auroraview.ui - DOM, Menu
 from . import utils  # auroraview.utils - EventTimer, FileProtocol, Automation
-from . import browser  # auroraview.browser - Browser, TabContainer
-from . import (
-    features,
-)  # auroraview.features - Bookmarks, History, Downloads, Settings, Notifications
+# auroraview.browser and auroraview.features are imported lazily (see __getattr__).
 # Note: AI module has been moved to separate package: auroraview-ai
 
 __all__ = [
