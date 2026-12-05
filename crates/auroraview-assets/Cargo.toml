@@ -8,6 +8,19 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 build = "build.rs"
+# frontend/dist is gitignored build output that RustEmbed bakes into the crate, so it
+# must be listed explicitly to be packaged.
+include = [
+    "Cargo.toml",
+    "build.rs",
+    "src/**",
+    "frontend/dist/**/*.html",
+    "frontend/dist/**/*.js",
+    "frontend/dist/**/*.css",
+    "frontend/dist/**/*.svg",
+    "frontend/dist/**/*.png",
+    "frontend/dist/**/*.ico",
+]
 
 [dependencies]
 # Embed static assets at compile time

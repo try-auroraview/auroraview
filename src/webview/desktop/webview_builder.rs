@@ -407,9 +407,7 @@ fn add_ipc_handler(
 
     // Create plugin router for handling plugin commands
     let plugin_router = Arc::new(std::sync::RwLock::new(
-        auroraview_core::plugins::create_router_with_scope(
-            auroraview_core::plugins::ScopeConfig::permissive(),
-        ),
+        auroraview_plugins::create_router_with_scope(auroraview_plugins::ScopeConfig::permissive()),
     ));
     let plugin_router_clone = plugin_router.clone();
 
@@ -479,17 +477,17 @@ fn add_ipc_handler(
                     if let Some(invoke_cmd) = cmd {
                         let response = if let Ok(router) = plugin_router_clone.read() {
                             if let Some(request) =
-                                auroraview_core::plugins::PluginRequest::from_invoke(invoke_cmd, args)
+                                auroraview_plugins::PluginRequest::from_invoke(invoke_cmd, args)
                             {
                                 router.handle(request)
                             } else {
-                                auroraview_core::plugins::PluginResponse::err(
+                                auroraview_plugins::PluginResponse::err(
                                     format!("Invalid plugin command: {}", invoke_cmd),
                                     "INVALID_COMMAND",
                                 )
                             }
                         } else {
-                            auroraview_core::plugins::PluginResponse::err(
+                            auroraview_plugins::PluginResponse::err(
                                 "Plugin router lock failed",
                                 "INTERNAL_ERROR",
                             )
