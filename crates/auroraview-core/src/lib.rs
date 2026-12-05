@@ -83,4 +83,5 @@ pub mod utils;
 pub mod window;
 
 /// Plugin system for native desktop capabilities (re-exported from `auroraview-plugins`).
+#[cfg(feature = "plugins")]
 pub use auroraview_plugins as plugins;

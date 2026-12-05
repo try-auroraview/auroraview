@@ -3,9 +3,10 @@
 use std::collections::HashMap;
 use std::net::TcpListener;
 
+#[cfg(feature = "http-discovery")]
+use auroraview_core::service_discovery::HttpDiscovery;
 use auroraview_core::service_discovery::{
-    HttpDiscovery, InstanceInfo, InstanceRegistry, MdnsService, PortAllocator, ServiceInfo,
-    SERVICE_TYPE,
+    InstanceInfo, InstanceRegistry, MdnsService, PortAllocator, ServiceInfo, SERVICE_TYPE,
 };
 use rstest::rstest;
 
@@ -84,6 +85,7 @@ fn test_is_port_available() {
 // HttpDiscovery tests
 // ============================================================================
 
+#[cfg(feature = "http-discovery")]
 #[rstest]
 fn test_discovery_response_creation() {
     use auroraview_core::service_discovery::DiscoveryResponse;
@@ -103,6 +105,7 @@ fn test_discovery_response_creation() {
     assert_eq!(response.timestamp, 1735689600);
 }
 
+#[cfg(feature = "http-discovery")]
 #[rstest]
 fn test_discovery_response_clone() {
     use auroraview_core::service_discovery::DiscoveryResponse;
@@ -120,6 +123,7 @@ fn test_discovery_response_clone() {
     assert_eq!(cloned.port, 8080);
 }
 
+#[cfg(feature = "http-discovery")]
 #[rstest]
 fn test_discovery_response_debug() {
     use auroraview_core::service_discovery::DiscoveryResponse;
@@ -138,6 +142,7 @@ fn test_discovery_response_debug() {
     assert!(debug_str.contains("9000"));
 }
 
+#[cfg(feature = "http-discovery")]
 #[rstest]
 fn test_discovery_response_serialize() {
     use auroraview_core::service_discovery::DiscoveryResponse;
@@ -156,6 +161,7 @@ fn test_discovery_response_serialize() {
     assert!(json.contains("\"protocol\":\"websocket\""));
 }
 
+#[cfg(feature = "http-discovery")]
 #[rstest]
 fn test_discovery_response_deserialize() {
     use auroraview_core::service_discovery::DiscoveryResponse;
@@ -173,6 +179,7 @@ fn test_discovery_response_deserialize() {
     assert_eq!(response.port, 9001);
 }
 
+#[cfg(feature = "http-discovery")]
 #[rstest]
 fn test_http_discovery_new() {
     let discovery = HttpDiscovery::new(9000, 9001);
@@ -180,6 +187,7 @@ fn test_http_discovery_new() {
     assert!(!discovery.port > 0);
 }
 
+#[cfg(feature = "http-discovery")]
 #[rstest]
 fn test_http_discovery_stop_when_not_running() {
     let mut discovery = HttpDiscovery::new(9000, 9001);
@@ -849,6 +857,7 @@ fn test_instance_info_url_html_title_defaults() {
 // DiscoveryResponse serde roundtrip
 // ============================================================================
 
+#[cfg(feature = "http-discovery")]
 #[rstest]
 fn test_discovery_response_serde_roundtrip() {
     use auroraview_core::service_discovery::DiscoveryResponse;
@@ -870,6 +879,7 @@ fn test_discovery_response_serde_roundtrip() {
     assert_eq!(decoded.timestamp, 9999999);
 }
 
+#[cfg(feature = "http-discovery")]
 #[rstest]
 #[case(9001, "ws1", "1.0")]
 #[case(8080, "ws2", "2.0")]

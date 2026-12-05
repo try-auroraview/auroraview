@@ -11,7 +11,7 @@ name: Rust Crates CI
 #   auroraview-plugin-core (standalone)
 #   auroraview-plugin-fs -> auroraview-plugin-core
 #   auroraview-plugins -> auroraview-plugin-core, auroraview-plugin-fs, auroraview-extensions
-#   auroraview-core -> auroraview-signals, auroraview-plugins
+#   auroraview-core -> auroraview-signals, auroraview-plugins (optional `plugins` feature)
 #   auroraview-pack (submodule) -> auroraview-protect (optional)
 #   auroraview-cli -> auroraview-core, auroraview-pack
 #   auroraview (root) -> auroraview-core, auroraview-signals
@@ -404,6 +404,17 @@ jobs:
           echo "Testing auroraview-core..."
           cargo test -p auroraview-core
           cargo clippy -p auroraview-core -- -D warnings
+          cargo test -p auroraview-core --features plugins,http-discovery,wry-builder
+          cargo clippy -p auroraview-core --all-targets --features plugins,http-discovery,wry-builder -- -D warnings
+
+      - name: Guard optional auroraview-core dependencies
+        run: |
+          for dep in warp auroraview-plugins auroraview-extensions; do
+            if cargo tree -p auroraview-core --no-default-features -i "$dep" >/dev/null 2>&1; then
+              echo "::error::auroraview-core pulls in '$dep' without its feature enabled"
+              exit 1
+            fi
+          done
 
   # Pack crate (depends on protect)
   test-pack:

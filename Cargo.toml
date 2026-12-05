@@ -76,7 +76,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 # Core library (with wry-builder for shared WebView building logic)
-auroraview-core = { path = "crates/auroraview-core", features = ["wry-builder"] }
+# `plugins` backs PluginManager and `http-discovery` backs ServiceDiscovery in the Python wheel.
+auroraview-core = { path = "crates/auroraview-core", features = ["wry-builder", "plugins", "http-discovery"] }
 
 # Signal system (Qt-style signals/slots)
 # Python bindings enabled via python-bindings feature
