@@ -236,7 +236,7 @@ opt-level = 0
 default = ["templates", "url-utils"]
 
 # Python bindings (for Python wheel)
-python-bindings = ["pyo3", "url-utils", "auroraview-signals/python", "telemetry-python", "sentry-python"]
+python-bindings = ["pyo3", "url-utils", "auroraview-signals/python"]
 
 
 # Testing framework Python bindings
