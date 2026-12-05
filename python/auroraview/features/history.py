@@ -18,8 +18,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
+from auroraview.core.serializable import Serializable
+
 from .persistence import PersistenceMixin
-from .serializable import Serializable
 
 
 @dataclass

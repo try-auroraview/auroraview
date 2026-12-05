@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from auroraview.features.serializable import Serializable
+from auroraview.core.serializable import Serializable
 
 
 @dataclass

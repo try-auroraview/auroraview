@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import List, Optional
 
-from ..features.serializable import Serializable
+from auroraview.core.serializable import Serializable
 
 
 class MenuItemType(Enum):
