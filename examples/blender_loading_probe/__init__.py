@@ -421,7 +421,7 @@ class Probe:
                     def check_unload():
                         if not retained.wait(0):
                             return 0.02
-                        from auroraview.core.retained_window import _blender_exit_pre
+                        from auroraview.core.retained_hosts.blender import _blender_exit_pre
 
                         self.log(
                             "unload_completed",

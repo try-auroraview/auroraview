@@ -337,14 +337,13 @@ def test_accepted_command_cancellation_emits_once_before_cleanup():
 
 
 def test_blender_exit_handler_belongs_to_live_managers(monkeypatch):
-    from auroraview.core import retained_window as module
+    from auroraview.core.retained_hosts import blender as module
 
     handlers = []
     fake_bpy = SimpleNamespace(
         app=SimpleNamespace(handlers=SimpleNamespace(exit_pre=handlers, persistent=lambda fn: fn))
     )
     monkeypatch.setitem(sys.modules, "bpy", fake_bpy)
-    monkeypatch.setattr(RetainedWindow, "_exit_handler_registered", False)
     monkeypatch.setattr(RetainedWindow, "_instances", set())
     first, second = RetainedWindow(Tool()), RetainedWindow(Tool())
     assert handlers == [module._blender_exit_pre]
@@ -352,7 +351,6 @@ def test_blender_exit_handler_belongs_to_live_managers(monkeypatch):
     assert handlers == [module._blender_exit_pre]
     second.close()
     assert handlers == []
-    assert RetainedWindow._exit_handler_registered is False
 
     third = RetainedWindow(Tool())
     assert handlers == [module._blender_exit_pre]
