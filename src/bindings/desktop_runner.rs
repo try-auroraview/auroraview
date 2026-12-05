@@ -181,6 +181,13 @@ fn run_desktop(
 ) -> PyResult<()> {
     tracing::info!("[run_desktop] Creating desktop WebView: {}", title);
 
+    #[cfg(not(feature = "desktop-shell"))]
+    if tray_enabled {
+        return Err(pyo3::exceptions::PyRuntimeError::new_err(
+            "System tray requires an auroraview build with the `desktop-shell` feature",
+        ));
+    }
+
     // Determine asset_root: explicit setting takes priority, otherwise derive from html_path
     let effective_asset_root = if let Some(root) = asset_root {
         Some(PathBuf::from(root))
