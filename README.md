@@ -23,7 +23,7 @@
 <p align="center">
   <a href="https://pypi.org/project/auroraview/"><img src="https://img.shields.io/pypi/v/auroraview.svg" alt="PyPI Version"></a>
   <a href="https://pypi.org/project/auroraview/"><img src="https://img.shields.io/pypi/pyversions/auroraview.svg" alt="Python Versions"></a>
-  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.90+-orange.svg" alt="Rust 1.90+"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.95+-orange.svg" alt="Rust 1.95+"></a>
   <a href="https://github.com/try-auroraview/auroraview/actions/workflows/ci.yml"><img src="https://github.com/try-auroraview/auroraview/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://pepy.tech/project/auroraview"><img src="https://static.pepy.tech/badge/auroraview" alt="Downloads"></a>
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
@@ -80,7 +80,9 @@ See the **[DCC Integration Guide](./docs/dcc/index.md)** and **[Getting Started 
 
 ### Technical Stack
 
-- **Core Stack**: Rust 1.90+, PyO3 (abi3), `wry` 0.54, `tao` 0.34, `windows-rs` / `webview2-com`
+- **Core Stack**: Rust 1.95+, PyO3 (abi3), `wry` 0.54, `tao` 0.34, `windows-rs` / `webview2-com`
+
+Rust 1.95 is the minimum toolchain for this workspace. Its locked `dcc-mcp-protocols` 0.15 dependency participates in workspace checks, tests, and benchmarks. The minimum-version CI check uses Rust 1.95 and the committed dependency lock. Strict Clippy uses 1.98 because `async-trait` 0.1.89 triggers a macro-generated `double_must_use` diagnostic on Clippy 1.99; this toolchain exception does not change the minimum build version.
 - **Web Engines**: Windows (`WebView2`), macOS (`WKWebView`), Linux (`WebKitGTK`)
 - **Packaging**: `maturin` wheels — `cp38-abi3` per platform for Python 3.8–3.13, plus dedicated `cp37` wheels on Windows/Linux
 - **Event Loop**: Qt hosts own the event loop (Rust marshals UI work to the UI thread via task queues); standalone desktop apps run a managed native event loop
