@@ -79,6 +79,12 @@ test-mutation-workflow:
     vx uvx ruff format --check --target-version py311 scripts/ci/test_mutation_workflow.py scripts/ci/mutation_changed_files.py
     vx --with jq uv run --no-project --python 3.11 --with pyyaml -m unittest discover -s scripts/ci -p test_mutation_workflow.py -v
 
+# Offline red/green contract for the rust-crates-ci optional-dependency guard.
+test-rust-crates-guard:
+    vx uvx ruff check --target-version py311 scripts/ci/test_rust_crates_guard.py
+    vx uvx ruff format --check --target-version py311 scripts/ci/test_rust_crates_guard.py
+    vx --with jq uv run --no-project --python 3.11 --with pyyaml -m unittest discover -s scripts/ci -p test_rust_crates_guard.py -v
+
 test-parent-ipc:
     vx cargo test -p auroraview-core --test parent_ipc_tests
 

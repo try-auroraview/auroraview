@@ -26,6 +26,17 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - '.github/workflows/rust-crates-ci.yml'
+  # The optional-dependency guard in test-core must also protect pull requests.
+  # Without a pull_request trigger it only ever ran on main pushes, so a PR
+  # could regress the minimal auroraview-core dependency tree and still show
+  # green checks (PR Checks never invokes this workflow via workflow_call).
+  pull_request:
+    paths:
+      - 'crates/**'
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/rust-crates-ci.yml'
   workflow_dispatch:
     inputs:
       crate:
@@ -409,12 +420,21 @@ jobs:
 
       - name: Guard optional auroraview-core dependencies
         run: |
+          # Generate the minimal dependency tree ONCE and require that step to
+          # succeed. A cargo error (bad feature name, ambiguous version, broken
+          # resolution) must fail the guard rather than be mistaken for "the
+          # crate is absent". Flat output plus exact first-column package names
+          # keeps a transitive match from reporting a false positive.
+          set -euo pipefail
+          tree_file="$(mktemp)"
+          cargo tree -p auroraview-core --no-default-features --prefix none > "$tree_file"
           for dep in warp auroraview-plugins auroraview-extensions; do
-            if cargo tree -p auroraview-core --no-default-features -i "$dep" >/dev/null 2>&1; then
+            if grep -Eq "^${dep} v[0-9]" "$tree_file"; then
               echo "::error::auroraview-core pulls in '$dep' without its feature enabled"
               exit 1
             fi
           done
+          rm -f "$tree_file"
 
   # Pack crate (depends on protect)
   test-pack:

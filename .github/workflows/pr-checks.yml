@@ -143,6 +143,7 @@ jobs:
               - 'scripts/ci/test_gallery_lifecycle.ps1'
               - 'scripts/ci/check_wheel_native_import.py'
               - 'scripts/ci/test_check_wheel_native_import.py'
+              - 'scripts/ci/test_rust_crates_guard.py'
               - 'tests/test_gallery_cdp.py'
               - 'scripts/audit_unsafe.py'
               - 'scripts/unsafe_allowlist.txt'
@@ -378,6 +379,12 @@ jobs:
       - name: Check wheel native-import guard offline contract (GH-528)
         if: needs.path-filter.outputs.needs_rust_checks == 'true' || needs.path-filter.outputs.needs_python_tests == 'true'
         run: vx python -m unittest discover -s scripts/ci -p test_check_wheel_native_import.py -v
+
+      # Red/green contract for the optional-dependency guard added by #553:
+      # it must fail closed on cargo errors and run on pull requests.
+      - name: Check Rust crates dependency guard contract
+        if: needs.path-filter.outputs.needs_rust_checks == 'true' || needs.path-filter.outputs.needs_python_tests == 'true'
+        run: vx --with jq uv run --no-project --python 3.11 --with pyyaml -m unittest discover -s scripts/ci -p test_rust_crates_guard.py -v
 
       - name: Install system dependencies
         if: needs.path-filter.outputs.needs_rust_checks == 'true'
