@@ -4,14 +4,16 @@
 //! - Dynamic port allocation (avoid conflicts)
 //! - Service information structures
 //! - mDNS service registration and discovery
-//! - HTTP discovery endpoint
+//! - HTTP discovery endpoint (requires the `http-discovery` feature)
 //! - Instance registry for CDP discovery
 
+#[cfg(feature = "http-discovery")]
 pub mod http_discovery;
 pub mod instance_registry;
 pub mod mdns_service;
 pub mod port_allocator;
 
+#[cfg(feature = "http-discovery")]
 pub use http_discovery::{DiscoveryResponse, HttpDiscovery};
 pub use instance_registry::{get_registry, InstanceInfo, InstanceRegistry};
 pub use mdns_service::{MdnsService, SERVICE_TYPE};
