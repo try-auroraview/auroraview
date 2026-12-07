@@ -50,6 +50,19 @@ class GuardTriggerTests(unittest.TestCase):
         self.assertIn("crates/**", paths)
         self.assertIn("Cargo.toml", paths)
 
+    def test_detect_changes_can_read_pull_request_files(self):
+        # dorny/paths-filter@v3 lists changed files through the pull-requests
+        # API. Without `pull-requests: read` it reports no changes on PRs and
+        # the guard job is skipped even though the workflow is triggered.
+        job = _workflow()["jobs"]["detect-changes"]
+        permissions = job.get("permissions", {})
+        self.assertEqual(permissions.get("contents"), "read")
+        self.assertEqual(permissions.get("pull-requests"), "read")
+        steps = job.get("steps", [])
+        self.assertTrue(
+            any(str(step.get("uses", "")).startswith("dorny/paths-filter@") for step in steps)
+        )
+
 
 class GuardShellTests(unittest.TestCase):
     def setUp(self):

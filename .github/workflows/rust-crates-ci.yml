@@ -69,6 +69,12 @@ jobs:
     name: Detect Crate Changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # dorny/paths-filter needs to read the changed files of a pull request;
+    # with only the workflow-level `contents: read` it cannot list them and
+    # silently reports no changes, skipping the dependency guard on PRs.
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       # Individual crate flags
       aurora-signals: ${{ steps.filter.outputs.aurora-signals }}
