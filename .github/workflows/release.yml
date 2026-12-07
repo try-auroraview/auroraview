@@ -4,7 +4,8 @@ name: Release
 # It handles:
 # 1. Regular commits to main: Only runs release-please to check if a release PR should be created/updated
 # 2. release-please PR merge: Creates a release tag and triggers the full release process
-# 3. Tag push (auroraview-v*): Publishes to PyPI and creates GitHub Release
+# 3. Tag push (auroraview-v*): Uploads GitHub Release assets; only main can publish to PyPI
+# 4. Verify PyPI identity: Manual dispatch on main, with no release jobs
 #
 # Note: release-please creates tags in format "auroraview-v0.3.8" (component-v format)
 #
@@ -21,18 +22,23 @@ on:
       - 'auroraview-v*'  # release-please tag format: auroraview-v0.3.8
   workflow_dispatch:
     inputs:
+      verify-pypi-identity:
+        description: 'Verify the existing PyPI Trusted Publisher (no build or upload)'
+        type: boolean
+        default: false
       force-rebuild:
         description: 'Force rebuild wheels instead of reusing PR artifacts'
         required: false
         type: boolean
         default: false
 
+# Keep identity probes in a separate concurrency group.
 # Cancel in-progress runs for the same ref, but never cancel tag releases
 # For main branch pushes: cancel previous runs to avoid duplicate release-please runs
 # For tag pushes: do not cancel (each tag release must complete)
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ inputs.verify-pypi-identity && '-identity' || '' }}
+  cancel-in-progress: ${{ !inputs.verify-pypi-identity && !startsWith(github.ref, 'refs/tags/') }}
 
 permissions:
   contents: write # Required for creating releases and uploading artifacts
@@ -43,11 +49,51 @@ permissions:
   actions: read # Required for downloading artifacts from other workflows
 
 jobs:
+  verify-pypi-identity:
+    name: Verify PyPI Trusted Publisher (no upload)
+    if: github.event_name == 'workflow_dispatch' && inputs.verify-pypi-identity && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Check token exchange without building or uploading
+        shell: python
+        run: |
+          import json
+          import os
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+
+          def request(url, *, headers=None, payload=None):
+              body = None if payload is None else json.dumps(payload).encode()
+              with urlopen(Request(url, data=body, headers=headers or {}), timeout=15) as response:
+                  return response.status, json.load(response)
+
+          # Mint-token can create a project for a pending publisher. Never use
+          # this probe for a first release or a missing project.
+          pypi = "https://pypi.org"
+          request(f"{pypi}/pypi/auroraview/json")
+          _, audience = request(f"{pypi}/_/oidc/audience")
+          query = urlencode({"audience": audience["audience"]})
+          _, identity = request(
+              os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&" + query,
+              headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]},
+          )
+          post = {"Content-Type": "application/json"}
+          _, minted = request(f"{pypi}/_/oidc/mint-token", headers=post, payload={"token": identity["value"]})
+          token = minted["token"]
+          status, _ = request(f"{pypi}/_/oidc/burn-token", headers=post, payload={"token": token})
+          if status != 202:
+              raise SystemExit(f"Unexpected revocation response: HTTP {status}")
+          print("PyPI accepted the workflow identity, and accepted the revocation request. Nothing uploaded.")
+
   # First job: Run release-please to create releases and tags
   # This only runs on main branch pushes (not tag pushes)
   release-please:
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !inputs.verify-pypi-identity && (github.ref == 'refs/heads/main') }}
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
@@ -63,7 +109,7 @@ jobs:
   # Determine if this is a tag push (for publishing)
   check-tag:
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/auroraview-v')
+    if: ${{ !inputs.verify-pypi-identity && (startsWith(github.ref, 'refs/tags/auroraview-v')) }}
     outputs:
       is_tag: 'true'
       tag_name: ${{ github.ref_name }}
@@ -80,6 +126,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [release-please, check-tag]
     if: |
+      !inputs.verify-pypi-identity &&
       always() &&
       ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
        (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true')) &&
@@ -172,6 +219,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [release-please, check-tag, check-pr-artifacts]
     if: |
+      !inputs.verify-pypi-identity &&
       always() &&
       needs.check-pr-artifacts.result == 'success' &&
       needs.check-pr-artifacts.outputs.artifacts-available == 'true' &&
@@ -205,6 +253,7 @@ jobs:
   build-wheels:
     needs: [release-please, check-tag, check-pr-artifacts]
     if: |
+      !inputs.verify-pypi-identity &&
       always() &&
       ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
        (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true')) &&
@@ -221,6 +270,7 @@ jobs:
   build-cli:
     needs: [release-please, check-tag]
     if: |
+      !inputs.verify-pypi-identity &&
       always() &&
       ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
        (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true'))
@@ -233,6 +283,7 @@ jobs:
   build-gallery:
     needs: [release-please, check-tag]
     if: |
+      !inputs.verify-pypi-identity &&
       always() &&
       ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
        (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true'))
@@ -250,6 +301,7 @@ jobs:
     runs-on: ubuntu-24.04
     needs: [release-please, check-tag]
     if: |
+      !inputs.verify-pypi-identity &&
       always() &&
       ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
        (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true'))
@@ -308,6 +360,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [check-pr-artifacts]
     if: |
+      !inputs.verify-pypi-identity &&
       always() &&
       needs.check-pr-artifacts.result == 'success' &&
       needs.check-pr-artifacts.outputs.sdk-available == 'true' &&
@@ -334,6 +387,7 @@ jobs:
     name: SDK CI
     needs: [release-please, check-tag, check-pr-artifacts]
     if: |
+      !inputs.verify-pypi-identity &&
       always() &&
       ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
        (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true')) &&
@@ -357,6 +411,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [release-please, check-tag, reuse-pr-sdk, build-sdk]
     if: |
+      !inputs.verify-pypi-identity &&
       always() &&
       ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
        (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true')) &&
@@ -591,11 +646,12 @@ jobs:
   pypi-publish:
     name: Publish to PyPI
     runs-on: ubuntu-latest
-    needs: [release-please, check-tag, check-pr-artifacts, reuse-pr-wheels, build-wheels]
+    needs: [release-please, reuse-pr-wheels, build-wheels]
     if: |
+      !inputs.verify-pypi-identity &&
+      github.ref == 'refs/heads/main' &&
       always() &&
-      ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
-       (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true')) &&
+      needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true' &&
       (needs.reuse-pr-wheels.result == 'success' || needs.build-wheels.result == 'success')
     environment:
       name: pypi
@@ -687,6 +743,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [release-please, check-tag]
     if: |
+      !inputs.verify-pypi-identity &&
       always() &&
       ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
        (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true'))
@@ -721,6 +778,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [release-please, check-tag, check-pr-artifacts, pypi-publish, build-cli, build-gallery, reuse-pr-wheels, build-wheels, build-sdist]
     if: |
+      !inputs.verify-pypi-identity &&
       always() &&
       ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
        (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true')) &&
@@ -863,17 +921,32 @@ jobs:
           echo "Final release artifacts:"
           ls -la release-artifacts/
 
+      - name: Generate and verify release checksums
+        working-directory: release-artifacts
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(*)
+          if (( ${#files[@]} == 0 )); then
+            echo "No GitHub release assets to verify" >&2
+            exit 1
+          fi
+          printf '%s\0' "${files[@]}" | LC_ALL=C sort -z | xargs -0 sha256sum -- > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+
       # Upload assets to existing release created by release-please
       - name: Upload assets to existing release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.tag.outputs.TAG_NAME }}
           files: release-artifacts/*
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Release Summary
+        env:
+          PYPI_RESULT: ${{ needs.pypi-publish.result }}
         run: |
           echo "## Release Assets Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -883,9 +956,8 @@ jobs:
           echo "- Gallery binaries (x64 and ARM64)" >> $GITHUB_STEP_SUMMARY
           echo "- Source distribution (sdist)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Uploaded to PyPI" >> $GITHUB_STEP_SUMMARY
-          echo "- Wheels (Windows x64 + macOS universal2 only)" >> $GITHUB_STEP_SUMMARY
-          echo "- Note: Linux wheels excluded (non-standard tags, requires webkit2gtk)" >> $GITHUB_STEP_SUMMARY
+          echo "### PyPI upload job" >> $GITHUB_STEP_SUMMARY
+          echo "- Status: $PYPI_RESULT (main only; tag runs do not publish to PyPI)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Not Available" >> $GITHUB_STEP_SUMMARY
           echo "- ARM64 Python wheels (webkit2gtk/wry cross-compilation not feasible)" >> $GITHUB_STEP_SUMMARY
