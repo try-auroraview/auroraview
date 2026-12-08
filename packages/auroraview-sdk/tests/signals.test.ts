@@ -100,6 +100,16 @@ describe('owned host signals', () => {
     expect(() => createAuroraView().signal('  ')).toThrow(TypeError);
   });
 
+  it('does not deliver to a listener removed by an earlier slot', () => {
+    const client = createAuroraView();
+    let disconnect = () => {};
+    client.on('closing', () => disconnect());
+    const slot = vi.fn();
+    disconnect = client.on('closing', slot);
+    window.auroraview!.trigger('closing', 'closed');
+    expect(slot).not.toHaveBeenCalled();
+  });
+
   it('rejects emission after readiness fails or the bridge becomes unavailable', async () => {
     const client = createAuroraView();
     const signal = client.signal('failed');

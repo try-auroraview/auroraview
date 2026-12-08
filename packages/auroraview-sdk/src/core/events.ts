@@ -59,6 +59,7 @@ export class EventEmitter {
     if (!handlers) return;
 
     [...handlers].forEach((handler) => {
+      if (!handlers.has(handler)) return;
       try {
         handler(data);
       } catch (e) {
