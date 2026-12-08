@@ -490,7 +490,8 @@ jobs:
   pre-build:
     name: Pre-build Wheel (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    # Cold universal2 builds compile ARM64 and x86_64 before installation checks.
+    timeout-minutes: ${{ matrix.os == 'macos-15' && 50 || 25 }}
     needs: [path-filter, sdk-build]
     if: |
       always() &&
