@@ -480,6 +480,24 @@ class WebViewApiMixin:
         self._ensure_api_registry()
         return namespace in self._bound_namespaces
 
+    def unbind_call(self, method: str, func: Optional[Callable[..., Any]] = None) -> bool:
+        """Release a Python binding without retaining its previous callable.
+
+        If ``func`` is supplied, only remove that exact binding. Native routing
+        stubs stay installed and reject calls until the name is bound again.
+        This keeps native callback registration idempotent across hot reloads.
+        """
+        self._ensure_api_registry()
+        with self._bind_lock:
+            current = self._bound_functions.get(method)
+            if current is None or (func is not None and current is not func):
+                return False
+            del self._bound_functions[method]
+            namespace = method.split(".", 1)[0]
+            if not any(name.startswith(namespace + ".") for name in self._bound_functions):
+                self._bound_namespaces.discard(namespace)
+            return True
+
     def _create_ipc_handler(self, method: str, func: Callable[..., Any]) -> Callable:
         """Create an IPC handler for a bound method (internal).
 
@@ -550,12 +568,15 @@ class WebViewApiMixin:
 
                 _t0 = _time.monotonic()
                 # Resolve on execution, so hot-reloads also affect queued work.
-                current_func = self._bound_functions.get(method, func)
                 retained = getattr(self, "_retained_window", None)
                 guard = retained._control.begin_callback() if retained is not None else None
                 if retained is not None and guard is None:
                     return
                 try:
+                    with self._bind_lock:
+                        current_func = self._bound_functions.get(method)
+                    if current_func is None:
+                        raise LookupError("No binding for method {!r}".format(method))
                     if host_backend is not None and not host_backend.is_main_thread():
                         raise RuntimeError("Host dispatcher did not execute on the main thread")
                     if not has_params_key:

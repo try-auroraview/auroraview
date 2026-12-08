@@ -22,6 +22,20 @@ import 'scripts/ci/native-bindings.just'
 
 windows_rust_target := "x86_64-pc-windows-msvc"
 rust_msrv := "1.95.0"
+host_test_python := env_var_or_default("AURORAVIEW_TEST_PYTHON", "python")
+
+# Source-only host and RPC contracts; no Qt application or native wheel.
+test-host-runtime:
+    vx uv run --no-project --python "{{host_test_python}}" scripts/check_host_runtime.py
+
+test-runtime-sidecar:
+    vx rustup run {{rust_msrv}} cargo test -p auroraview-runtime
+
+build-runtime-sidecar:
+    vx rustup run {{rust_msrv}} cargo build -p auroraview-runtime
+
+smoke-runtime-sidecar executable:
+    vx uv run --no-project --python "{{host_test_python}}" scripts/smoke_runtime_sidecar.py --sidecar "{{executable}}"
 
 # Default recipe to display help
 default:
