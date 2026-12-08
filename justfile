@@ -34,6 +34,10 @@ test-client-native:
     vx cargo test --locked -p auroraview-core --features client-example --test client_assets_tests
     vx cargo clippy --locked -p auroraview-core --features client-example --test client_tests --test client_assets_tests --example client -- -D warnings
 
+# Port checks must not assume that a released number stays unclaimed.
+test-port-allocation:
+    vx cargo test --locked -p auroraview-core --test port_tests --test service_discovery_tests
+
 run-client *ARGS:
     vx cargo run --locked -p auroraview-core --features client-example --example client -- {{ARGS}}
 
