@@ -9,6 +9,8 @@
 // Core exports
 export { createAuroraView, getAuroraView } from './core/bridge';
 export type { AuroraViewClient } from './core/bridge';
+export type { AuroraSignal, SignalOptions } from './core/signals';
+export type { ReadyOptions } from './core/readiness';
 
 export { EventEmitter, getGlobalEmitter } from './core/events';
 

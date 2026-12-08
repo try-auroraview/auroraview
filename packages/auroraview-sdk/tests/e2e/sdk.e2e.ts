@@ -30,6 +30,49 @@ test.describe('SDK Browser Integration', () => {
     expect(clientCreated).toBe(true);
   });
 
+  test('built SDK owns signal connections and preserves the native event transport', async ({ page }) => {
+    const result = await page.evaluate(async () => {
+      const client = (window as any).AuroraView.createAuroraView();
+      const bridge = (window as any).auroraview;
+      const sent: unknown[] = [];
+      bridge.send_event = (event: string, data: unknown) => sent.push([event, data]);
+      const received: unknown[] = [];
+      const first = client.signal('scene.selection');
+      const second = client.signal('scene.selection');
+      const scope = new AbortController();
+      first.connect((data: unknown) => received.push(['first', data]), { signal: scope.signal });
+      second.connect((data: unknown) => received.push(['second', data]), { once: true });
+      bridge.trigger('scene.selection', { nodes: ['cube'] });
+      scope.abort();
+      bridge.trigger('scene.selection', { nodes: ['stale'] });
+      await first.emit({ nodes: ['sphere'] });
+      first.disconnect();
+      second.disconnect();
+      return { received, sent };
+    });
+    expect(result.received).toEqual([
+      ['first', { nodes: ['cube'] }],
+      ['second', { nodes: ['cube'] }],
+    ]);
+    expect(result.sent).toEqual([['scene.selection', { nodes: ['sphere'] }]]);
+  });
+
+  test('built SDK reports readiness timeouts and aborts instead of returning a missing bridge', async ({ page }) => {
+    const names = await page.evaluate(async () => {
+      const client = (window as any).AuroraView.createAuroraView();
+      (window as any).auroraview = undefined;
+      const errors: string[] = [];
+      try { await client.whenReady({ timeoutMs: 10 }); }
+      catch (error) { errors.push((error as Error).name); }
+      const scope = new AbortController();
+      scope.abort();
+      try { await client.whenReady({ signal: scope.signal }); }
+      catch (error) { errors.push((error as Error).name); }
+      return errors;
+    });
+    expect(names).toEqual(['TimeoutError', 'AbortError']);
+  });
+
   test('should handle events correctly', async ({ page }) => {
     const eventHandled = await page.evaluate(() => {
       return new Promise((resolve) => {

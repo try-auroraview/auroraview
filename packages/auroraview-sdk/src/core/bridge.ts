@@ -5,6 +5,8 @@
  */
 
 import { EventEmitter, getGlobalEmitter } from './events';
+import { createSignal, type AuroraSignal } from './signals';
+import { waitForBridge, type ReadyOptions } from './readiness';
 import type {
   EventHandler,
   Unsubscribe,
@@ -44,7 +46,10 @@ export interface AuroraViewClient {
   isReady(): boolean;
 
   /** Wait for bridge to be ready */
-  whenReady(): Promise<AuroraViewClient>;
+  whenReady(options?: ReadyOptions): Promise<AuroraViewClient>;
+
+  /** Create an owned, typed signal using the existing host event transport. */
+  signal<T = unknown>(event: string): AuroraSignal<T>;
 
   /** Configure timeouts and health strategy */
   setConfig(config: AuroraViewConfig): void;
@@ -75,6 +80,7 @@ export interface AuroraViewClient {
 class AuroraViewClientImpl implements AuroraViewClient {
   private events: EventEmitter;
   private interceptInstalled = false;
+  private watchingBridge = false;
 
   constructor() {
     this.events = getGlobalEmitter();
@@ -96,6 +102,7 @@ class AuroraViewClientImpl implements AuroraViewClient {
       // Check if we've already wrapped this trigger function
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       if ((bridge.trigger as any)?._sdkWrapped) {
+        self.interceptInstalled = true;
         return;
       }
 
@@ -118,6 +125,9 @@ class AuroraViewClientImpl implements AuroraViewClient {
     if (window.auroraview) {
       install();
     }
+
+    if (this.watchingBridge) return;
+    this.watchingBridge = true;
 
     // Also listen for auroraviewready event to handle late initialization
     window.addEventListener('auroraviewready', () => {
@@ -176,37 +186,17 @@ class AuroraViewClientImpl implements AuroraViewClient {
   }
 
   isReady(): boolean {
-    return window.auroraview?._ready === true;
+    return typeof window !== 'undefined' && window.auroraview?._ready === true;
   }
 
-  whenReady(): Promise<AuroraViewClient> {
-    return new Promise((resolve) => {
-      if (this.isReady()) {
-        resolve(this);
-      } else if (window.auroraview) {
-        window.auroraview.whenReady().then(() => {
-          this.installTriggerIntercept();
-          resolve(this);
-        });
-      } else {
-        // Wait for bridge to appear
-        const checkInterval = setInterval(() => {
-          if (window.auroraview) {
-            clearInterval(checkInterval);
-            window.auroraview.whenReady().then(() => {
-              this.installTriggerIntercept();
-              resolve(this);
-            });
-          }
-        }, 10);
+  async whenReady(options?: ReadyOptions): Promise<AuroraViewClient> {
+    await waitForBridge(options);
+    this.installTriggerIntercept();
+    return this;
+  }
 
-        // Timeout after 30 seconds
-        setTimeout(() => {
-          clearInterval(checkInterval);
-          resolve(this);
-        }, 30000);
-      }
-    });
+  signal<T = unknown>(event: string): AuroraSignal<T> {
+    return createSignal<T>(this, event);
   }
 
   setConfig(config: AuroraViewConfig): void {
@@ -242,17 +232,16 @@ class AuroraViewClientImpl implements AuroraViewClient {
   }
 }
 
-/** Singleton client instance */
-let clientInstance: AuroraViewClient | null = null;
+// tsup emits separate framework and ESM/CJS bundles. Share one client per realm.
+const CLIENT_KEY = Symbol.for('@auroraview/sdk.client.v1');
+type ClientGlobal = typeof globalThis & { [CLIENT_KEY]?: AuroraViewClient };
 
 /**
  * Create or get the AuroraView client instance
  */
 export function createAuroraView(): AuroraViewClient {
-  if (!clientInstance) {
-    clientInstance = new AuroraViewClientImpl();
-  }
-  return clientInstance;
+  const root = globalThis as ClientGlobal;
+  return root[CLIENT_KEY] ?? (root[CLIENT_KEY] = new AuroraViewClientImpl());
 }
 
 /**
@@ -267,5 +256,5 @@ export function getAuroraView(): AuroraViewClient {
  * @internal
  */
 export function _resetClientInstance(): void {
-  clientInstance = null;
+  delete (globalThis as ClientGlobal)[CLIENT_KEY];
 }

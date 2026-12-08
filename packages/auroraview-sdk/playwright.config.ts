@@ -23,10 +23,11 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: 1,
+  globalTimeout: 120000,
   outputDir: 'test-results/artifacts',
   reporter: [
-    ['html', { outputFolder: 'test-results/html' }],
+    ['html', { outputFolder: 'test-results/html', open: 'never' }],
     ['json', { outputFile: 'test-results/e2e-results.json' }],
   ],
 
@@ -37,9 +38,10 @@ export default defineConfig({
   },
   projects,
   webServer: {
-    command: 'npm run dev:test',
+    // Reuse the managed runtime; child shells need no global npm/vx executable.
+    command: `"${process.execPath}" ./node_modules/serve/build/main.js tests/e2e/test-app -p 5173`,
     url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120 * 1000,
   },
 });

@@ -288,14 +288,13 @@ describe('AuroraViewClient.whenReady', () => {
     expect(resolved).toBe(client);
   });
 
-  it('resolves even when bridge not present (timeout path)', async () => {
+  it('rejects when the bridge never becomes available', async () => {
     removeBridge();
     const client = createAuroraView();
     const promise = client.whenReady();
-    // Fast-forward timers to trigger timeout resolve
-    vi.advanceTimersByTime(30001);
-    const resolved = await promise;
-    expect(resolved).toBe(client);
+    const rejected = expect(promise).rejects.toThrow('readiness timed out');
+    await vi.advanceTimersByTimeAsync(30001);
+    await rejected;
   });
 });
 

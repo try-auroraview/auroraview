@@ -28,7 +28,7 @@ export class EventEmitter {
     // Return unsubscribe function
     return () => {
       handlers.delete(handler as EventHandler);
-      if (handlers.size === 0) {
+      if (handlers.size === 0 && this.handlers.get(event) === handlers) {
         this.handlers.delete(event);
       }
     };
@@ -58,7 +58,7 @@ export class EventEmitter {
     const handlers = this.handlers.get(event);
     if (!handlers) return;
 
-    handlers.forEach((handler) => {
+    [...handlers].forEach((handler) => {
       try {
         handler(data);
       } catch (e) {
@@ -105,15 +105,13 @@ export class EventEmitter {
   }
 }
 
-/** Singleton event emitter instance */
-let globalEmitter: EventEmitter | null = null;
+const EMITTER_KEY = Symbol.for('@auroraview/sdk.events.v1');
+type EventGlobal = typeof globalThis & { [EMITTER_KEY]?: EventEmitter };
 
 /**
  * Get the global event emitter instance
  */
 export function getGlobalEmitter(): EventEmitter {
-  if (!globalEmitter) {
-    globalEmitter = new EventEmitter();
-  }
-  return globalEmitter;
+  const root = globalThis as EventGlobal;
+  return root[EMITTER_KEY] ?? (root[EMITTER_KEY] = new EventEmitter());
 }

@@ -12,6 +12,7 @@ import {
   type Ref,
 } from 'vue';
 import { createAuroraView, type AuroraViewClient } from '../core/bridge';
+import type { AuroraSignal } from '../core/signals';
 import type {
   EventHandler,
   Unsubscribe,
@@ -19,14 +20,8 @@ import type {
   ProcessExit,
 } from '../core/types';
 
-/** Singleton client instance */
-let clientInstance: AuroraViewClient | null = null;
-
 function getClient(): AuroraViewClient {
-  if (!clientInstance) {
-    clientInstance = createAuroraView();
-  }
-  return clientInstance;
+  return createAuroraView();
 }
 
 /**
@@ -49,20 +44,34 @@ function getClient(): AuroraViewClient {
 export function useAuroraView(): {
   client: Ref<AuroraViewClient>;
   isReady: Ref<boolean>;
+  error: Ref<Error | null>;
 } {
   const client = ref<AuroraViewClient>(getClient());
   const isReady = ref(false);
+  const error = ref<Error | null>(null);
+  const scope = new AbortController();
 
   onMounted(async () => {
-    if (client.value.isReady()) {
-      isReady.value = true;
-    } else {
-      await client.value.whenReady();
-      isReady.value = true;
+    try {
+      await client.value.whenReady({ signal: scope.signal });
+      if (!scope.signal.aborted) isReady.value = true;
+    } catch (cause) {
+      if (!scope.signal.aborted) error.value = cause instanceof Error ? cause : new Error(String(cause));
     }
   });
+  onUnmounted(() => scope.abort());
 
-  return { client: client as Ref<AuroraViewClient>, isReady };
+  return { client: client as Ref<AuroraViewClient>, isReady, error };
+}
+
+/** Connect through the shared host transport and disconnect with the component. */
+export function useAuroraSignal<T = unknown>(event: string, slot?: EventHandler<T>): AuroraSignal<T> {
+  const signal = getClient().signal<T>(event);
+  onMounted(() => {
+    if (slot) signal.connect(slot);
+  });
+  onUnmounted(() => signal.disconnect());
+  return signal;
 }
 
 /**

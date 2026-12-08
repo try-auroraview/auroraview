@@ -6,6 +6,7 @@
 
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { createAuroraView, type AuroraViewClient } from '../core/bridge';
+import type { AuroraSignal } from '../core/signals';
 import type {
   EventHandler,
   Unsubscribe,
@@ -33,20 +34,36 @@ import type {
 export function useAuroraView(): {
   client: AuroraViewClient;
   isReady: boolean;
+  error: Error | null;
 } {
   const [isReady, setIsReady] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
   const client = useMemo(() => createAuroraView(), []);
 
   useEffect(() => {
-    // Check initial state
-    if (client.isReady()) {
-      setIsReady(true);
-    } else {
-      client.whenReady().then(() => setIsReady(true));
-    }
+    const scope = new AbortController();
+    client.whenReady({ signal: scope.signal }).then(() => {
+      if (!scope.signal.aborted) setIsReady(true);
+    }, cause => {
+      if (!scope.signal.aborted) setError(cause instanceof Error ? cause : new Error(String(cause)));
+    });
+    return () => scope.abort();
   }, [client]);
 
-  return { client, isReady };
+  return { client, isReady, error };
+}
+
+/** Own signal connections for this component; the slot always sees current props. */
+export function useAuroraSignal<T = unknown>(event: string, slot?: EventHandler<T>): AuroraSignal<T> {
+  const signal = useMemo(() => createAuroraView().signal<T>(event), [event]);
+  const slotRef = useRef(slot);
+  slotRef.current = slot;
+  const hasSlot = slot !== undefined;
+  useEffect(() => {
+    if (hasSlot) signal.connect(data => slotRef.current?.(data));
+    return () => signal.disconnect();
+  }, [signal, hasSlot]);
+  return signal;
 }
 
 /**

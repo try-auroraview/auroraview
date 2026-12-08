@@ -1319,12 +1319,14 @@ sdk-install:
 sdk-build: sdk-install
     @echo "Building SDK npm package..."
     cd packages/auroraview-sdk; vx bun run build
+    cd packages/auroraview-sdk; vx bun tests/package_smoke.mjs
     @echo "[OK] SDK built in packages/auroraview-sdk/dist/"
 
 [windows]
 sdk-build: sdk-install
     @echo "Building SDK npm package..."
     cd packages/auroraview-sdk; vx bun run build
+    cd packages/auroraview-sdk; vx bun tests/package_smoke.mjs
     @echo "[OK] SDK built in packages/auroraview-sdk/dist/"
 
 # Build SDK assets (inject scripts for Rust)
@@ -1379,7 +1381,7 @@ sdk-test-e2e: sdk-playwright-install sdk-build
     @# E2E test HTML imports from /dist/index.js; npx serve roots at test-app/
     @ln -sfn "{{justfile_directory()}}/packages/auroraview-sdk/dist" \
              "{{justfile_directory()}}/packages/auroraview-sdk/tests/e2e/test-app/dist"
-    cd packages/auroraview-sdk; vx bun run test:e2e
+    cd packages/auroraview-sdk; vx node@22 node_modules/@playwright/test/cli.js test
     @echo "[OK] SDK E2E tests passed!"
 
 [windows]
@@ -1387,20 +1389,18 @@ sdk-test-e2e: sdk-playwright-install sdk-build
     @echo "Running SDK E2E tests..."
     # E2E test HTML imports from /dist/index.js; npx serve roots at test-app/
     if (!(Test-Path "packages/auroraview-sdk/tests/e2e/test-app/dist")) { cmd /c mklink /D "packages\auroraview-sdk\tests\e2e\test-app\dist" "{{justfile_directory()}}\packages\auroraview-sdk\dist" }
-    cd packages/auroraview-sdk; vx bun run test:e2e
+    cd packages/auroraview-sdk; vx node@22 node_modules/@playwright/test/cli.js test
     @echo "[OK] SDK E2E tests passed!"
 
 # Run all SDK tests (unit + E2E)
 [unix]
-sdk-test-all: sdk-playwright-install
+sdk-test-all: sdk-test sdk-test-e2e
     @echo "Running all SDK tests..."
-    cd packages/auroraview-sdk; vx bun run test:all
     @echo "[OK] All SDK tests passed!"
 
 [windows]
-sdk-test-all: sdk-playwright-install
+sdk-test-all: sdk-test sdk-test-e2e
     @echo "Running all SDK tests..."
-    cd packages/auroraview-sdk; vx bun run test:all
     @echo "[OK] All SDK tests passed!"
 
 # Run SDK type check
