@@ -464,3 +464,19 @@ fn file_hash_cache_update_various_files(#[case] key: &str, #[case] content: &[u8
     assert!(!hash.is_empty());
     assert!(hash.chars().all(|c| c.is_ascii_hexdigit()));
 }
+
+#[rstest::rstest]
+#[ignore = "requires local vx, uv and Python; run as a dependency integration check"]
+fn failed_dependency_install_is_an_error() {
+    let temp = tempfile::tempdir().unwrap();
+    let missing = temp.path().join("missing_package-1.0-py3-none-any.whl");
+    let result = DepsCollector::new().collect_with_pip(
+        &[missing.to_string_lossy().into_owned()],
+        &temp.path().join("site-packages"),
+        false,
+    );
+    assert!(
+        result.is_err(),
+        "Missing required packages must fail packaging"
+    );
+}

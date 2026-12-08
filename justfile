@@ -551,8 +551,8 @@ test-core:
 # Test auroraview-pack crate (depends on protect)
 test-pack:
     @echo "Testing auroraview-pack..."
-    vx cargo test -p auroraview-pack
-    vx cargo clippy -p auroraview-pack -- -D warnings
+    vx cargo test --locked -p auroraview-pack --features cli
+    vx cargo clippy --locked -p auroraview-pack --features cli -- -D warnings
 
 # Test auroraview-cli crate (depends on core, pack)
 test-cli:
@@ -2298,3 +2298,23 @@ e2e-ci: e2e-install gallery-pack-debug
     -proofshot stop
     @bash -lc 'pkill -f auroraview-gallery-debug || true'
     @echo "[OK] CI E2E complete. Artifacts: ./proofshot-artifacts/"
+
+# Packaging tool has no WebView runtime or Python extension dependency.
+pack-tool-build:
+    vx cargo build --locked -p auroraview-pack --features cli --bin auroraview-pack
+
+pack-tool-test:
+    vx cargo test --locked -p auroraview-pack --features cli --tests
+
+pack-tool-lint:
+    vx cargo clippy --locked -p auroraview-pack --features cli --all-targets -- -D warnings
+
+pack-tool *ARGS:
+    vx cargo run --locked -p auroraview-pack --features cli --bin auroraview-pack -- {{ARGS}}
+
+# Registration contract uses no DCC SDK or native WebView.
+test-host-registration:
+    vx uv run --no-project --with pytest --with pytest-timeout --with pytest-asyncio python -m pytest tests/python/unit/test_dispatcher_registration.py tests/test_thread_dispatcher.py -o addopts="" -q
+
+verify-standalone-client EXE:
+    vx python scripts/check_standalone_client.py "{{EXE}}"

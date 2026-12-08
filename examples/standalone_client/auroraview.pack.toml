@@ -1,0 +1,25 @@
+[package]
+name = "auroraview-client"
+version = "1.0.0"
+title = "AuroraView Standalone Client"
+
+[frontend]
+path = "./web"
+
+[backend]
+type = "python"
+
+[backend.python]
+version = "3.11"
+entry_point = "app:main"
+include_paths = ["./backend"]
+packages = ["https://github.com/try-auroraview/auroraview/releases/download/auroraview-v0.5.15/auroraview-0.5.15-cp38-abi3-win_amd64.whl"]
+pip_via_vx_only = true
+strategy = "standalone"
+
+[window]
+width = 840
+height = 580
+
+[build]
+out_dir = "../../target/standalone-client"

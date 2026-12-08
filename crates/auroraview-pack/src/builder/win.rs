@@ -4,19 +4,12 @@ use super::common::{BuildContext, BuildOutput, BuildResult};
 use super::traits::{Builder, BuilderCapability};
 use crate::bundle::BundleBuilder;
 use crate::common::BundleStrategy;
-use crate::config::{ExtensionRemoteSource, PythonBundleConfig};
-use crate::deps_collector::DepsCollector;
+use crate::config::PythonBundleConfig;
 use crate::overlay::{OverlayData, OverlayWriter};
 use crate::python_standalone::{PythonRuntimeMeta, PythonStandalone, PythonStandaloneConfig};
-use crate::{Downloader, PackConfig, PackError, PackMode};
-use auroraview_extensions::{
-    archive_suffix_from_url, extract_crx_archive, find_extension_root,
-    resolve_extension_source_url, validate_extension_dir, ExtensionSourceKind,
-    ResolvedExtensionSource,
-};
+use crate::{PackConfig, PackError, PackMode};
 use std::fs;
 use std::path::Path;
-use tempfile::TempDir;
 use walkdir::WalkDir;
 
 /// Windows platform builder
@@ -113,10 +106,12 @@ impl Builder for WinBuilder {
 
         tracing::info!("Building Windows executable: {}", output_path.display());
 
-        // Copy current exe as base
-        let current_exe = std::env::current_exe()?;
-        fs::create_dir_all(&ctx.output_dir)?;
-        fs::copy(&current_exe, &output_path)?;
+        // Build tools and client runtimes may be released independently.
+        let runtime = match &ctx.runtime_executable {
+            Some(path) => path.clone(),
+            None => std::env::current_exe()?,
+        };
+        let staged = crate::runtime::stage(&runtime, &output_path)?;
 
         // Build overlay config
         let overlay_config = self.build_overlay_config(ctx);
@@ -140,12 +135,12 @@ impl Builder for WinBuilder {
 
             // Install pip packages if specified
             if !python.packages.is_empty() {
-                self.add_pip_packages(&mut overlay, python, &ctx.output_dir)?;
+                super::python_packages::bundle(&mut overlay, python)?;
             }
         }
 
         // Bundle configured extensions into overlay
-        self.add_configured_extensions(&mut overlay, &overlay_config)?;
+        super::extensions::bundle(&mut overlay, &overlay_config)?;
 
         // Add collected assets
         for (path, content) in &ctx.assets {
@@ -161,10 +156,13 @@ impl Builder for WinBuilder {
 
         // Apply Windows resources
         #[cfg(target_os = "windows")]
-        self.apply_resources(ctx, &output_path)?;
+        self.apply_resources(ctx, &staged)?;
 
         // Write overlay
-        OverlayWriter::write(&output_path, &overlay)?;
+        OverlayWriter::write(&staged, &overlay)?;
+        staged
+            .persist(&output_path)
+            .map_err(|err| PackError::Io(err.error))?;
 
         // RFC 0018 §3: the packed exe is GUI-subsystem so a double-click never
         // flashes a console. The downside is that cmd.exe / PowerShell do NOT
@@ -201,193 +199,6 @@ impl Builder for WinBuilder {
 }
 
 impl WinBuilder {
-    fn add_configured_extensions(
-        &self,
-        overlay: &mut OverlayData,
-        config: &PackConfig,
-    ) -> BuildResult<()> {
-        if !config.extensions.bundle {
-            return Ok(());
-        }
-
-        if config.extensions.local.is_empty() && config.extensions.remote.is_empty() {
-            tracing::info!("Extensions bundle enabled, but no local/remote extensions configured");
-            return Ok(());
-        }
-
-        let mut bundled_files = 0usize;
-        let mut bundled_exts = 0usize;
-
-        for ext_path in &config.extensions.local {
-            if !ext_path.exists() || !ext_path.is_dir() {
-                tracing::warn!(
-                    "Skipping extension path (not a directory): {}",
-                    ext_path.display()
-                );
-                continue;
-            }
-
-            if let Err(e) = validate_extension_dir(ext_path) {
-                tracing::warn!(
-                    "Skipping extension path (invalid extension): {} ({})",
-                    ext_path.display(),
-                    e
-                );
-                continue;
-            }
-
-            let extension_id = ext_path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("extension")
-                .to_string();
-
-            let file_count = self.bundle_extension_dir(overlay, ext_path, &extension_id)?;
-            if file_count > 0 {
-                bundled_exts += 1;
-                bundled_files += file_count;
-            }
-        }
-
-        for remote in &config.extensions.remote {
-            match self.download_and_bundle_remote_extension(overlay, remote) {
-                Ok(file_count) if file_count > 0 => {
-                    bundled_exts += 1;
-                    bundled_files += file_count;
-                }
-                Ok(_) => {}
-                Err(e) => tracing::warn!(
-                    "Failed to bundle remote extension '{}' from {}: {}",
-                    remote.id,
-                    remote.url,
-                    e
-                ),
-            }
-        }
-
-        tracing::info!(
-            "Bundled {} extension(s), {} file(s) into overlay",
-            bundled_exts,
-            bundled_files
-        );
-
-        Ok(())
-    }
-
-    fn bundle_extension_dir(
-        &self,
-        overlay: &mut OverlayData,
-        ext_root: &Path,
-        extension_id: &str,
-    ) -> BuildResult<usize> {
-        let mut bundled_files = 0usize;
-        tracing::info!(
-            "Bundling extension '{}' from {}",
-            extension_id,
-            ext_root.display()
-        );
-
-        for entry in WalkDir::new(ext_root)
-            .follow_links(true)
-            .into_iter()
-            .filter_map(|e| e.ok())
-            .filter(|e| e.file_type().is_file())
-        {
-            let path = entry.path();
-            let relative = match path.strip_prefix(ext_root) {
-                Ok(r) => r,
-                Err(_) => continue,
-            };
-
-            let content = match fs::read(path) {
-                Ok(c) => c,
-                Err(e) => {
-                    tracing::warn!("Failed to read extension file {}: {}", path.display(), e);
-                    continue;
-                }
-            };
-
-            let asset_path = format!(
-                "extensions/{}/{}",
-                extension_id,
-                relative.to_string_lossy().replace('\\', "/")
-            );
-            overlay.add_asset(asset_path, content);
-            bundled_files += 1;
-        }
-
-        Ok(bundled_files)
-    }
-
-    fn download_and_bundle_remote_extension(
-        &self,
-        overlay: &mut OverlayData,
-        remote: &ExtensionRemoteSource,
-    ) -> BuildResult<usize> {
-        if remote.id.trim().is_empty() {
-            return Err(PackError::Config(
-                "Remote extension id cannot be empty".to_string(),
-            ));
-        }
-
-        if remote.url.trim().is_empty() {
-            return Err(PackError::Config(format!(
-                "Remote extension '{}' url cannot be empty",
-                remote.id
-            )));
-        }
-
-        let resolved = resolve_extension_source_url(&remote.url)
-            .map_err(|e| PackError::Config(format!("Failed to resolve extension source: {}", e)))?;
-
-        let cache_dir = std::env::temp_dir()
-            .join("auroraview-pack")
-            .join("extensions-cache");
-        let downloader = Downloader::new(&cache_dir);
-
-        let archive_name = Self::build_remote_archive_name(remote, &resolved);
-        let archive_path = downloader.download(
-            &archive_name,
-            &resolved.download_url,
-            remote.checksum.as_deref(),
-        )?;
-
-        let temp_dir = TempDir::new().map_err(|e| {
-            PackError::Config(format!(
-                "Failed to create temporary dir for extension '{}': {}",
-                remote.id, e
-            ))
-        })?;
-
-        match resolved.kind {
-            ExtensionSourceKind::Crx => extract_crx_archive(&archive_path, temp_dir.path())
-                .map_err(|e| PackError::Config(format!("Failed to extract CRX: {}", e)))?,
-            ExtensionSourceKind::Archive => {
-                downloader.extract(&archive_path, temp_dir.path(), remote.strip_components)?
-            }
-        }
-
-        let ext_root = find_extension_root(temp_dir.path()).ok_or_else(|| {
-            PackError::Config(format!(
-                "No manifest.json found after extracting remote extension '{}'",
-                remote.id
-            ))
-        })?;
-
-        validate_extension_dir(&ext_root)
-            .map_err(|e| PackError::Config(format!("Invalid extension manifest: {}", e)))?;
-
-        self.bundle_extension_dir(overlay, &ext_root, &remote.id)
-    }
-
-    fn build_remote_archive_name(
-        remote: &ExtensionRemoteSource,
-        resolved: &ResolvedExtensionSource,
-    ) -> String {
-        let suffix = archive_suffix_from_url(&resolved.download_url, resolved.kind);
-        format!("{}-remote.{}", remote.id, suffix)
-    }
-
     fn build_overlay_config(&self, ctx: &BuildContext) -> PackConfig {
         // First, try to get the original PackConfig from context metadata
         // This preserves the full configuration including FullStack mode
@@ -643,77 +454,6 @@ impl WinBuilder {
             total_size as f64 / 1024.0
         );
 
-        Ok(())
-    }
-
-    /// Install pip packages and add them to overlay
-    fn add_pip_packages(
-        &self,
-        overlay: &mut OverlayData,
-        python: &PythonBundleConfig,
-        output_dir: &Path,
-    ) -> BuildResult<()> {
-        tracing::info!(
-            "Installing {} pip packages: {:?}",
-            python.packages.len(),
-            python.packages
-        );
-
-        // Create a temporary directory for pip installation
-        let temp_site_packages = output_dir.join("_temp_site_packages");
-        if temp_site_packages.exists() {
-            fs::remove_dir_all(&temp_site_packages)?;
-        }
-        fs::create_dir_all(&temp_site_packages)?;
-
-        // Use DepsCollector to install packages with dependencies
-        let collector = DepsCollector::new();
-        let result = collector.collect_with_pip(
-            &python.packages,
-            &temp_site_packages,
-            python.pip_via_vx_only,
-        )?;
-
-        tracing::info!(
-            "Installed {} files ({:.2} MB) from pip packages",
-            result.file_count,
-            result.total_size as f64 / 1_048_576.0
-        );
-
-        // Add all installed files to overlay under "python/site-packages/"
-        for entry in WalkDir::new(&temp_site_packages)
-            .into_iter()
-            .filter_map(|e| e.ok())
-            .filter(|e| e.file_type().is_file())
-        {
-            let path = entry.path();
-            let relative = match path.strip_prefix(&temp_site_packages) {
-                Ok(r) => r,
-                Err(_) => continue,
-            };
-
-            let content = match fs::read(path) {
-                Ok(c) => c,
-                Err(e) => {
-                    tracing::warn!("Failed to read file {}: {}", path.display(), e);
-                    continue;
-                }
-            };
-
-            // Add to overlay with "python/site-packages/" prefix
-            let asset_path = format!(
-                "python/site-packages/{}",
-                relative.to_string_lossy().replace('\\', "/")
-            );
-            overlay.add_asset(asset_path, content);
-        }
-
-        // Clean up temporary directory
-        if let Err(e) = fs::remove_dir_all(&temp_site_packages) {
-            tracing::warn!("Failed to clean up temp directory: {}", e);
-        }
-
-        tracing::info!("Pip packages added to overlay");
         Ok(())
     }
 

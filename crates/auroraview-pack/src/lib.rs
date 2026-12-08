@@ -85,6 +85,8 @@
 //! ```
 
 mod bundle;
+#[cfg(feature = "cli")]
+pub mod cli;
 mod cli_dump;
 pub mod common;
 mod config;
@@ -103,6 +105,7 @@ mod protection;
 mod pyoxidizer;
 mod python_standalone;
 mod resource_editor;
+mod runtime;
 mod vx_tool;
 
 // Re-export public API

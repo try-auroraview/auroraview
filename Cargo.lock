@@ -794,10 +794,12 @@ dependencies = [
 name = "auroraview-pack"
 version = "0.5.15"
 dependencies = [
+ "anyhow",
  "auroraview-extensions",
  "auroraview-protect",
  "base64",
  "blake3",
+ "clap",
  "console 0.16.3",
  "dirs",
  "flate2",

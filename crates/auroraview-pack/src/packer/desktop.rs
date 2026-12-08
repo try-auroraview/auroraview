@@ -102,6 +102,7 @@ impl Packer for DesktopPacker {
         };
 
         let mut build_ctx = BuildContext::new(build_config, context.config.output_dir.clone());
+        build_ctx.runtime_executable = context.runtime_executable.clone();
 
         // Copy collected assets from PackContext to BuildContext
         // This ensures hooks.collect assets are included in the final bundle

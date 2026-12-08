@@ -97,3 +97,6 @@ Built-in plugins:
 
 - `ExtensionBundlerPlugin`: bundles Chrome extensions.
 - `LicenseBundlerPlugin`: embeds license validation.
+
+See [Packaging boundary](../design/packaging-boundary.md) for the independent
+packaging command, explicit runtime input and standalone client verification.

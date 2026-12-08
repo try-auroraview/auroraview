@@ -17,7 +17,9 @@
 //! These tests reconstruct the same expression using public APIs so any
 //! future refactor that diverges from the rule fails fast.
 
-use auroraview_cli::cli::{resolve_capture_file_drop, PackArgs};
+#![cfg(feature = "cli")]
+
+use auroraview_pack::cli::{resolve_capture_file_drop, PackArgs};
 use auroraview_pack::{Manifest, PackConfig};
 use clap::Parser;
 use std::path::Path;

@@ -280,6 +280,8 @@ pub trait PackPlugin: Send + Sync {
 
 /// Pack context shared across plugins and packers
 pub struct PackContext {
+    /// Optional client runtime, separate from the build process.
+    pub runtime_executable: Option<std::path::PathBuf>,
     /// Pack configuration
     pub config: PackConfig,
     /// Target platform
@@ -311,6 +313,7 @@ impl PackContext {
         Self {
             config,
             target,
+            runtime_executable: None,
             output_dir,
             temp_dir,
             overlay: None,

@@ -66,6 +66,7 @@ use std::sync::Arc;
 /// High-level pack manager coordinating plugins, packers, and targets
 pub struct PackManager {
     registry: PluginRegistry,
+    runtime_executable: Option<std::path::PathBuf>,
 }
 
 impl PackManager {
@@ -75,12 +76,26 @@ impl PackManager {
 
         // Built-in plugins are now registered in PluginRegistry::with_defaults()
 
-        Self { registry }
+        Self {
+            registry,
+            runtime_executable: None,
+        }
     }
 
     /// Create a pack manager with custom registry
     pub fn with_registry(registry: PluginRegistry) -> Self {
-        Self { registry }
+        Self {
+            registry,
+            runtime_executable: None,
+        }
+    }
+
+    /// Use a client runtime instead of the process running this packer.
+    ///
+    /// This build input is not serialized into the deployed application's config.
+    pub fn with_runtime(mut self, path: impl Into<std::path::PathBuf>) -> Self {
+        self.runtime_executable = Some(path.into());
+        self
     }
 
     /// Get the plugin registry
@@ -117,6 +132,11 @@ impl PackManager {
     ) -> PackResult<PackOutput> {
         // Create pack context
         let mut context = PackContext::new(config.clone(), target);
+        context.runtime_executable = self
+            .runtime_executable
+            .as_deref()
+            .map(crate::runtime::validate)
+            .transpose()?;
 
         // Get target packer
         let target_packer = self.registry.get_target_packer(target).ok_or_else(|| {
