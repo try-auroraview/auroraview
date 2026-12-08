@@ -2357,3 +2357,7 @@ test-host-registration:
 
 verify-standalone-client EXE:
     vx python scripts/check_standalone_client.py "{{EXE}}"
+
+# Uses a real Qt event loop, without building the native WebView.
+test-qt-owner QT_PACKAGE="PySide6":
+    vx uv run --no-project --with pytest --with pytest-timeout --with pytest-asyncio --with qtpy --with "{{QT_PACKAGE}}" python scripts/run_qt_owner_tests.py
