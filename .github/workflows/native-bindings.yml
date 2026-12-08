@@ -57,6 +57,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ffi-contracts
+      - name: Install Core platform link dependency
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb1-dev
       - run: vx rustup component add clippy --toolchain 1.95.0
       - run: vx just test-client-bindings
       - run: vx cargo clippy --locked -p auroraview-ffi --all-targets -- -D warnings
