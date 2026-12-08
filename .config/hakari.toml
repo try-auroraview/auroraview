@@ -37,6 +37,7 @@ platforms = [
 workspace-members = [
     "auroraview-contract",
     "auroraview-core",
+    "auroraview-ffi",
     "auroraview-assets",
     "auroraview-signals",
     "auroraview-extensions",

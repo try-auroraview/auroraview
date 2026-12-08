@@ -44,6 +44,18 @@ impl ClientBuilder {
         window: &W,
         options: ViewOptions,
     ) -> Result<Client<wry::WebView>> {
+        self.build_with(window, options, std::convert::identity)
+    }
+
+    /// Build the same native view and wrap it in a host-specific surface.
+    /// This keeps asset serving and bridge initialization in Core while the
+    /// host can coordinate viewport operations with its parent window.
+    pub fn build_with<W: HasWindowHandle, S: Surface>(
+        self,
+        window: &W,
+        options: ViewOptions,
+        wrap: impl FnOnce(wry::WebView) -> S,
+    ) -> Result<Client<S>> {
         let ipc = self.handle();
         let navigation = self.handle();
         let mut builder = wry::WebViewBuilder::new()
@@ -76,7 +88,7 @@ impl ClientBuilder {
             }
         };
         let surface = builder.build(window).map_err(native_error)?;
-        self.attach(surface)
+        self.attach(wrap(surface))
     }
 }
 

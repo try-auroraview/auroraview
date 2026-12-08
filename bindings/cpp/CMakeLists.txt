@@ -1,0 +1,42 @@
+cmake_minimum_required(VERSION 3.20)
+project(auroraview_cpp LANGUAGES C CXX)
+
+set(AURORAVIEW_RUNTIME_DIR "" CACHE PATH "Directory containing the Rust shared library")
+if(NOT AURORAVIEW_RUNTIME_DIR)
+    message(FATAL_ERROR "Set AURORAVIEW_RUNTIME_DIR to the built auroraview-ffi directory")
+endif()
+
+add_library(auroraview_runtime SHARED IMPORTED GLOBAL)
+if(WIN32)
+    set_target_properties(auroraview_runtime PROPERTIES
+        IMPORTED_IMPLIB "${AURORAVIEW_RUNTIME_DIR}/auroraview_ffi.dll.lib"
+        IMPORTED_LOCATION "${AURORAVIEW_RUNTIME_DIR}/auroraview_ffi.dll")
+else()
+    find_library(AV_LIBRARY NAMES auroraview_ffi PATHS "${AURORAVIEW_RUNTIME_DIR}" NO_DEFAULT_PATH REQUIRED)
+    set_target_properties(auroraview_runtime PROPERTIES IMPORTED_LOCATION "${AV_LIBRARY}")
+endif()
+
+add_library(auroraview_cpp INTERFACE)
+target_compile_features(auroraview_cpp INTERFACE cxx_std_17)
+target_include_directories(auroraview_cpp INTERFACE include ../c/include)
+target_link_libraries(auroraview_cpp INTERFACE auroraview_runtime)
+
+option(AURORAVIEW_BUILD_TESTS "Build cross-language contract tests" OFF)
+if(AURORAVIEW_BUILD_TESTS)
+    enable_testing()
+    add_executable(c_contract tests/contract.c)
+    target_include_directories(c_contract PRIVATE ../c/include)
+    target_link_libraries(c_contract PRIVATE auroraview_runtime)
+    add_executable(cpp_contract tests/contract.cpp)
+    target_compile_definitions(cpp_contract PRIVATE AV_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/../../examples/native_client")
+    target_link_libraries(cpp_contract PRIVATE auroraview_cpp)
+    if(WIN32)
+        foreach(target c_contract cpp_contract)
+            add_custom_command(TARGET ${target} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:auroraview_runtime>" "$<TARGET_FILE_DIR:${target}>")
+        endforeach()
+    endif()
+    add_test(NAME c_contract COMMAND c_contract)
+    add_test(NAME cpp_contract COMMAND cpp_contract)
+    set_tests_properties(c_contract cpp_contract PROPERTIES TIMEOUT 60)
+endif()

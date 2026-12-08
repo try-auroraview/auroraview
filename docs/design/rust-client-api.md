@@ -4,8 +4,9 @@
 AuroraView frontend bridge. A real Wry view is optional (`wry-builder`); the
 command queue and protocol tests need neither a renderer nor Python.
 
-This is the first implementation step toward RFC 0021. It does not expose a
-C ABI or Node.js binding, and is not yet a stable binary interface.
+This is the Rust layer for RFC 0021. It is not a stable binary interface;
+the separate [native language bindings](./native-language-bindings.md) expose
+a versioned C ABI with C++ and Node.js wrappers over this client.
 
 ## Ownership
 

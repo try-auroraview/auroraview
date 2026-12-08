@@ -18,6 +18,7 @@ set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]
 set shell := ["sh", "-c"]
 
 import 'scripts/ci/core-boundaries.just'
+import 'scripts/ci/native-bindings.just'
 
 windows_rust_target := "x86_64-pc-windows-msvc"
 rust_msrv := "1.95.0"

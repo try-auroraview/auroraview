@@ -1,0 +1,31 @@
+{
+  "name": "@auroraview/node",
+  "version": "0.1.0",
+  "description": "Node.js client for AuroraView's shared native runtime",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "build/Release/*.node",
+    "build/Release/*.dll"
+  ],
+  "scripts": {
+    "build": "cmake-js compile",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "cmake-js": "^9.0.0"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>AuroraView native client</title>
+<body>
+<h1>AuroraView native client</h1>
+<p id="result">Connecting to the host…</p>
+<script>
+(async () => {
+  await window.auroraview.whenReady();
+  window.auroraview.on('host.notice', data => window.auroraview.send_event('client.notice', data));
+  const result = await window.auroraview.call('api.echo', { text: 'native round trip', value: 7 });
+  document.getElementById('result').textContent = JSON.stringify(result);
+  window.auroraview.send_event('client.result', result);
+  try { await window.auroraview.call('api.fail', {}); }
+  catch (error) { window.auroraview.send_event('client.error', { code: error.code, message: error.message }); }
+})();
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@
 members = [
     "crates/auroraview-contract",
     "crates/auroraview-core",
+    "crates/auroraview-ffi",
     "crates/auroraview-cli",
     "crates/auroraview-desktop",
     "crates/auroraview-dcc",

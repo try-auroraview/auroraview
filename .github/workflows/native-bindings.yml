@@ -1,0 +1,84 @@
+name: Native language bindings
+
+on:
+  pull_request:
+    paths:
+      - 'crates/auroraview-ffi/**'
+      - 'crates/auroraview-core/src/client/**'
+      - 'bindings/**'
+      - 'packages/auroraview-node/**'
+      - 'examples/native_client/**'
+      - 'scripts/ci/native-bindings.just'
+      - 'scripts/ci/node-package.mjs'
+      - '.github/workflows/native-bindings.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+  push:
+    branches: [main]
+    paths:
+      - 'crates/auroraview-ffi/**'
+      - 'crates/auroraview-core/src/client/**'
+      - 'bindings/**'
+      - 'packages/auroraview-node/**'
+      - 'examples/native_client/**'
+      - 'scripts/ci/native-bindings.just'
+      - 'scripts/ci/node-package.mjs'
+      - '.github/workflows/native-bindings.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-bindings-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    name: ABI contracts (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      RUSTUP_TOOLCHAIN: '1.95.0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: loonghao/vx@vx-v0.9.33
+        with:
+          version: '0.9.33'
+          tools: 'just rust'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ffi-contracts
+      - run: vx rustup component add clippy --toolchain 1.95.0
+      - run: vx just test-client-bindings
+      - run: vx cargo clippy --locked -p auroraview-ffi --all-targets -- -D warnings
+
+  windows:
+    name: C++ and Node.js native round trips
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: '1.95.0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - uses: loonghao/vx@vx-v0.9.33
+        with:
+          version: '0.9.33'
+          tools: 'just rust bun'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ffi-native
+      - run: vx just ci-assets-build
+      - run: vx just build-client-runtime
+      - run: vx just test-client-cpp "${{ github.workspace }}/target/debug"
+      - run: vx just build-client-node "${{ github.workspace }}/target/debug"
+      - run: vx just test-client-node

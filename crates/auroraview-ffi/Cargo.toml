@@ -1,0 +1,33 @@
+[package]
+name = "auroraview-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Versioned C ABI for the AuroraView client"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+native = ["auroraview-core/wry-builder", "dep:tao", "dep:wry"]
+
+[dependencies]
+auroraview-core = { path = "../auroraview-core", default-features = false }
+parking_lot = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[target.'cfg(windows)'.dependencies]
+tao = { workspace = true, optional = true }
+wry = { workspace = true, optional = true }
+
+[dev-dependencies]
+rstest = "0.26"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

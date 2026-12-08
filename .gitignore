@@ -1,5 +1,6 @@
 # Rust
 /target/
+/.build/
 /target-qt5/
 /target-qt6/
 /target_old*/

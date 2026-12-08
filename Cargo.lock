@@ -725,6 +725,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "auroraview-ffi"
+version = "0.5.15"
+dependencies = [
+ "auroraview-core",
+ "parking_lot",
+ "rstest 0.26.1",
+ "serde",
+ "serde_json",
+ "tao",
+ "thiserror 2.0.18",
+ "wry",
+]
+
+[[package]]
 name = "auroraview-history"
 version = "0.5.15"
 dependencies = [
