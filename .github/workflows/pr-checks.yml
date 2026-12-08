@@ -3,6 +3,9 @@ name: PR Checks
 # This workflow runs comprehensive checks on PRs to ensure quality before merging.
 # Optimized with path-based filtering to run only necessary checks based on changed files.
 #
+# macos-15 is the standard ARM64 image. Pin the OS to avoid latest-image
+# migration and preserve the complete native test matrix.
+#
 # Package Isolation Strategy (2025-12):
 # - Each package (Rust crates, SDK, MCP, Gallery, Docs) has its own CI workflow
 # - PR checks call these workflows based on detected changes
@@ -505,7 +508,7 @@ jobs:
             target: x64
             artifact-name: wheels-windows-x64
             maturin-args: '--release --out dist --find-interpreter --features python-bindings,ext-module,abi3-py38,win-webview2'
-          - os: macos-latest
+          - os: macos-15
             target: universal2-apple-darwin
             artifact-name: wheels-macos-universal2-apple-darwin
             # Note: --sdist removed to avoid 100MB PyPI limit in releases
@@ -786,7 +789,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-15]
         python-version: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13"]
         exclude:
           # Reduce matrix size - test edge versions on all platforms, middle versions on Linux only
@@ -794,16 +797,16 @@ jobs:
             python-version: "3.9"
           - os: windows-latest
             python-version: "3.10"
-          - os: macos-latest
+          - os: macos-15
             python-version: "3.9"
-          - os: macos-latest
+          - os: macos-15
             python-version: "3.10"
         include:
           - os: ubuntu-latest
             artifact-name: wheels-linux-x86_64
           - os: windows-latest
             artifact-name: wheels-windows-x64
-          - os: macos-latest
+          - os: macos-15
             artifact-name: wheels-macos-universal2-apple-darwin
     steps:
       - uses: actions/checkout@v7
@@ -905,7 +908,7 @@ jobs:
             artifact-name: wheels-linux-x86_64
           - os: windows-latest
             artifact-name: wheels-windows-x64
-          - os: macos-latest
+          - os: macos-15
             artifact-name: wheels-macos-universal2-apple-darwin
     steps:
       - uses: actions/checkout@v7
@@ -1048,7 +1051,7 @@ jobs:
             target: x86_64-pc-windows-msvc
             artifact-name: cli-windows-x64
             exe-name: auroraview-cli.exe
-          - os: macos-latest
+          - os: macos-15
             target: aarch64-apple-darwin
             artifact-name: cli-macos-arm64
             exe-name: auroraview-cli
@@ -1307,7 +1310,7 @@ jobs:
             exe-name: auroraview-cli
             wheel-artifact: wheels-linux-x86_64
             cli-artifact: cli-linux-x86_64
-          - os: macos-latest
+          - os: macos-15
             target: aarch64-apple-darwin
             exe-ext: ''
             exe-name: auroraview-cli
