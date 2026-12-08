@@ -26,22 +26,16 @@ export default defineConfig({
   workers: 1,
   globalTimeout: 120000,
   outputDir: 'test-results/artifacts',
+  globalSetup: './tests/e2e/setup.mjs',
   reporter: [
     ['html', { outputFolder: 'test-results/html', open: 'never' }],
     ['json', { outputFile: 'test-results/e2e-results.json' }],
   ],
 
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: 'http://127.0.0.1:5173',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
   projects,
-  webServer: {
-    // Reuse the managed runtime; child shells need no global npm/vx executable.
-    command: `"${process.execPath}" ./node_modules/serve/build/main.js tests/e2e/test-app -p 5173 --no-clipboard`,
-    url: 'http://localhost:5173',
-    reuseExistingServer: false,
-    timeout: 120 * 1000,
-  },
 });
