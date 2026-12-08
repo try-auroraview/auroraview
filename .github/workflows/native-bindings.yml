@@ -10,6 +10,7 @@ on:
       - 'examples/native_client/**'
       - 'scripts/ci/native-bindings.just'
       - 'scripts/ci/node-package.mjs'
+      - 'scripts/ci/test-node-package.mjs'
       - '.github/workflows/native-bindings.yml'
       - 'Cargo.toml'
       - 'Cargo.lock'
@@ -23,6 +24,7 @@ on:
       - 'examples/native_client/**'
       - 'scripts/ci/native-bindings.just'
       - 'scripts/ci/node-package.mjs'
+      - 'scripts/ci/test-node-package.mjs'
       - '.github/workflows/native-bindings.yml'
       - 'Cargo.toml'
       - 'Cargo.lock'
@@ -82,3 +84,4 @@ jobs:
       - run: vx just test-client-cpp "${{ github.workspace }}/target/debug"
       - run: vx just build-client-node "${{ github.workspace }}/target/debug"
       - run: vx just test-client-node
+      - run: vx just test-client-package

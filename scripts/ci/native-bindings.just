@@ -18,3 +18,6 @@ build-client-node runtime_dir:
 [working-directory: 'packages/auroraview-node']
 test-client-node:
     vx node@22 --test test/client.test.js
+
+test-client-package:
+    vx node@22 scripts/ci/test-node-package.mjs
