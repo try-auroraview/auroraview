@@ -19,8 +19,8 @@ A host package supplies its implementation explicitly::
 
     register_retained_host(MyHost())
 
-Resolution order is explicitly registered hosts, then the built-in hosts that
-are still shipped for compatibility, then :class:`RetainedHost` itself (a plain
+Resolution order is explicitly registered hosts, installed host providers,
+bundled compatibility providers, then :class:`RetainedHost` itself (a plain
 standalone process).
 """
 
@@ -77,9 +77,11 @@ class RetainedHost(object):
 _lock = threading.Lock()
 _registered: List[RetainedHost] = []
 
-#: ``"module:ClassName"`` specs still shipped in core; slated to move to the
-#: matching ``auroraview-<host>`` package.
-_BUILTIN_HOSTS = ("auroraview.core.retained_hosts.blender:BlenderRetainedHost",)
+#: ``"module:factory"`` providers, preferring the matching host package.
+_BUILTIN_HOSTS = (
+    "auroraview_blender.retained:get_retained_host",
+    "auroraview.core.retained_hosts.blender:get_retained_host",
+)
 
 
 def register_retained_host(host: RetainedHost) -> None:
@@ -99,10 +101,10 @@ def unregister_retained_host(host: RetainedHost) -> None:
 def _builtin_hosts() -> List[RetainedHost]:
     hosts = []
     for spec in _BUILTIN_HOSTS:
-        module_path, class_name = spec.rsplit(":", 1)
+        module_path, factory_name = spec.rsplit(":", 1)
         try:
             module = importlib.import_module(module_path)
-            hosts.append(getattr(module, class_name)())
+            hosts.append(getattr(module, factory_name)())
         except Exception:
             logger.debug("Built-in retained host %s unavailable", spec, exc_info=True)
     return hosts

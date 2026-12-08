@@ -19,7 +19,6 @@ mime_guess = "2.0"
 # Error handling
 thiserror = "2"
 
-auroraview-workspace-hack = { version = "0.1", path = "../auroraview-workspace-hack" }
 
 [build-dependencies]
 # For running npm build during cargo build

@@ -11,6 +11,7 @@ from collections import deque
 from typing import TYPE_CHECKING, ClassVar, Optional, Set
 
 if TYPE_CHECKING:
+    from auroraview.core.retained_host import RetainedHost
     from auroraview.integration.framework import AuroraView
 
 logger = logging.getLogger(__name__)
@@ -97,7 +98,7 @@ class RetainedWindow:
     _instances: ClassVar[Set["RetainedWindow"]] = set()
     _exiting: ClassVar[bool] = False
 
-    def __init__(self, view: "AuroraView") -> None:
+    def __init__(self, view: "AuroraView", *, host: Optional["RetainedHost"] = None) -> None:
         from auroraview._core import RetainedControl
         from auroraview.core.retained_host import resolve_retained_host
         from auroraview.integration.framework import AuroraView
@@ -130,7 +131,8 @@ class RetainedWindow:
             raise RuntimeError(
                 "RetainedWindow requires the initial Core to be created on the host thread"
             )
-        host = resolve_retained_host()
+        if host is None:
+            host = resolve_retained_host()
         if host.requires_main_interpreter and not _is_main_interpreter():
             raise RuntimeError("RetainedWindow standalone host must use the main interpreter")
 
@@ -425,7 +427,7 @@ class RetainedWindow:
         self._host.stop_poll(handle)
 
     def _release_exit_hook(self) -> None:
-        if self._instances:
+        if any(instance._host is self._host for instance in self._instances):
             return
         self._host.release_exit_hook()
 

@@ -22,7 +22,14 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "rust-crates-ci.yml"
 GUARD_STEP = "Guard optional auroraview-core dependencies"
-BANNED = ("warp", "auroraview-plugins", "auroraview-extensions")
+BANNED = (
+    "warp",
+    "auroraview-plugins",
+    "auroraview-extensions",
+    "auroraview-workspace-hack",
+    "reqwest",
+    "rmcp",
+)
 
 
 def _workflow():
@@ -74,11 +81,20 @@ class GuardShellTests(unittest.TestCase):
         self.cargo = self.bin / "cargo"
         self.script = _guard_script()
 
-    def run_guard(self, tree="auroraview-core v0.5.15\nserde v1.0\n", exit_code=0):
+    def run_guard(
+        self,
+        tree="auroraview-core v0.5.15\nserde v1.0\n",
+        exit_code=0,
+        feature_tree="auroraview-core v0.5.15\n",
+        feature_exit_code=0,
+    ):
         """Run the guard with a shim cargo that emits ``tree`` and ``exit_code``."""
         shim = "\n".join(
             [
                 "#!/bin/sh",
+                'case "$*" in *"-e features"*)',
+                "printf '%b' " + repr(feature_tree),
+                f"exit {feature_exit_code};; esac",
                 "printf '%b' " + repr(tree),
                 f"exit {exit_code}",
             ]
@@ -130,6 +146,15 @@ class GuardShellTests(unittest.TestCase):
             with self.subTest(dep=dep):
                 result = self.run_guard(tree=f"auroraview-core v0.5.15\n{dep} v1.0\n")
                 self.assertEqual(result.returncode, 1)
+
+    def test_browser_pages_are_excluded_from_minimal_core(self):
+        result = self.run_guard(feature_tree='auroraview-assets feature "browser-pages"\n')
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("browser pages", result.stdout + result.stderr)
+
+    def test_feature_tree_errors_are_not_treated_as_absence(self):
+        result = self.run_guard(feature_exit_code=101)
+        self.assertNotEqual(result.returncode, 0)
 
 
 if __name__ == "__main__":

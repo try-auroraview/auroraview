@@ -107,3 +107,32 @@ def test_core_retained_window_has_no_host_sdk_references():
     text = source.read_text(encoding="utf-8")
     for forbidden in ("bpy", "blender", "Blender"):
         assert forbidden not in text, forbidden
+
+
+def test_shared_host_exit_hook_stays_until_its_last_window(monkeypatch):
+    from auroraview.core.retained_window import RetainedWindow
+
+    host = FakeHost()
+    window = object.__new__(RetainedWindow)
+    sibling = object.__new__(RetainedWindow)
+    window._host = sibling._host = host
+    monkeypatch.setattr(RetainedWindow, "_instances", {sibling})
+    window._release_exit_hook()
+    assert host.calls == []
+    RetainedWindow._instances.clear()
+    window._release_exit_hook()
+    assert host.calls == [("release",)]
+
+
+def test_other_hosts_do_not_prevent_exit_hook_release(monkeypatch):
+    from auroraview.core.retained_window import RetainedWindow
+
+    host = FakeHost()
+    window = object.__new__(RetainedWindow)
+    other = object.__new__(RetainedWindow)
+    window._host = host
+    other._host = FakeHost()
+    monkeypatch.setattr(RetainedWindow, "_instances", {other})
+    window._release_exit_hook()
+    assert host.calls == [("release",)]
+    assert other._host.calls == []

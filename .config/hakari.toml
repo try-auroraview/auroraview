@@ -36,6 +36,9 @@ platforms = [
 # adapter crate is excluded for the same reason.
 workspace-members = [
     "auroraview-contract",
+    "auroraview-core",
+    "auroraview-assets",
+    "auroraview-signals",
     "auroraview-extensions",
     "auroraview-protect",
     "auroraview-pack",

@@ -434,7 +434,7 @@ jobs:
           set -euo pipefail
           tree_file="$(mktemp)"
           cargo tree -p auroraview-core --no-default-features --prefix none > "$tree_file"
-          for dep in warp auroraview-plugins auroraview-extensions; do
+          for dep in warp auroraview-plugins auroraview-extensions auroraview-workspace-hack reqwest rmcp; do
             if grep -Eq "^${dep} v[0-9]" "$tree_file"; then
               echo "::error::auroraview-core pulls in '$dep' without its feature enabled"
               exit 1
@@ -448,7 +448,6 @@ jobs:
             echo "::error::auroraview-core embeds the browser pages without the browser-ui feature"
             exit 1
           fi
-)
 
   # Pack crate (depends on protect)
   test-pack:

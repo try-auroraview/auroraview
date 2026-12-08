@@ -180,9 +180,10 @@ mdns-sd = "0.17"
 # Template engine for JS code generation
 askama = { version = "0.15", optional = true }
 
+# File protocol decoding is required even without optional URL utilities.
+urlencoding = "2.1"
 # Regex for URL handling
 regex = { version = "1.11", optional = true }
-urlencoding = { version = "2.1", optional = true }
 
 # Embed static assets
 rust-embed = { version = "8.5", optional = true }
@@ -274,7 +275,7 @@ process-ipc = ["ipc-channel"]
 templates = ["askama"]
 
 # URL handling utilities
-url-utils = ["regex", "urlencoding"]
+url-utils = ["regex"]
 
 # Embed static assets
 embed-assets = ["rust-embed"]

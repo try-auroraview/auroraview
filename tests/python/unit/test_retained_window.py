@@ -10,6 +10,7 @@ import pytest
 
 from auroraview import AuroraView, RetainedWindow
 from auroraview._core import RetainedControl
+from auroraview.core.retained_host import RetainedHost
 from auroraview.core.window_api import WindowAPI
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows standalone only")
@@ -22,6 +23,24 @@ class Tool(AuroraView):
 
     def on_close(self):
         self.closed += 1
+
+
+def test_explicit_host_owns_its_exit_hook():
+    calls = []
+
+    class Host(RetainedHost):
+        def install_exit_hook(self, callback):
+            calls.append("install")
+
+        def release_exit_hook(self):
+            calls.append("release")
+
+    host = Host()
+    window = RetainedWindow(Tool(), host=host)
+    assert window._host is host
+    window.close()
+    assert window.wait(0)
+    assert calls == ["install", "release"]
 
 
 def test_standalone_main_interpreter_without_private_module(monkeypatch):

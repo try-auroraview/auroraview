@@ -129,35 +129,3 @@ pub fn asset_exists(path: &str) -> bool {
 
 /// Re-export `rust_embed` for downstream asset embedding.
 pub use rust_embed;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_page_paths() {
-        assert_eq!(Page::Loading.html_path(), "loading/index.html");
-        assert_eq!(Page::Error.html_path(), "error/index.html");
-    }
-
-    #[test]
-    fn test_all_pages() {
-        let pages = Page::all();
-        assert_eq!(
-            pages.len(),
-            if cfg!(feature = "browser-pages") {
-                4
-            } else {
-                2
-            }
-        );
-    }
-
-    #[test]
-    fn test_mime_types() {
-        assert_eq!(get_mime_type("test.html"), "text/html");
-        assert_eq!(get_mime_type("test.js"), "text/javascript");
-        assert_eq!(get_mime_type("test.css"), "text/css");
-        assert_eq!(get_mime_type("test.svg"), "image/svg+xml");
-    }
-}

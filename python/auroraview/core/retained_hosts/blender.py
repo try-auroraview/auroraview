@@ -81,3 +81,11 @@ class BlenderRetainedHost(RetainedHost):
                 bpy.app.timers.unregister(handle)
         except (ImportError, ValueError):
             logger.debug("Retained poll timer already stopped", exc_info=True)
+
+
+_host = BlenderRetainedHost()
+
+
+def get_retained_host() -> BlenderRetainedHost:
+    """Return the process-wide compatibility host for shared exit ownership."""
+    return _host
