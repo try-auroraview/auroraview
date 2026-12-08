@@ -1,0 +1,107 @@
+//! Thin Wry adapter; the host continues to own its window and event loop.
+
+use std::path::PathBuf;
+
+use raw_window_handle::HasWindowHandle;
+
+use super::{Client, ClientBuilder, Error, FrontendAssets, Result, Surface};
+
+/// Exactly one initial frontend source.
+#[derive(Debug, Clone)]
+pub enum ContentSource {
+    /// A development or hosted frontend URL.
+    Url(String),
+    /// Inline HTML, without a filesystem asset root.
+    Html(String),
+    /// An HTML file, or a built directory containing `index.html`.
+    Assets(PathBuf),
+}
+
+/// Native view settings; the host owns window size, title and scheduling.
+#[derive(Debug, Clone)]
+pub struct ViewOptions {
+    /// Initial frontend content.
+    pub content: ContentSource,
+    /// Enable the native inspector explicitly.
+    pub dev_tools: bool,
+}
+
+impl ViewOptions {
+    /// Create a view configuration with the inspector disabled.
+    pub fn new(content: ContentSource) -> Self {
+        Self {
+            content,
+            dev_tools: false,
+        }
+    }
+}
+
+impl ClientBuilder {
+    /// Build a real Wry view in an existing native window. The caller must
+    /// continue driving that window's UI event loop and call `dispatch()`.
+    pub fn build<W: HasWindowHandle>(
+        self,
+        window: &W,
+        options: ViewOptions,
+    ) -> Result<Client<wry::WebView>> {
+        let ipc = self.handle();
+        let navigation = self.handle();
+        let mut builder = wry::WebViewBuilder::new()
+            .with_devtools(options.dev_tools)
+            .with_initialization_script(self.initialization_script())
+            .with_ipc_handler(move |request| {
+                if let Err(error) = ipc.receive(request.body()) {
+                    tracing::warn!(%error, "Client IPC admission failed");
+                }
+            })
+            .with_on_page_load_handler(move |event, _| {
+                if matches!(event, wry::PageLoadEvent::Started) {
+                    let _ = navigation.navigation_started();
+                }
+            });
+        builder = match options.content {
+            ContentSource::Url(url) => {
+                url::Url::parse(&url).map_err(|_| Error::InvalidInput("url"))?;
+                builder.with_url(url)
+            }
+            ContentSource::Html(html) => builder.with_html(html),
+            ContentSource::Assets(source) => {
+                let root = FrontendAssets::open(&source)?;
+                let url = root.entry_url().to_string();
+                builder
+                    .with_custom_protocol("auroraview".into(), move |_, request| {
+                        root.response(request)
+                    })
+                    .with_url(url)
+            }
+        };
+        let surface = builder.build(window).map_err(native_error)?;
+        self.attach(surface)
+    }
+}
+
+fn native_error(error: wry::Error) -> Error {
+    Error::Surface(error.to_string())
+}
+
+impl Surface for wry::WebView {
+    fn navigate(&self, url: &str) -> Result<()> {
+        self.load_url(url).map_err(native_error)
+    }
+    fn load_html(&self, html: &str) -> Result<()> {
+        self.load_html(html).map_err(native_error)
+    }
+    fn eval_js(&self, script: &str) -> Result<()> {
+        self.evaluate_script(script).map_err(native_error)
+    }
+    fn set_bounds(&self, x: i32, y: i32, width: u32, height: u32) -> Result<()> {
+        self.set_bounds(wry::Rect {
+            position: wry::dpi::LogicalPosition::new(f64::from(x), f64::from(y)).into(),
+            size: wry::dpi::LogicalSize::new(f64::from(width), f64::from(height)).into(),
+        })
+        .map_err(native_error)
+    }
+    fn set_visible(&self, visible: bool) -> Result<()> {
+        self.set_visible(visible).map_err(native_error)
+    }
+}

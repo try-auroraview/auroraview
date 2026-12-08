@@ -1,0 +1,41 @@
+name: Rust client API
+
+on:
+  pull_request:
+    paths:
+      - 'crates/auroraview-core/**'
+      - 'Cargo.lock'
+      - 'Cargo.toml'
+      - 'justfile'
+      - '.github/workflows/client-api.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'crates/auroraview-core/**'
+      - 'Cargo.lock'
+      - 'Cargo.toml'
+      - 'justfile'
+      - '.github/workflows/client-api.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-api-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  client:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      RUSTUP_TOOLCHAIN: '1.95.0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: loonghao/vx@vx-v0.9.33
+        with:
+          version: '0.9.33'
+          tools: 'just rust'
+      - run: vx just test-client
+      - run: vx just test-client-native

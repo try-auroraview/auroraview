@@ -79,6 +79,9 @@ image = { version = "0.25", default-features = false, features = ["png", "ico"] 
 
 # WebView (optional, for builder extensions)
 wry = { workspace = true, optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+percent-encoding = { version = "2.3", optional = true }
+tao = { workspace = true, optional = true }
 auroraview-workspace-hack = { version = "0.1", path = "../auroraview-workspace-hack" }
 
 [target.'cfg(target_os = "windows")'.dependencies]
@@ -87,7 +90,8 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsA
 [features]
 default = []
 # Enable wry-based builder extensions
-wry-builder = ["wry"]
+wry-builder = ["wry", "dep:raw-window-handle", "dep:percent-encoding"]
+client-example = ["wry-builder", "dep:tao"]
 # Re-export the native plugin system as `auroraview_core::plugins`
 plugins = ["dep:auroraview-plugins"]
 # HTTP discovery endpoint (`service_discovery::HttpDiscovery`)
@@ -100,4 +104,12 @@ insta = { version = "1.42", features = ["json", "redactions"] }
 
 [[test]]
 name = "builder_helpers_tests"
+required-features = ["wry-builder"]
+
+[[example]]
+name = "client"
+required-features = ["client-example"]
+
+[[test]]
+name = "client_assets_tests"
 required-features = ["wry-builder"]

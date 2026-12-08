@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Rust client</title>
+<style>body{font:18px system-ui;background:#17232b;color:#e1eee9;padding:40px}button{padding:12px}pre{white-space:pre-wrap}</style>
+<h1>AuroraView Rust Client</h1><p>This frontend calls a Rust worker through the existing AuroraView bridge.</p>
+<button id="ping">Call Rust</button><pre id="result">Waiting for the native bridge...</pre>
+<script>
+async function ping() {
+  const result = await window.auroraview.call('api.ping', { value: 42 });
+  document.getElementById('result').textContent = JSON.stringify(result, null, 2);
+  window.auroraview.send_event('client.result', result);
+}
+window.auroraview.whenReady().then(ping).catch(error => {
+  document.getElementById('result').textContent = String(error);
+});
+document.getElementById('ping').addEventListener('click', ping);
+</script></html>

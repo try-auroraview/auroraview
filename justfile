@@ -24,6 +24,19 @@ rust_msrv := "1.95.0"
 default:
     @vx just --list
 
+# Renderer-free client ownership, RPC and worker completion contracts.
+test-client:
+    vx cargo test --locked -p auroraview-core --test client_tests
+    vx cargo test --locked -p auroraview-core --doc client
+
+# Native adapter compilation and confined frontend asset loading.
+test-client-native:
+    vx cargo test --locked -p auroraview-core --features client-example --test client_assets_tests
+    vx cargo clippy --locked -p auroraview-core --features client-example --test client_tests --test client_assets_tests --example client -- -D warnings
+
+run-client *ARGS:
+    vx cargo run --locked -p auroraview-core --features client-example --example client -- {{ARGS}}
+
 # Check canonical repository links without building or installing dependencies.
 check-repository-links:
     vx python scripts/check_repository_links.py

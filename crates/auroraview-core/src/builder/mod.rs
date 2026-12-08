@@ -58,7 +58,6 @@ mod window_style;
 mod drag_drop;
 #[cfg(feature = "wry-builder")]
 mod helpers;
-#[cfg(feature = "wry-builder")]
 mod ipc;
 #[cfg(feature = "wry-builder")]
 mod protocol;
@@ -96,7 +95,6 @@ pub use helpers::{
     create_simple_ipc_handler, skip_drag_drop_capture, DispatchError, DragDropIpcSink,
     NoopDragDropSink,
 };
-#[cfg(feature = "wry-builder")]
 pub use ipc::{IpcCallback, IpcMessageHandler, IpcMessageType, ParsedIpcMessage};
 #[cfg(feature = "wry-builder")]
 pub use protocol::ProtocolConfig;

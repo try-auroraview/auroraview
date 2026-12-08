@@ -153,6 +153,7 @@ impl IpcMessageHandler {
     /// Create a handler function for wry's with_ipc_handler
     ///
     /// Returns a closure that can be passed to `WebViewBuilder::with_ipc_handler`
+    #[cfg(feature = "wry-builder")]
     pub fn into_handler(self) -> impl Fn(wry::http::Request<String>) + 'static {
         let callback = self.callback;
 

@@ -43,6 +43,8 @@ pub mod builder;
 pub mod cleanup;
 /// CLI utilities (URL normalization, HTML rewriting).
 pub mod cli;
+/// Host-driven client API with a sendable worker handle.
+pub mod client;
 /// WebView configuration structures.
 pub mod config;
 /// Workspace-level shared constants (env var names, well-known literals).
