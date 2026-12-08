@@ -29,6 +29,20 @@ desktop libraries are consumed through pinned dependencies during extraction.
 
 ## Complete applications and failed builds
 
+Pure HTML/JavaScript needs only the native client runtime. A single self-contained
+HTML file or a built frontend directory containing `index.html` can be packaged:
+
+```powershell
+vx just pack-tool --runtime path/to/auroraview-cli.exe --frontend examples/static_client/index.html --output static-notes
+vx just pack-tool --runtime path/to/auroraview-cli.exe --frontend path/to/dist --output my-client
+```
+
+Directory packaging includes relative CSS, JavaScript and assets. Single-file
+packaging includes that file only. No Python runtime is collected unless a
+Python backend is configured. Input validation runs after frontend build hooks,
+so a hook may generate the entry; invalid input cannot replace a previous client.
+See `examples/static_client` for browser-only storage and simple business logic.
+
 Standalone Python packages are resolved against the embedded interpreter,
 including its Python version and native wheel ABI. Each collection uses its own
 temporary directory. Missing dependencies fail the build. The final executable
@@ -55,6 +69,10 @@ that named slot without probing availability or importing a host SDK. Repeated
 registration is idempotent, invalidates the selected backend cache, and preserves
 other hosts. External adapters no longer need an eager discovery call before
 registration. This is the same name-based replacement contract as HostRegistry.
+
+The language-neutral facade, C ABI and Node binding direction is tracked in
+[RFC 0021](../rfcs/0021-language-neutral-client-api.md). These bindings are not
+prerequisites for packaging a static frontend.
 
 Checks: `vx just pack-tool-test`, `vx just pack-tool-lint`, and
 `vx just test-host-registration`.

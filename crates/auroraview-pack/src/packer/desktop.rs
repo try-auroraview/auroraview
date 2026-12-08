@@ -46,10 +46,22 @@ impl Packer for DesktopPacker {
                         path.display()
                     )));
                 }
-                let index = path.join("index.html");
-                if !index.exists() {
+                if path.is_file() {
+                    let is_html = path
+                        .extension()
+                        .and_then(|value| value.to_str())
+                        .is_some_and(|value| {
+                            value.eq_ignore_ascii_case("html") || value.eq_ignore_ascii_case("htm")
+                        });
+                    if !is_html {
+                        return Err(PackError::Config(format!(
+                            "Frontend file must be HTML (.html or .htm): {}",
+                            path.display()
+                        )));
+                    }
+                } else if !path.join("index.html").is_file() {
                     return Err(PackError::Config(format!(
-                        "No index.html found in frontend path: {}",
+                        "Frontend directory must contain index.html: {}",
                         path.display()
                     )));
                 }
@@ -66,6 +78,9 @@ impl Packer for DesktopPacker {
     fn pack(&self, context: &mut PackContext) -> PackResult<PackOutput> {
         use crate::builder::common::{AppConfig, BuildConfig, FrontendConfig, TargetConfig};
         use crate::builder::{BuildContext, Builder, WinBuilder};
+
+        // Validate after build hooks have had a chance to generate the frontend.
+        self.validate(&context.config)?;
 
         // Convert PackContext to BuildContext for new builder
         let frontend = match &context.config.mode {

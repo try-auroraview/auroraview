@@ -26,7 +26,7 @@ pub struct PackArgs {
     pub frontend: Option<PathBuf>,
 
     /// Python backend entry point (e.g., "myapp.main:run")
-    /// Requires PyOxidizer for Python runtime embedding
+    /// Embeds Python only when a backend is requested; static HTML needs none
     #[arg(long, requires = "frontend")]
     pub backend: Option<String>,
 

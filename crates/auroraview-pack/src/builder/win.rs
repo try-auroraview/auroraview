@@ -193,7 +193,7 @@ impl Builder for WinBuilder {
 
         Ok(BuildOutput::new(output_path, "exe")
             .with_size(size)
-            .with_assets(ctx.assets.len())
+            .with_assets(overlay.assets.len())
             .with_duration(ctx.elapsed()))
     }
 }

@@ -176,3 +176,54 @@ fn failed_build_preserves_previous_client_and_removes_staging_file() {
         .to_string_lossy()
         .starts_with(".auroraview-")));
 }
+
+#[rstest]
+#[case("page.html")]
+#[case("page.HTM")]
+fn static_html_has_no_python_runtime(#[case] entry: &str) {
+    let temp = tempfile::tempdir().unwrap();
+    let html = temp.path().join(entry);
+    let source = b"<button onclick=\"this.textContent=Number(this.textContent)+1\">0</button>";
+    fs::write(&html, source).unwrap();
+    let output = PackManager::new()
+        .with_runtime(std::env::current_exe().unwrap())
+        .pack(
+            &PackConfig::frontend(&html)
+                .with_output("static-client")
+                .with_output_dir(temp.path()),
+        )
+        .unwrap();
+    let overlay = OverlayReader::read(&output.executable).unwrap().unwrap();
+    assert_eq!(output.asset_count, 1);
+    assert_eq!(output.python_file_count, 0);
+    assert!(matches!(
+        overlay.config.mode,
+        auroraview_pack::PackMode::Frontend { .. }
+    ));
+    assert_eq!(
+        overlay.assets,
+        vec![("index.html".to_string(), source.to_vec())]
+    );
+}
+
+#[rstest]
+#[case("missing-index")]
+#[case("not-html")]
+fn invalid_static_entry_leaves_no_executable(#[case] kind: &str) {
+    let temp = tempfile::tempdir().unwrap();
+    let frontend = temp.path().join("source");
+    if kind == "missing-index" {
+        fs::create_dir(&frontend).unwrap();
+        fs::write(frontend.join("app.js"), "console.log('ok')").unwrap();
+    } else {
+        fs::write(&frontend, "not HTML").unwrap();
+    }
+    let config = PackConfig::frontend(frontend)
+        .with_output("invalid")
+        .with_output_dir(temp.path().join("out"));
+    assert!(PackManager::new()
+        .with_runtime(std::env::current_exe().unwrap())
+        .pack(&config)
+        .is_err());
+    assert!(!temp.path().join("out").exists());
+}
