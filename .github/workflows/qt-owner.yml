@@ -1,0 +1,22 @@
+name: Qt owner dispatch
+on:
+  pull_request:
+    paths:
+      - python/auroraview/utils/thread_dispatcher/**
+      - python/auroraview/runtime/**
+      - tests/python/integration/test_qt_dispatch_owner.py
+      - scripts/run_qt_owner_tests.py
+      - .github/workflows/qt-owner.yml
+permissions:
+  contents: read
+jobs:
+  qt:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        qt: ['PySide6==6.5.3', 'PySide6']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: loonghao/vx@vx-v0.9.39
+      - run: vx just test-qt-owner '${{ matrix.qt }}'
