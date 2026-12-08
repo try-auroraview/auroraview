@@ -37,5 +37,7 @@ jobs:
         with:
           version: '0.9.33'
           tools: 'just rust'
+      - name: Install Clippy for the pinned Rust toolchain
+        run: vx rustup component add --toolchain "${{ env.RUSTUP_TOOLCHAIN }}" clippy
       - run: vx just test-client
       - run: vx just test-client-native
