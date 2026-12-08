@@ -3,7 +3,7 @@
 //! This module handles configuring the WebView builder with all the handlers
 //! and settings required for the desktop mode.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use wry::WebViewBuilder as WryWebViewBuilder;
 #[cfg(target_os = "windows")]
@@ -20,6 +20,7 @@ pub fn configure_webview_builder(
     ipc_handler: Arc<IpcHandler>,
     message_queue: Arc<MessageQueue>,
     _window: &tao::window::Window,
+    event_loop_proxy: Option<tao::event_loop::EventLoopProxy<UserEvent>>,
 ) -> Result<wry::WebViewBuilder<'static>, Box<dyn std::error::Error>> {
     // Create WebContext with unique user data folder per process.
     // Wry's builder borrows the context for the builder lifetime, so keep it
@@ -134,7 +135,12 @@ pub fn configure_webview_builder(
     );
 
     // Add IPC handler
-    webview_builder = add_ipc_handler(webview_builder, ipc_handler, message_queue);
+    webview_builder = add_ipc_handler(
+        webview_builder,
+        ipc_handler,
+        message_queue,
+        event_loop_proxy,
+    );
 
     Ok(webview_builder)
 }
@@ -399,12 +405,8 @@ fn add_ipc_handler(
     mut builder: wry::WebViewBuilder<'static>,
     ipc_handler: Arc<IpcHandler>,
     message_queue: Arc<MessageQueue>,
+    event_loop_proxy: Option<tao::event_loop::EventLoopProxy<UserEvent>>,
 ) -> wry::WebViewBuilder<'static> {
-    // Create event loop proxy holder for native window operations
-    let event_loop_proxy_holder: Arc<Mutex<Option<tao::event_loop::EventLoopProxy<UserEvent>>>> =
-        Arc::new(Mutex::new(None));
-    let event_loop_proxy_for_ipc = event_loop_proxy_holder.clone();
-
     // Create plugin router for handling plugin commands
     let plugin_router = Arc::new(std::sync::RwLock::new(
         auroraview_core::plugins::create_router_with_scope(
@@ -415,20 +417,17 @@ fn add_ipc_handler(
 
     builder = builder.with_ipc_handler(move |request| {
         let body_str = request.body();
+        if let Some(parsed) = auroraview_core::builder::IpcMessageHandler::parse(body_str) {
+            if let Some(cmd) = parsed.as_window_command() {
+                if let Some(ref proxy) = event_loop_proxy {
+                    let _ = proxy.send_event(UserEvent::WindowCommand(cmd));
+                }
+                return;
+            }
+        }
         if let Ok(message) = serde_json::from_str::<serde_json::Value>(body_str) {
             if let Some(msg_type) = message.get("type").and_then(|v| v.as_str()) {
-                // Handle internal window operations
-                if msg_type == "__internal" {
-                    if let Some(action) = message.get("action").and_then(|v| v.as_str()) {
-                        if action == "drag_window" {
-                            if let Ok(proxy_guard) = event_loop_proxy_for_ipc.lock() {
-                                if let Some(proxy) = proxy_guard.as_ref() {
-                                    let _ = proxy.send_event(UserEvent::DragWindow);
-                                }
-                            }
-                        }
-                    }
-                } else if msg_type == "event" {
+                if msg_type == "event" {
                     if let Some(event_name) = message.get("event").and_then(|v| v.as_str()) {
                         let detail = message
                             .get("detail")

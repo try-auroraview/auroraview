@@ -44,6 +44,10 @@ export interface AuroraViewConfig {
   heartbeatTimeoutMs?: number;
   /** Minimum error severity to trigger fail-fast (default: 'fatal') */
   failFastSeverity?: ErrorSeverity;
+  /** Enable automatic frameless window edge resize (default: injected by runtime) */
+  framelessResize?: boolean;
+  /** Edge resize hit area thickness in CSS pixels (default: 6) */
+  resizeBorderPx?: number;
 }
 
 // ============================================
@@ -52,7 +56,10 @@ export interface AuroraViewConfig {
 
 
 /** IPC message payload types */
-export type IPCMessageType = 'call' | 'event' | 'invoke';
+export type IPCMessageType = 'call' | 'event' | 'invoke' | 'command';
+
+/** Resize edge or corner direction for frameless windows */
+export type ResizeDirection = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
 /** Base IPC message structure */
 export interface IPCMessage {
@@ -337,10 +344,13 @@ export interface AuroraViewBridge {
 
   call<T = unknown>(method: string, params?: unknown): Promise<T>;
   invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T>;
+  command?(cmd: string, payload?: Record<string, unknown>): void;
   send_event(event: string, detail?: unknown): void;
   on(event: string, handler: EventHandler): Unsubscribe;
+  once?<T = unknown>(event: string, handler: EventHandler<T>): Unsubscribe;
   off?(event: string, handler?: EventHandler): void;
   trigger(event: string, detail?: unknown): void;
+  _dispatchBatch?(events: Array<[string, unknown]>): void;
   whenReady(): Promise<AuroraViewBridge>;
   isReady(): boolean;
   isMethodBound?(fullMethodName: string): boolean;
@@ -355,6 +365,9 @@ export interface AuroraViewBridge {
 
   /** Start native window drag (for frameless windows) */
   startDrag?(): void;
+
+  /** Start native window resize along an edge or corner (for frameless windows) */
+  startResize?(direction: ResizeDirection): void;
 
   api?: Record<string, (params?: unknown) => Promise<unknown>>;
   state?: AuroraViewState;

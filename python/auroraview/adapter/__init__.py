@@ -77,8 +77,11 @@ gracefully.
 
 from __future__ import annotations
 
+import logging
 import os
 from typing import Any, Callable, List, Optional, Tuple, Type, Union
+
+logger = logging.getLogger(__name__)
 
 from .backends import (
     ENV_BACKEND,
@@ -141,6 +144,7 @@ __all__ = [
     "HostRegistry",
     "AdapterPriority",
     "ENV_HOST",
+    "ENTRY_POINT_GROUP",
     "get_host_registry",
     "register_host_adapter",
     "unregister_host_adapter",
@@ -175,6 +179,32 @@ __all__ = [
 
 #: Environment variable used to pin a host adapter.
 ENV_HOST = "AURORAVIEW_HOST"
+
+#: Python packaging entry-point group for external host adapter discovery.
+ENTRY_POINT_GROUP = "auroraview.hosts"
+
+
+def _iter_entry_points(group: str) -> List[Any]:
+    """Return entry points in *group* across Python 3.7-3.13 without raising."""
+    try:
+        import importlib.metadata as importlib_metadata  # type: ignore
+    except ImportError:  # pragma: no cover - Python 3.7 fallback
+        try:
+            import importlib_metadata  # type: ignore
+        except ImportError:
+            return []
+
+    try:
+        eps = importlib_metadata.entry_points()
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.debug("Entry-point discovery failed for %s: %s", group, exc)
+        return []
+
+    if hasattr(eps, "select"):
+        return list(eps.select(group=group))
+    if isinstance(eps, dict):
+        return list(eps.get(group, ()))
+    return [ep for ep in eps if getattr(ep, "group", None) == group]
 
 
 class AdapterPriority(object):
@@ -218,6 +248,7 @@ class HostRegistry(object):
     def __init__(self) -> None:
         self._registry: Registry = Registry(base=HostAdapter, kind="host adapter")
         self._builtins_registered = False
+        self._entry_points_loaded = False
 
     def register(self, adapter: "HostSpec", priority: int = 0, name: str = "") -> None:
         """Register an adapter class, factory, or ``"module:ClassName"`` spec.
@@ -239,6 +270,7 @@ class HostRegistry(object):
         """Remove every adapter."""
         self._registry.clear()
         self._builtins_registered = False
+        self._entry_points_loaded = False
 
     def names(self) -> List[str]:
         """Registered adapter names in priority order."""
@@ -268,8 +300,30 @@ class HostRegistry(object):
             return None
         return selection.value.info()
 
+    def load_entry_points(self, group: str = ENTRY_POINT_GROUP) -> int:
+        """Lazily register host adapters advertised under *group* entry points.
+
+        Entry points are registered as ``"module:ClassName"`` specs when possible
+        so external host packages are not imported unless actually probed.
+        """
+        registered = 0
+        for ep in _iter_entry_points(group):
+            try:
+                spec = getattr(ep, "value", None)
+                name = getattr(ep, "name", "") or ""
+                if isinstance(spec, str) and ":" in spec:
+                    self.register(spec, priority=AdapterPriority.DCC_THRESHOLD, name=name)
+                else:
+                    loaded = ep.load()
+                    self.register(loaded, priority=AdapterPriority.DCC_THRESHOLD, name=name)
+                registered += 1
+            except Exception as exc:  # pragma: no cover - defensive
+                logger.warning("Failed to register host entry point %r: %s", ep, exc)
+        self._entry_points_loaded = True
+        return registered
+
     def register_builtins(self) -> None:
-        """Register the built-in host adapters. Idempotent."""
+        """Register the built-in host adapters and entry points. Idempotent."""
         if self._builtins_registered:
             return
         self._builtins_registered = True
@@ -281,6 +335,8 @@ class HostRegistry(object):
         self.register(UnrealHostAdapter, priority=AdapterPriority.UNREAL)
         self.register(PowerPointHostAdapter, priority=AdapterPriority.NON_PYTHON)
         self.register(StandaloneHostAdapter, priority=AdapterPriority.STANDALONE)
+        if not self._entry_points_loaded:
+            self.load_entry_points()
 
 
 _BUILTINS_REGISTERED = False

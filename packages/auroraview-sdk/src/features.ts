@@ -15,6 +15,7 @@
  */
 export type FeatureName =
   | 'windowDrag'
+  | 'windowResize'
   | 'multiWindow'
   | 'clipboard'
   | 'shell'
@@ -74,6 +75,7 @@ export interface Environment {
  */
 export const Features = {
   WINDOW_DRAG: 'windowDrag' as const,
+  WINDOW_RESIZE: 'windowResize' as const,
   MULTI_WINDOW: 'multiWindow' as const,
   CLIPBOARD: 'clipboard' as const,
   SHELL: 'shell' as const,
@@ -116,6 +118,9 @@ export function hasFeature(feature: FeatureName): boolean {
   switch (feature) {
     case 'windowDrag':
       return typeof bridge.startDrag === 'function';
+
+    case 'windowResize':
+      return typeof bridge.startResize === 'function';
 
     case 'multiWindow':
       return (
@@ -198,6 +203,7 @@ export function hasFeatures(
 export function getAvailableFeatures(): FeatureName[] {
   const allFeatures: FeatureName[] = [
     'windowDrag',
+    'windowResize',
     'multiWindow',
     'clipboard',
     'shell',

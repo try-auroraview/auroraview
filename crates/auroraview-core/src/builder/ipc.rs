@@ -5,6 +5,8 @@
 
 use std::sync::Arc;
 
+use crate::events::{parse_window_command, WindowCommand};
+
 /// IPC message types
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IpcMessageType {
@@ -16,6 +18,10 @@ pub enum IpcMessageType {
     Invoke,
     /// JavaScript callback result
     JsCallbackResult,
+    /// Zero-roundtrip host command (e.g., start_drag, start_resize)
+    Command,
+    /// Legacy internal window action
+    Internal,
     /// Unknown message type
     Unknown(String),
 }
@@ -28,6 +34,8 @@ impl IpcMessageType {
             "call" => Self::Call,
             "invoke" => Self::Invoke,
             "js_callback_result" => Self::JsCallbackResult,
+            "command" => Self::Command,
+            "__internal" => Self::Internal,
             other => Self::Unknown(other.to_string()),
         }
     }
@@ -138,6 +146,29 @@ impl IpcMessageHandler {
 
                 (callback_id, serde_json::Value::Object(data), None)
             }
+            IpcMessageType::Command => {
+                let cmd = message
+                    .get("cmd")
+                    .or_else(|| message.get("action"))
+                    .and_then(|v| v.as_str())
+                    .map(String::from);
+                let payload = message
+                    .get("payload")
+                    .cloned()
+                    .unwrap_or_else(|| message.clone());
+                (cmd, payload, None)
+            }
+            IpcMessageType::Internal => {
+                let action = message
+                    .get("action")
+                    .and_then(|v| v.as_str())
+                    .map(String::from);
+                let payload = message
+                    .get("payload")
+                    .cloned()
+                    .unwrap_or_else(|| message.clone());
+                (action, payload, None)
+            }
             IpcMessageType::Unknown(_) => (None, serde_json::Value::Null, None),
         };
 
@@ -164,6 +195,21 @@ impl IpcMessageHandler {
             if let Some(parsed) = Self::parse(body) {
                 callback(parsed);
             }
+        }
+    }
+}
+
+impl ParsedIpcMessage {
+    /// Convert this parsed message into a `WindowCommand` if it represents a
+    /// `command` or `__internal` window control message.
+    pub fn as_window_command(&self) -> Option<WindowCommand> {
+        match self.msg_type {
+            IpcMessageType::Command | IpcMessageType::Internal => {
+                let name = self.name.as_deref()?;
+                parse_window_command(name, &self.data)
+                    .or_else(|| parse_window_command(name, &self.raw))
+            }
+            _ => None,
         }
     }
 }

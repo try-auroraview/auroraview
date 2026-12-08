@@ -397,7 +397,7 @@ class WebViewEventMixin:
         if not self._is_core_owner(core):
             raise RuntimeError("Native event registration requires the WebView owner thread")
 
-        def dispatch(data: Any) -> Any:
+        def dispatch(data: Any = None) -> Any:
             with self._event_handlers_lock:
                 handlers = list(self._event_handlers.get(event_name, []))
             result = None
@@ -420,20 +420,37 @@ class WebViewEventMixin:
         for event_name in names:
             self._register_native_event(core, event_name)
 
-    def disconnect(self, event_name: str, conn_id: ConnectionId) -> bool:
+    def disconnect(
+        self, event_name: Union[str, ConnectionId], conn_id: Optional[ConnectionId] = None
+    ) -> bool:
         """Disconnect a callback by its ConnectionId.
 
+        Supports both ``disconnect(event_name, conn_id)`` and ``disconnect(conn_id)``.
+        When the last listener for an event disconnects on the core owner thread,
+        unregisters the native dispatcher via ``core.off``.
+
         Args:
-            event_name: Name of the event
-            conn_id: ConnectionId returned by on() or register_callback()
+            event_name: Event name or ``ConnectionId`` (when using 1-arg form)
+            conn_id: ``ConnectionId`` returned by ``on()`` or ``register_callback()``
 
         Returns:
             True if callback was disconnected
         """
-        event_str = str(event_name)
+        if conn_id is None and not isinstance(event_name, ConnectionId):
+            return False
+
         removed = False
+        last_removed = False
+        event_str = str(event_name)
         with self._event_handlers_lock:
             connections = getattr(self, "_event_connections", {})
+            if conn_id is None and isinstance(event_name, ConnectionId):
+                conn_id = event_name
+                entry = connections.get(conn_id)
+                if entry is None:
+                    return False
+                event_str = entry[0]
+
             connection = connections.get(conn_id)
             if connection is not None and connection[0] == event_str:
                 _name, callback, active = connections.pop(conn_id)
@@ -444,8 +461,21 @@ class WebViewEventMixin:
                     handlers.remove(callback)
                 if not handlers:
                     self._event_handlers.pop(event_str, None)
+                    last_removed = True
                 removed = True
-        return self.signals.custom.disconnect(event_str, conn_id) or removed
+
+        sig_removed = self.signals.custom.disconnect(event_str, conn_id)
+
+        if last_removed:
+            core = self._get_active_core()
+            if core is not None and self._is_core_owner(core):
+                registered = getattr(self, "_registered_events", {}).get(id(core))
+                if registered is not None:
+                    registered.discard(event_str)
+                if hasattr(core, "off"):
+                    core.off(event_str)
+
+        return sig_removed or removed
 
     def _cancel_event_callbacks(self) -> None:
         """Invalidate queued host callbacks and release both Python registries."""

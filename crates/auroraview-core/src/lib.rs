@@ -87,3 +87,6 @@ pub mod window;
 /// Plugin system for native desktop capabilities (re-exported from `auroraview-plugins`).
 #[cfg(feature = "plugins")]
 pub use auroraview_plugins as plugins;
+/// Re-export core window command and resize primitives.
+pub use builder::ResizeDirection;
+pub use events::{parse_window_command, WindowCommand};
