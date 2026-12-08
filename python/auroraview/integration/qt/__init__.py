@@ -81,3 +81,19 @@ else:
         "EmbeddingMixin",
         "LifecycleMixin",
     ]
+
+# These helpers have no import-time Qt or host SDK dependency.
+from .appearance import get_qt_binding, get_theme_tokens, wrap_widget
+from .bridge import QtObjectBridge, QtProperty
+from .panel import HybridPanel
+from .widgets import embed_in_widget
+
+__all__ += [
+    "QtObjectBridge",
+    "QtProperty",
+    "HybridPanel",
+    "embed_in_widget",
+    "get_qt_binding",
+    "get_theme_tokens",
+    "wrap_widget",
+]

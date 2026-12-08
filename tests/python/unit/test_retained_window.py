@@ -285,6 +285,7 @@ def test_bound_call_uses_retained_inflight_guard():
         observed.append(window._control.active_callbacks())
         window.close()
 
+    tool.view.bind_call("business", callback)
     handler = tool.view._create_ipc_handler("business", callback)
     handler({"id": "one"})
     assert observed == [1]

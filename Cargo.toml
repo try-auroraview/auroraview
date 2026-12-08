@@ -30,6 +30,8 @@ members = [
     "crates/auroraview-mcp",
     # UE integration (Unreal Engine)
     "crates/auroraview-ue",
+    # Optional headless host-RPC sidecar; independent of WebView/Qt binaries.
+    "crates/auroraview-runtime",
     # Frontend assets (Vite build)
     "crates/auroraview-assets",
     # Migrated from submodules to crates

@@ -949,6 +949,20 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
         """Bind a Python callable for auroraview.call."""
         return self._webview.bind_call(method, func)
 
+    def unbind_call(self, method: str, func: Optional[Callable[..., Any]] = None) -> bool:
+        """Release an owned binding while preserving a replacement binding."""
+        return self._webview.unbind_call(method, func)
+
+    def is_method_bound(self, method: str) -> bool:
+        """Whether a Python callable currently owns this RPC name."""
+        return self._webview.is_method_bound(method)
+
+    def set_call_dispatcher(
+        self, dispatcher: Optional[Callable[[Callable[[], None]], None]]
+    ) -> None:
+        """Schedule JavaScript-bound calls on the supplied host execution session."""
+        self._webview.set_call_dispatcher(dispatcher)
+
     def bind_api(self, api: Any, namespace: str = "api") -> None:
         """Bind an object's public methods as auroraview.api.*."""
         self._webview.bind_api(api, namespace)

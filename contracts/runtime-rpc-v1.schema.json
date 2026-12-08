@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/try-auroraview/auroraview/contracts/runtime-rpc-v1.schema.json",
+  "title": "AuroraView local host runtime request, protocol 1",
+  "type": "object",
+  "required": ["protocol", "session_id", "token", "id", "method", "deadline_ms"],
+  "properties": {
+    "protocol": {"const": 1},
+    "session_id": {"type": "string", "minLength": 1, "maxLength": 64},
+    "token": {"type": "string", "minLength": 32, "maxLength": 128},
+    "id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "method": {"type": "string", "minLength": 1, "maxLength": 128},
+    "params": {"type": "object"},
+    "timeout_ms": {"type": "integer", "minimum": 1, "maximum": 30000},
+    "deadline_ms": {"type": "integer", "minimum": 1, "description": "UTC Unix millisecond deadline; each receiver also uses a monotonic budget"}
+  }
+}

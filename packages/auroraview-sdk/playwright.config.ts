@@ -39,7 +39,7 @@ export default defineConfig({
   projects,
   webServer: {
     // Reuse the managed runtime; child shells need no global npm/vx executable.
-    command: `"${process.execPath}" ./node_modules/serve/build/main.js tests/e2e/test-app -p 5173`,
+    command: `"${process.execPath}" ./node_modules/serve/build/main.js tests/e2e/test-app -p 5173 --no-clipboard`,
     url: 'http://localhost:5173',
     reuseExistingServer: false,
     timeout: 120 * 1000,
