@@ -729,7 +729,7 @@ name = "auroraview-ffi"
 version = "0.5.15"
 dependencies = [
  "auroraview-core",
- "parking_lot",
+ "parking_lot 0.12.5",
  "rstest 0.26.1",
  "serde",
  "serde_json",
