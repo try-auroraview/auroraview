@@ -31,7 +31,7 @@ auroraview-assets = { path = "../auroraview-assets" }
 auroraview-plugins = { path = "../auroraview-plugins" }
 
 # Pack functionality
-auroraview-pack = { path = "../auroraview-pack", features = ["code-protection"] }
+auroraview-pack = { path = "../auroraview-pack", features = ["cli", "code-protection"] }
 
 # Wry for WebView (direct dependency for CLI)
 wry = { workspace = true }

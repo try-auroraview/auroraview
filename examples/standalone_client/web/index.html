@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraView Standalone Client</title>
+<style>
+:root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; color: #17352e; background: #f3f6f1; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
+main { max-width: 620px; margin: 36px; }
+small { letter-spacing: .14em; text-transform: uppercase; color: #536b60; }
+h1 { font-size: 42px; line-height: 1.15; letter-spacing: -.04em; margin: 16px 0; }
+p { color: #536b60; }
+button { border: 0; border-radius: 6px; padding: 12px 20px; background: #245d4a; color: white; font: inherit; cursor: pointer; }
+button:disabled { opacity: .6; cursor: wait; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: white; padding: 20px; border: 1px solid #d3dfd6; border-radius: 6px; font: 13px/1.6 monospace; }
+</style>
+</head>
+<body>
+<main>
+<small>AuroraView / Standalone</small>
+<h1>One client. Ready to run.</h1>
+<p>This application contains its frontend, Python backend, and Python runtime.</p>
+<button id="ping" disabled>Check Python connection</button>
+<pre id="result" aria-live="polite">Connecting to the bundled backend...</pre>
+</main>
+<script>
+const button = document.getElementById('ping');
+const output = document.getElementById('result');
+async function ping() {
+  button.disabled = true;
+  try {
+    const result = await window.auroraview.call('api.ping', { name: 'standalone client' });
+    output.textContent = JSON.stringify(result, null, 2);
+  } catch (error) {
+    output.textContent = String(error);
+  } finally {
+    button.disabled = false;
+  }
+}
+button.addEventListener('click', ping);
+window.addEventListener('auroraviewready', () => {
+  button.disabled = false;
+  output.textContent = 'Ready. Check the connection to verify the bundled Python runtime.';
+});
+</script>
+</body>
+</html>

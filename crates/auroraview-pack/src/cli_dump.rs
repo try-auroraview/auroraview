@@ -128,11 +128,24 @@ fn run_dump(
     }
 
     let code = build_dump_code(root, &python.entry_point);
+    // pip dependencies are extracted beside the application's source tree.
+    // Use the same import roots as the packed runtime, not the host environment.
+    let mut module_paths = vec![root.to_path_buf(), root.join("site-packages")];
+    module_paths.extend(
+        python
+            .module_search_paths
+            .iter()
+            .map(|path| root.join(path)),
+    );
+    let python_path = std::env::join_paths(module_paths).map_err(|err| err.to_string())?;
 
     let output = Command::new(&python_exe)
         .args(["-c", &code])
         .current_dir(root)
         .env("AURORAVIEW_CLI_DUMP", "1")
+        .env("AURORAVIEW_PACKED", "1")
+        .env("PYTHONPATH", python_path)
+        .env_remove("PYTHONHOME")
         .env("PYTHONUNBUFFERED", "1")
         .env("PYTHONIOENCODING", "utf-8")
         .output()

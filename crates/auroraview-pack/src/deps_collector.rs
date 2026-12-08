@@ -516,7 +516,10 @@ elif spec and spec.submodule_search_locations:
         };
 
         if !success {
-            tracing::warn!("All pip installation methods failed");
+            return Err(PackError::Build(format!(
+                "Failed to install required Python packages: {}",
+                packages.join(", ")
+            )));
         }
 
         // Calculate collected stats
@@ -558,7 +561,12 @@ elif spec and spec.submodule_search_locations:
 
         tracing::info!("Using vx {} for package installation", vx.version());
 
-        vx.uv_pip_install(packages, dest_dir, no_deps)
+        let status = Command::new(vx.path())
+            .arg("uv")
+            .args(self.uv_install_args(dest_dir, no_deps))
+            .args(packages)
+            .status()?;
+        Ok(status.success())
     }
 
     fn try_vx_uv_pip_vx_only(
@@ -573,22 +581,13 @@ elif spec and spec.submodule_search_locations:
             ))
         })?;
 
-        let mut args = vec![
-            "uv".to_string(),
-            "pip".to_string(),
-            "install".to_string(),
-            "--target".to_string(),
-            dest_dir.to_string_lossy().to_string(),
-            "--no-compile".to_string(),
-        ];
-
-        if no_deps {
-            args.push("--no-deps".to_string());
-        }
+        let mut args = vec!["uv".to_string()];
+        args.extend(self.uv_install_args(dest_dir, no_deps));
 
         const MAX_RETRIES: usize = 4;
         let command_line = format!(
-            "vx uv pip install --target {} --no-compile{} {}",
+            "vx uv pip install --python {} --target {} --no-compile{} {}",
+            normalize_path(&self.python_exe),
             normalize_path(dest_dir),
             if no_deps { " --no-deps" } else { "" },
             packages.join(" ")
@@ -675,17 +674,7 @@ elif spec and spec.submodule_search_locations:
 
         tracing::info!("Using system uv for package installation");
 
-        let mut args = vec![
-            "pip".to_string(),
-            "install".to_string(),
-            "--target".to_string(),
-            dest_dir.to_string_lossy().to_string(),
-            "--no-compile".to_string(),
-        ];
-
-        if no_deps {
-            args.push("--no-deps".to_string());
-        }
+        let args = self.uv_install_args(dest_dir, no_deps);
 
         let status = Command::new("uv")
             .args(&args)
@@ -694,6 +683,22 @@ elif spec and spec.submodule_search_locations:
             .map_err(|e| PackError::Config(format!("Failed to run uv: {}", e)))?;
 
         Ok(status.success())
+    }
+
+    fn uv_install_args(&self, dest_dir: &Path, no_deps: bool) -> Vec<String> {
+        let mut args = vec![
+            "pip".to_string(),
+            "install".to_string(),
+            "--python".to_string(),
+            self.python_exe.to_string_lossy().into_owned(),
+            "--target".to_string(),
+            dest_dir.to_string_lossy().into_owned(),
+            "--no-compile".to_string(),
+        ];
+        if no_deps {
+            args.push("--no-deps".to_string());
+        }
+        args
     }
 
     /// Try to install packages using python -m pip

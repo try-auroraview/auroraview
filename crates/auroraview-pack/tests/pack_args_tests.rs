@@ -2,7 +2,9 @@
 //! `--no-capture-file-drop`. Specifically guards against the clap
 //! `SetFalse` defect documented in RFC 0015 §4.2.1.
 
-use auroraview_cli::cli::{resolve_capture_file_drop, PackArgs};
+#![cfg(feature = "cli")]
+
+use auroraview_pack::cli::{resolve_capture_file_drop, PackArgs};
 use clap::Parser;
 
 fn parse(args: &[&str]) -> PackArgs {

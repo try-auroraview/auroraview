@@ -10,6 +10,8 @@ pub type BuildResult<T> = Result<T, PackError>;
 
 /// Build context shared across build stages
 pub struct BuildContext {
+    /// Optional client runtime; never embedded in the runtime configuration.
+    pub runtime_executable: Option<PathBuf>,
     /// Build configuration (version-migrated)
     pub config: BuildConfig,
     /// Output directory
@@ -38,6 +40,7 @@ impl BuildContext {
             config,
             output_dir,
             temp_dir,
+            runtime_executable: None,
             assets: Vec::new(),
             frontend: None,
             python: None,

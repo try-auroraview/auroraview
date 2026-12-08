@@ -127,29 +127,30 @@ def register_dispatcher_backend(
         backend: Either a ThreadDispatcherBackend subclass or a string path
                  in "module:ClassName" format
         priority: Priority value (higher = tried first)
-        name: Optional display name for the backend
+        name: Stable registry slot. Registering the same name replaces the
+              previous implementation without probing any host SDK.
     """
     global _DISPATCHER_BACKENDS, _cached_backend
 
+    # Install lazy built-ins before a caller replaces a named slot. This does
+    # not probe availability or import any host SDK.
+    _register_builtin_backends()
     _cached_backend = None
-
-    if isinstance(backend, type):
-        identifier = backend
-    else:
-        identifier = backend
-
-    for i, (_, existing_spec, _) in enumerate(_DISPATCHER_BACKENDS):
-        if existing_spec is identifier or existing_spec == identifier:
-            _DISPATCHER_BACKENDS[i] = (priority, backend, name)
-            _DISPATCHER_BACKENDS.sort(key=lambda x: x[0], reverse=True)
-            display_name = _get_spec_name(backend, name)
-            logger.debug(f"Updated dispatcher backend {display_name} with priority {priority}")
-            return
-
-    _DISPATCHER_BACKENDS.append((priority, backend, name))
-    _DISPATCHER_BACKENDS.sort(key=lambda x: x[0], reverse=True)
     display_name = _get_spec_name(backend, name)
-    logger.debug(f"Registered dispatcher backend {display_name} with priority {priority}")
+
+    for index, (_, existing_spec, existing_name) in enumerate(_DISPATCHER_BACKENDS):
+        if (
+            _get_spec_name(existing_spec, existing_name) == display_name
+            or existing_spec is backend
+            or existing_spec == backend
+        ):
+            _DISPATCHER_BACKENDS[index] = (priority, backend, name)
+            break
+    else:
+        _DISPATCHER_BACKENDS.append((priority, backend, name))
+
+    _DISPATCHER_BACKENDS.sort(key=lambda entry: entry[0], reverse=True)
+    logger.debug("Registered dispatcher backend %s with priority %s", display_name, priority)
 
 
 def unregister_dispatcher_backend(backend: BackendSpec) -> bool:
@@ -188,37 +189,21 @@ def _register_builtin_backends() -> None:
 
     _builtins_registered = True
 
-    from .backends import (
-        BlenderDispatcherBackend,
-        FallbackDispatcherBackend,
-        HoudiniDispatcherBackend,
-        MaxDispatcherBackend,
-        MayaDispatcherBackend,
-        NukeDispatcherBackend,
-        QtDispatcherBackend,
-        UnrealDispatcherBackend,
+    builtins = (
+        ("maya", "Maya", DispatcherPriority.MAYA),
+        ("houdini", "Houdini", DispatcherPriority.HOUDINI),
+        ("nuke", "Nuke", DispatcherPriority.NUKE),
+        ("blender", "Blender", DispatcherPriority.BLENDER),
+        ("max", "Max", DispatcherPriority.MAX),
+        ("unreal", "Unreal", DispatcherPriority.UNREAL),
+        ("qt", "Qt", DispatcherPriority.QT),
+        ("fallback", "Fallback", DispatcherPriority.FALLBACK),
     )
-
-    register_dispatcher_backend(
-        MayaDispatcherBackend, priority=DispatcherPriority.MAYA, name="Maya"
-    )
-    register_dispatcher_backend(
-        HoudiniDispatcherBackend, priority=DispatcherPriority.HOUDINI, name="Houdini"
-    )
-    register_dispatcher_backend(
-        NukeDispatcherBackend, priority=DispatcherPriority.NUKE, name="Nuke"
-    )
-    register_dispatcher_backend(
-        BlenderDispatcherBackend, priority=DispatcherPriority.BLENDER, name="Blender"
-    )
-    register_dispatcher_backend(MaxDispatcherBackend, priority=DispatcherPriority.MAX, name="Max")
-    register_dispatcher_backend(
-        UnrealDispatcherBackend, priority=DispatcherPriority.UNREAL, name="Unreal"
-    )
-    register_dispatcher_backend(QtDispatcherBackend, priority=DispatcherPriority.QT, name="Qt")
-    register_dispatcher_backend(
-        FallbackDispatcherBackend, priority=DispatcherPriority.FALLBACK, name="Fallback"
-    )
+    for module, name, priority in builtins:
+        spec = "auroraview.utils.thread_dispatcher.backends.{}:{}DispatcherBackend".format(
+            module, name
+        )
+        register_dispatcher_backend(spec, priority=priority, name=name)
 
 
 def get_dispatcher_backend() -> "ThreadDispatcherBackend":

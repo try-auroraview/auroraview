@@ -471,11 +471,17 @@ jobs:
           key: ${{ runner.os }}-cargo-pack-${{ hashFiles('Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-pack-
 
+      - name: Setup packaging task runner
+        uses: loonghao/vx@vx-v0.9.33
+        with:
+          version: '0.9.33'
+          github-token: ${{ github.token }}
+          tools: 'just'
+
       - name: Test auroraview-pack
         run: |
-          echo "Testing auroraview-pack..."
-          cargo test -p auroraview-pack
-          cargo clippy -p auroraview-pack -- -D warnings
+          vx just pack-tool-test
+          vx just pack-tool-lint
 
       - name: Test vx integration (RFC 0003)
         run: |

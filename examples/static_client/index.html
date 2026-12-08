@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AuroraView Static Notes</title>
+<style>
+body{font:16px/1.6 system-ui,sans-serif;background:#f3f6f1;color:#17352e;max-width:680px;margin:70px auto;padding:24px}
+h1{font-size:36px}textarea{box-sizing:border-box;width:100%;min-height:220px;padding:18px;font:inherit;border:1px solid #9cb4a7;border-radius:8px}
+button{padding:10px 22px;background:#245d4a;color:white;border:0;border-radius:6px;font:inherit;cursor:pointer}
+</style></head><body><main>
+<p>AuroraView / HTML + JavaScript</p><h1>Local notes, one executable.</h1>
+<p>This application runs without a Python backend. Notes stay on this device.</p>
+<label for="notes">Notes</label><textarea id="notes" placeholder="Write a note..."></textarea>
+<p><button id="save">Save notes</button> <output id="status" aria-live="polite">Ready</output></p>
+</main><script>
+const notes=document.getElementById('notes');
+notes.value=localStorage.getItem('auroraview.static.notes')||'';
+document.getElementById('save').addEventListener('click',()=>{
+try{localStorage.setItem('auroraview.static.notes',notes.value);document.getElementById('status').textContent='Saved locally';}
+catch(error){document.getElementById('status').textContent=String(error);}
+});
+</script></body></html>
