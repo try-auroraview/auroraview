@@ -38,6 +38,7 @@ export class Client extends EventEmitter {
   #finishClose() {
     if (this.#closed) return;
     this.#closed = true;
+    this.#handlers.clear();
     if (this.#handle) native.release(this.#handle);
     this.#handle = undefined;
     this.emit('close');
@@ -64,7 +65,7 @@ export class Client extends EventEmitter {
     } catch (error) {
       if (this.#closed) return;
       try {
-        await this.#request({ command: 'reject', id: event.id, code: String(error.code ?? 'HANDLER_ERROR'), message: String(error.message ?? error) });
+        await this.#request({ command: 'reject', id: event.id, code: String(error?.code ?? 'HANDLER_ERROR'), message: String(error?.message ?? error) });
       } catch (replyError) {
         if (!this.#closed) this.emit('runtimeError', replyError);
       }
@@ -102,6 +103,7 @@ export class Client extends EventEmitter {
   }
 
   async unsubscribe(event, listener) {
+    if (!this.listeners(event).includes(listener)) return;
     if (this.listenerCount(event) <= 1) await this.#request({ command: 'off', event });
     this.off(event, listener);
   }

@@ -45,3 +45,16 @@ test('worker termination shuts down its native owner', { skip: !windows, timeout
   await once(worker, 'message', { signal: AbortSignal.timeout(30000) });
   assert.equal(await worker.terminate(), 1);
 });
+
+test('non-Error handler failures reject the frontend call', { skip: !windows, timeout: 30000 }, async t => {
+  const client = await createClient({
+    content: { kind: 'html', value: `<script>window.auroraview.whenReady().then(async () => {
+      try { await window.auroraview.call('api.fail', {}); }
+      catch (error) { window.auroraview.send_event('failure', {code:error.code, message:error.message}); }
+    });</script>` },
+    visible: false, events: ['failure'], bindings: { 'api.fail': () => { throw null; } },
+  });
+  t.after(() => client.close());
+  const [error] = await once(client, 'failure', { signal: AbortSignal.timeout(15000) });
+  assert.deepEqual(error, { code: 'HANDLER_ERROR', message: 'null' });
+});

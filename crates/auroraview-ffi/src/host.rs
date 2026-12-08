@@ -62,6 +62,9 @@ impl Session {
 
     /// Read one call or event. Only one consumer should poll a session.
     pub fn poll(&self, timeout: Duration) -> Result<Event> {
+        if !timeout.is_zero() && std::thread::current().id() == self.shared.owner {
+            return Err(auroraview_core::client::Error::OwnerThreadWait.into());
+        }
         self.shared.events.poll(timeout)
     }
 

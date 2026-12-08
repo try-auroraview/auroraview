@@ -128,6 +128,14 @@ fn owner_cannot_wait_for_itself(fixture: Fixture) {
 }
 
 #[rstest]
+fn owner_cannot_block_its_event_poll(fixture: Fixture) {
+    assert!(matches!(
+        fixture.session.poll(Duration::from_secs(1)),
+        Err(Error::Core(CoreError::OwnerThreadWait))
+    ));
+}
+
+#[rstest]
 fn protocol_calls_round_trip_with_single_use_tokens(mut fixture: Fixture) {
     call(&fixture.host, "js-1");
     fixture.host.dispatch().unwrap();
