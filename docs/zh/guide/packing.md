@@ -196,6 +196,26 @@ Fixed Version 会增加包体积，安全更新需要随应用自行发布。
 解压方法及 Windows 文件访问权限要求见[微软部署文档](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution)。
 Python、DCC 和 CLI 共用[运行时环境变量配置](./installation.md#windows-webview2-运行时)。
 
+### 构建独立运行时 release 附件
+
+普通 Python / UE 工具也可以直接使用便携 ZIP。包中包含完整微软运行时、`setup.cmd`、
+`fix.cmd`、激活脚本及逐文件 SHA256 清单，使用方法见
+[安装指南](./installation.md#portable-webview2)。
+
+```bash
+vx just webview2-bundle
+```
+
+构建读取 `scripts/ci/webview2-runtime.lock.json`，校验固定 CAB，使用 Windows
+`expand.exe` 解压并检查桥接 DLL，生成
+`target/webview2-bundles/auroraview-webview2-<version>-windows-x64.zip` 和校验文件。
+已有 release 工作流会将它们作为必需附件上传。AuroraView 版本读取 `pyproject.toml`，
+release tag 必须与该版本一致。
+
+维护者通过 `vx just webview2-pin --version <微软四段版本号>` 显式更新运行时，并审阅
+锁文件中的来源 URL、大小和 SHA256。发布构建只使用提交的锁文件，不查询 `latest`。
+原始运行时中的文件及 notices 全部保留。
+
 ## Vx 依赖引导
 
 AuroraView Pack 可以在打包阶段下载/内嵌 vx runtime 以及其他资源，提供统一的工具链并支持离线安装。

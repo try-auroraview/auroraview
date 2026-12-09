@@ -42,6 +42,27 @@ default:
     @vx just --list
 
 # WebView2 runtime and offline packaging checks.
+webview2-pin *ARGS:
+    vx uv run --no-project --python 3.11 scripts/ci/build_webview2_bundle.py pin {{ARGS}}
+
+webview2-bundle *ARGS:
+    vx uv run --no-project --python 3.11 scripts/ci/build_webview2_bundle.py build {{ARGS}}
+
+webview2-verify *ARGS:
+    vx uv run --no-project --python 3.11 scripts/ci/build_webview2_bundle.py verify {{ARGS}}
+
+test-webview2-setup:
+    vx uv run --no-project --python 3.11 -m unittest discover -s tests/python/unit -p test_webview2_setup.py -v
+    vx uv run --no-project --python 3.11 --with pyyaml -m unittest discover -s scripts/ci -p test_webview2_bundle.py -v
+
+lint-webview2-setup:
+    vx uvx ruff check python/auroraview/webview2.py scripts/ci/build_webview2_bundle.py tests/python/unit/test_webview2_setup.py scripts/ci/test_webview2_bundle.py
+    vx uvx ruff format --check python/auroraview/webview2.py scripts/ci/build_webview2_bundle.py tests/python/unit/test_webview2_setup.py scripts/ci/test_webview2_bundle.py
+
+format-webview2-setup:
+    vx uvx ruff check --fix python/auroraview/webview2.py scripts/ci/build_webview2_bundle.py tests/python/unit/test_webview2_setup.py scripts/ci/test_webview2_bundle.py
+    vx uvx ruff format python/auroraview/webview2.py scripts/ci/build_webview2_bundle.py tests/python/unit/test_webview2_setup.py scripts/ci/test_webview2_bundle.py
+
 test-webview2:
     vx cargo test --locked -p auroraview-core --features webview2-runtime --test webview2_runtime_tests
     vx cargo test --locked -p auroraview-pack --test webview2_bundle_tests

@@ -55,6 +55,53 @@ system installation. Download installers and Fixed Version packages from
 Fixed Version bundles need to be updated with your application; they do not
 receive Evergreen updates.
 
+### Portable release: extract, set up, and repair {#portable-webview2}
+
+GitHub releases include `auroraview-webview2-<version>-windows-x64.zip` for ordinary
+Python tools and UE plugins. This is a complete Fixed Version dependency bundle;
+the AuroraView Python wheel remains part of your tool's normal distribution.
+
+Extract the ZIP into a writable local directory, such as `D:\ToolDeps\WebView2`.
+Run `setup.cmd` once. It verifies the file checksums and x64 bridge, prepares
+AppContainer permissions, and sets `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` in the
+Windows **user** environment. It does not run a system installer or request
+administrator access. Restart already-running UE/editor launchers afterwards.
+
+For a shell-local configuration, run `activate.ps1` in PowerShell, or
+`activate.cmd` in cmd.exe, then launch the tool from that shell. Manual setup is:
+
+```powershell
+$env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = 'D:\ToolDeps\WebView2\runtime'
+```
+
+Read-only checks and one-click repair:
+
+```powershell
+.\setup.ps1 -Mode Check -Json
+.\fix.cmd
+# Offline repair from an intact original ZIP:
+.\setup.ps1 -Mode Fix -Source 'D:\Downloads\original-bundle.zip'
+```
+
+`fix` restores missing or corrupted files from the supplied offline source, or
+from the Microsoft CAB pinned in the bundle manifest. Network access is needed
+only when damaged files need to be downloaded. Both the source and repaired
+runtime are verified; an invalid source leaves existing runtime files untouched.
+
+With the Python helper, configure the **current UE/Python process** before its
+first view is created:
+
+```python
+from auroraview.webview2 import setup
+
+setup(bundle_dir=r"D:\ToolDeps\WebView2", repair=True)
+```
+
+The helper is Python 3.7 compatible, uses only the standard library, and does not
+require Qt. Its default scope is the current Python process; `persist=True` also
+configures future Windows user processes. Existing WebView2 environments require
+a host restart to use a changed runtime directory.
+
 ### With Qt Support
 
 For Qt-based DCC applications (Maya, Houdini, Nuke, 3ds Max):

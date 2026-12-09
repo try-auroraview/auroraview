@@ -331,6 +331,28 @@ ship security updates. See [Microsoft's deployment documentation](https://learn.
 for package extraction and Windows access-permission requirements. Native Python,
 DCC and CLI entry points share the same [environment variable setup](./installation.md#webview2-on-windows).
 
+### Building the standalone runtime release asset
+
+The portable ZIP also works with Python/UE tools that do not use packed EXEs.
+It contains the complete Microsoft runtime, `setup.cmd`, `fix.cmd`, activation
+scripts, and a SHA256 manifest. Usage is described in the
+[installation guide](./installation.md#portable-webview2).
+
+```bash
+vx just webview2-bundle
+```
+
+The build reads `scripts/ci/webview2-runtime.lock.json`, verifies the pinned CAB,
+expands it with Windows `expand.exe`, validates the bridge, and generates
+`target/webview2-bundles/auroraview-webview2-<version>-windows-x64.zip` plus its
+checksum. The existing release workflow uploads both as required assets.
+The AuroraView version comes from `pyproject.toml`; release tags must match it.
+
+Maintainers update the runtime deliberately by running `vx just webview2-pin
+--version <Microsoft-four-part-version>` and reviewing the resulting source URL,
+size, and SHA256. Releases use the checked-in lock and never resolve `latest`.
+All upstream runtime files, including notices, are preserved.
+
 ## Vx dependency bootstrap
 
 AuroraView Pack can download/embed vx runtime and other assets during packing to provide a unified toolchain for offline installs.

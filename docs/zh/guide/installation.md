@@ -50,6 +50,49 @@ AuroraView 不会下载或主动提权；安装器按微软规则决定用户级
 获取；离线分发见[打包指南](./packing.md#webview2-离线-bundle)。
 Fixed Version 不会随 Evergreen 自动更新，需要随应用维护升级。
 
+### 便携 release：解压、配置与修复 {#portable-webview2}
+
+GitHub release 会附带 `auroraview-webview2-<version>-windows-x64.zip`，可用于普通
+Python 工具和 UE 插件。这是完整的 Fixed Version 运行时依赖包；AuroraView Python
+wheel 仍随工具或插件正常分发。
+
+将 ZIP 解压到可写的本地目录，例如 `D:\ToolDeps\WebView2`，运行一次 `setup.cmd`。
+脚本会校验文件哈希和 x64 桥接 DLL、配置 AppContainer 权限，并设置 Windows
+**用户级** `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`。不执行系统安装器、不主动提权。
+已运行的 UE 或编辑器启动器需要重启后读取新环境。
+
+如需只配置当前终端，在 PowerShell 中运行 `activate.ps1`，或在 cmd.exe 中运行
+`activate.cmd`，随后从该终端启动工具。也可直接设置环境变量：
+
+```powershell
+$env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = 'D:\ToolDeps\WebView2\runtime'
+```
+
+只读诊断和一键修复：
+
+```powershell
+.\setup.ps1 -Mode Check -Json
+.\fix.cmd
+# 离线时从未损坏的原始 ZIP 恢复：
+.\setup.ps1 -Mode Fix -Source 'D:\Downloads\original-bundle.zip'
+```
+
+`fix` 优先使用显式指定的离线源；未指定源且文件损坏时，下载清单中固定版本、固定
+SHA256 的微软 CAB。只在需要下载修复文件时联网。修复前验证来源，修复后再次校验；
+来源不完整或校验失败时，不覆盖现有运行时文件。
+
+UE 或 Python 工具可在首次创建视图前直接配置**当前进程**：
+
+```python
+from auroraview.webview2 import setup
+
+setup(bundle_dir=r"D:\ToolDeps\WebView2", repair=True)
+```
+
+Python 入口兼容 Python 3.7，仅使用标准库，不需要 Qt。默认只设置当前 Python 进程；
+传入 `persist=True` 会同时配置未来启动的 Windows 用户进程。
+如果宿主已经初始化过 WebView2，更换运行时目录后需要重启宿主。
+
 ### 带 Qt 支持
 
 对于基于 Qt 的 DCC 应用程序（Maya、Houdini、Nuke、3ds Max）：
