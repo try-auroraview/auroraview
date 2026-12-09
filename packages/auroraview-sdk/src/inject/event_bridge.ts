@@ -330,7 +330,7 @@
         const payload = {
           type: 'event',
           event: event,
-          detail: detail || {},
+          detail: detail === undefined ? {} : detail,
         };
         window.ipc!.postMessage(JSON.stringify(payload));
         debugLog('Event sent:', event, DEBUG ? detail : '(detail hidden)');

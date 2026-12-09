@@ -35,6 +35,8 @@ The package exports `@auroraview/sdk/browser` as a plain script at
 `window.AuroraViewSDK.createAuroraView()`. AuroraView Unreal injects this same
 public SDK before its frontend fragment; bundled frontends can also import
 `createAuroraView` from `@auroraview/sdk` normally.
+The plain script exposes the shared client and signals without automatically
+starting optional DOM plugins.
 
 The browser build targets Chromium 59 syntax and avoids `globalThis` and
 `Array.prototype.flatMap` requirements. It still needs the host's AuroraView

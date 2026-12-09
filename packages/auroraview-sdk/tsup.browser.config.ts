@@ -2,7 +2,7 @@ import { defineConfig } from 'tsup';
 
 // One public SDK for static pages and native hosts. No host transport is bundled.
 export default defineConfig({
-  entry: { auroraview: 'src/index.ts' },
+  entry: { auroraview: 'src/browser.ts' },
   format: ['iife'],
   globalName: 'AuroraViewSDK',
   platform: 'browser',

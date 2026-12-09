@@ -225,7 +225,7 @@
           const payload = {
             type: "event",
             event,
-            detail: detail || {}
+            detail: detail === void 0 ? {} : detail
           };
           window.ipc.postMessage(JSON.stringify(payload));
           debugLog("Event sent:", event, DEBUG ? detail : "(detail hidden)");
