@@ -27,6 +27,7 @@ pub fn configure_webview_builder(
     let web_context = Box::leak(Box::new(create_web_context(config)?));
 
     // Create the WebView builder
+    auroraview_core::webview2_runtime::ensure()?;
     let mut webview_builder = WryWebViewBuilder::new_with_web_context(web_context);
 
     // Configure dev tools

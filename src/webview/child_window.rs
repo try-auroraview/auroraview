@@ -43,6 +43,7 @@ pub fn create_child_webview_window(
     width: u32,
     height: u32,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    auroraview_core::webview2_runtime::ensure()?;
     use tao::platform::windows::EventLoopBuilderExtWindows;
 
     let url = url.to_string();

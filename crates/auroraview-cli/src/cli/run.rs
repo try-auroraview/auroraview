@@ -550,6 +550,7 @@ pub fn run_webview(args: RunArgs) -> Result<()> {
     let mut web_context = WebContext::new(Some(data_dir));
 
     // Create WebView with custom protocol support
+    auroraview_core::webview2_runtime::ensure()?;
     let mut webview_builder = WryWebViewBuilder::new_with_web_context(&mut web_context);
 
     // Register auroraview:// protocol if assets_root is set

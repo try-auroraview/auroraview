@@ -163,6 +163,39 @@ cargo run -p auroraview-cli --release -- pack --config auroraview.pack.toml
 cargo run -p auroraview-cli --release -- pack --config auroraview.pack.toml --build
 ```
 
+## WebView2 离线 bundle
+
+通过 `[bundle.windows.webview2]` 将运行时依赖放入打包 EXE，路径相对于清单文件：
+
+```toml
+[bundle.windows.webview2]
+installer = "./vendor/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+```
+
+安装器在 WebView2 预热前解压，只有系统运行时缺失或不完整时才执行。
+离线机器应使用 Evergreen **Standalone Installer**，较小的 Bootstrapper 仍需要联网。
+安装器应匹配目标架构。解压文件按应用内容哈希缓存，缓存文件丢失或截断时会重新提取。
+
+如需绕过系统安装，可以直接携带**完整解压的 Fixed Version 目录**：
+
+```toml
+[bundle.windows.webview2]
+runtime_dir = "./vendor/WebView2FixedVersion"
+```
+
+AuroraView 会提取包括 `EBWebView` 在内的全部文件，在预热和创建视图之前设置
+`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`。Windows 下会为解压缓存配置 AppContainer
+读取和执行权限，以满足 Windows 10 上 Fixed Version 120+ 的要求。
+外部环境变量指定的目录需要由部署者预先配置相应权限。
+用户显式设置的环境变量优先于 bundle
+和 `[runtime.env]`；`AURORAVIEW_WEBVIEW2_INSTALLER` 同样可以覆盖内嵌安装器。
+显式运行时目录无效时直接报错，因为安装 Evergreen 无法修复 Fixed Version 目录。
+
+可以同时配置安装器和 Fixed Version 目录，此时目录配置优先。
+Fixed Version 会增加包体积，安全更新需要随应用自行发布。
+解压方法及 Windows 文件访问权限要求见[微软部署文档](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution)。
+Python、DCC 和 CLI 共用[运行时环境变量配置](./installation.md#windows-webview2-运行时)。
+
 ## Vx 依赖引导
 
 AuroraView Pack 可以在打包阶段下载/内嵌 vx runtime 以及其他资源，提供统一的工具链并支持离线安装。

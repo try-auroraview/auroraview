@@ -93,6 +93,11 @@ fn default_inherit_env() -> Vec<String> {
             "USERPROFILE".to_string(),
             "APPDATA".to_string(),
             "LOCALAPPDATA".to_string(),
+            "ProgramFiles".to_string(),
+            "ProgramFiles(x86)".to_string(),
+            "ProgramW6432".to_string(),
+            "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER".to_string(),
+            "AURORAVIEW_WEBVIEW2_INSTALLER".to_string(),
             "HOMEDRIVE".to_string(),
             "HOMEPATH".to_string(),
             "COMPUTERNAME".to_string(),
@@ -289,6 +294,10 @@ impl WindowConfig {
 /// Controls Windows-specific executable resources and behavior.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct WindowsPlatformConfig {
+    /// Optional offline WebView2 dependency bundled with the application.
+    #[serde(default)]
+    pub webview2: WebView2BundleConfig,
+
     /// Path to the .ico icon file (overrides $$bundle$$.icon)
     #[serde(default)]
     pub icon: Option<PathBuf>,
@@ -332,6 +341,17 @@ pub struct WindowsPlatformConfig {
     /// Timestamp server URL for code signing
     #[serde(default)]
     pub timestamp_url: Option<String>,
+}
+
+/// Offline WebView2 inputs at `[bundle.windows.webview2]`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct WebView2BundleConfig {
+    /// Complete extracted Fixed Version directory, including `EBWebView`.
+    #[serde(default)]
+    pub runtime_dir: Option<PathBuf>,
+    /// Evergreen standalone installer or bootstrapper executable.
+    #[serde(default)]
+    pub installer: Option<PathBuf>,
 }
 
 impl WindowsPlatformConfig {

@@ -168,16 +168,11 @@ pub fn run_packed_app() -> Result<()> {
         eprintln!("[DEBUG] AuroraView packed app starting in debug mode...");
     }
 
-    // Start WebView2 warmup IMMEDIATELY - this runs in background while we read overlay
-    // This is critical for reducing cold-start latency by 2-4 seconds
-    warmup::start_webview2_warmup();
-
     // Start performance metrics
     let mut metrics = PackedMetrics::new();
     let startup_start = Instant::now();
 
     // Read overlay data from the executable with metrics
-    // Note: WebView2 warmup is running in parallel during this I/O operation
     let exe_path = std::env::current_exe()?;
     let overlay = OverlayReader::read_with_metrics(&exe_path, Some(&mut metrics))
         .with_context(|| "Failed to read overlay data")?
@@ -270,5 +265,27 @@ pub fn run_packed_app() -> Result<()> {
         }
     }
 
+    #[cfg(target_os = "windows")]
+    {
+        use auroraview_core::webview2_runtime::{INSTALLER_ENV, RUNTIME_DIR_ENV};
+        let cache =
+            get_runtime_cache_dir_with_hash(&overlay.config.output_name, &overlay.content_hash)
+                .join("webview2");
+        let bundled = auroraview_pack::webview2::extract(&overlay, &cache)?;
+        for (name, value) in [
+            (RUNTIME_DIR_ENV, bundled.runtime_dir),
+            (INSTALLER_ENV, bundled.installer),
+        ] {
+            // Configure before WebView2 warmup or creating an environment.
+            // Explicit operator overrides always win over embedded dependencies.
+            if std::env::var_os(name).is_none_or(|value| value.is_empty()) {
+                if let Some(value) = value {
+                    std::env::set_var(name, value);
+                }
+            }
+        }
+    }
+    auroraview_core::webview2_runtime::ensure()?;
+    warmup::start_webview2_warmup();
     webview::run_packed_webview(overlay, metrics)
 }

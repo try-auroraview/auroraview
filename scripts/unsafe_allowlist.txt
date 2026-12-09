@@ -16,6 +16,7 @@ crates/auroraview-core/src/builder/com_init.rs | 1 | COM apartment initializatio
 crates/auroraview-core/src/builder/vibrancy.rs | 8 | DWM/User32 dynamic symbol calls and window composition attributes.
 crates/auroraview-core/src/builder/window_style.rs | 31 | Win32 subclassing, DWM attributes, owner/parent mutation, and GDI brush lifecycle.
 crates/auroraview-core/src/utils.rs | 1 | Win32 process handle query and handle close.
+crates/auroraview-core/src/webview2_runtime/windows.rs | 1 | Native WebView2 version discovery requires an FFI out pointer; a valid stack pointer and CoTaskMemPWSTR guard bound its lifetime and free the COM allocation on every path.
 crates/auroraview-core/src/window/mod.rs | 2 | Win32 message posting and HWND destruction for native windows.
 crates/auroraview-ffi/src/abi.rs | 16 | C ABI string reads, caller-owned output writes and library-owned event string reclamation; native client ownership uses checked integer tokens rather than foreign pointers.
 crates/auroraview-ffi/tests/abi_tests.rs | 4 | Exercise documented C ABI pointer contracts with live CStrings, initialized outputs and explicitly supported null inputs.

@@ -495,6 +495,7 @@ pub mod win {
     }
 
     fn create_environment_blocking() -> Result<Environment> {
+        auroraview_core::webview2_runtime::ensure()?;
         // Ensure we're in an STA; ignore if already initialized.
         #[allow(unsafe_code)]
         unsafe {
