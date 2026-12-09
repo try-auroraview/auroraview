@@ -5,6 +5,7 @@
  */
 
 import { EventEmitter, getGlobalEmitter } from './events';
+import { getRealm } from './realm';
 import { createSignal, type AuroraSignal } from './signals';
 import { waitForBridge, type ReadyOptions } from './readiness';
 import type {
@@ -240,7 +241,7 @@ type ClientGlobal = typeof globalThis & { [CLIENT_KEY]?: AuroraViewClient };
  * Create or get the AuroraView client instance
  */
 export function createAuroraView(): AuroraViewClient {
-  const root = globalThis as ClientGlobal;
+  const root = getRealm() as ClientGlobal;
   return root[CLIENT_KEY] ?? (root[CLIENT_KEY] = new AuroraViewClientImpl());
 }
 
@@ -256,5 +257,5 @@ export function getAuroraView(): AuroraViewClient {
  * @internal
  */
 export function _resetClientInstance(): void {
-  delete (globalThis as ClientGlobal)[CLIENT_KEY];
+  delete (getRealm() as ClientGlobal)[CLIENT_KEY];
 }

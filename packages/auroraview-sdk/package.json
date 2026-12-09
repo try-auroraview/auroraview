@@ -6,7 +6,10 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "unpkg": "./dist/auroraview.js",
+  "jsdelivr": "./dist/auroraview.js",
   "exports": {
+    "./browser": "./dist/auroraview.js",
     "./inject/event-bridge": "./dist/inject/event_bridge.js",
     ".": {
       "types": "./dist/index.d.ts",
@@ -25,7 +28,7 @@
     }
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && tsup --config tsup.browser.config.ts",
     "build:assets": "tsup --config tsup.assets.config.ts",
     "build:all": "npm run build && npm run build:assets",
     "dev": "tsup --watch",

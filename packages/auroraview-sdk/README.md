@@ -28,6 +28,21 @@ yarn add @auroraview/sdk
 
 ## Quick Start
 
+### Static HTML and embedded browsers
+
+The package exports `@auroraview/sdk/browser` as a plain script at
+`dist/auroraview.js`. Load a local copy before application code to access
+`window.AuroraViewSDK.createAuroraView()`. AuroraView Unreal injects this same
+public SDK before its frontend fragment; bundled frontends can also import
+`createAuroraView` from `@auroraview/sdk` normally.
+
+The browser build targets Chromium 59 syntax and avoids `globalThis` and
+`Array.prototype.flatMap` requirements. It still needs the host's AuroraView
+bridge; it does not install a transport. Use returned disconnect callbacks or
+`signal.disconnect()` on older hosts without `AbortController`. React/Vue
+adapters and application dependencies have their own browser requirements.
+Native CEF rendering must be verified separately from package/VM checks.
+
 ### Signals and owned connections
 
 Use the SDK's signal API instead of repeating bridge setup and subscription

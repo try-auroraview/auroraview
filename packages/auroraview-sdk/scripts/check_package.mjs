@@ -66,6 +66,7 @@ async function consume() {
     exports.push({ subpath, targets, import: esm, require: cjs });
   }
   assert(metadata.exports['./inject/event-bridge'], 'Missing public injection export');
+  assert(metadata.exports['./browser'], 'Missing public browser SDK export');
 
   // Optional framework peers are intentionally absent. Resolve their entries,
   // but execute the framework-independent root in genuine Node SSR conditions.
@@ -179,8 +180,51 @@ async function consume() {
     delete globalThis.window;
     for (const timer of timers) clearTimeout(timer);
   }
-  return { package: metadata.name, version: metadata.version, node: process.version, exports, checks,
+  const browser = await consumeBrowser(require.resolve('@auroraview/sdk/browser'));
+  return { package: metadata.name, version: metadata.version, node: process.version, exports, checks, browser,
     bridge_sha256: sha256(bridgeFile), optional_framework_peers_executed: false };
+}
+
+async function consumeBrowser(file) {
+  const sent = [], calls = [];
+  const window = {
+    addEventListener() {},
+    auroraview: {
+      _ready: true,
+      trigger() {},
+      call(method, params) { calls.push({ method, params }); return Promise.resolve(params); },
+      invoke(method, params) { calls.push({ method, params }); return Promise.resolve(params); },
+      send_event(event, data) { sent.push({ event, data }); },
+    },
+  };
+  const context = vm.createContext({ window, console: { ...console, log() {}, debug() {} },
+    setTimeout, clearTimeout, setInterval, clearInterval });
+  // Chromium 59 lacks these globals/APIs. This is a VM contract, not CEF proof.
+  vm.runInContext('globalThis = undefined; Array.prototype.flatMap = undefined;', context);
+  const script = new vm.Script(readFileSync(file, 'utf8'), { filename: file });
+  script.runInContext(context);
+  const client = context.AuroraViewSDK.createAuroraView();
+  assert.equal(await client.whenReady(), client);
+  assert.deepEqual(await client.call('tools.echo', { value: false, zero: 0 }), { value: false, zero: 0 });
+  assert.deepEqual(await client.invoke('tools.echo', { value: 0 }), { value: 0 });
+  const owner = client.signal('scene.changed'), other = client.signal('scene.changed');
+  const received = [], independent = [];
+  owner.connect(value => received.push(value));
+  owner.connect(value => received.push(value), { once: true });
+  other.connect(value => independent.push(value));
+  window.auroraview.trigger('scene.changed', false);
+  owner.disconnect();
+  window.auroraview.trigger('scene.changed', 0);
+  assert.deepEqual(received, [false, false]);
+  assert.deepEqual(independent, [false, 0]);
+  await other.emit({ false_value: false, zero: 0 });
+  assert.deepEqual(sent, [{ event: 'scene.changed', data: { false_value: false, zero: 0 } }]);
+  other.disconnect();
+  script.runInContext(context);
+  assert.equal(context.AuroraViewSDK.createAuroraView(), client, 'Reinjection shares the public client');
+  assert.equal(calls.length, 2);
+  return { sha256: sha256(file), legacy_globals: true, calls: true,
+    owned_signals: true, typed_events: true, reinjection: true, native_cef: false };
 }
 
 function pack() {

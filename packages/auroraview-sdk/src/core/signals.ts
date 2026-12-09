@@ -44,7 +44,8 @@ export function createSignal<T>(client: AuroraViewClient, event: string): Aurora
     },
     disconnect(slot) {
       const owned = slot ? connections.get(slot) : undefined;
-      const subscriptions = slot ? [...(owned ?? [])] : [...connections.values()].flatMap(set => [...set]);
+      const subscriptions = slot ? [...(owned ?? [])] : [];
+      if (!slot) connections.forEach(set => set.forEach(disconnect => subscriptions.push(disconnect)));
       subscriptions.forEach(disconnect => disconnect());
     },
     async emit(data) {

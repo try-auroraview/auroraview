@@ -5,6 +5,7 @@
  */
 
 import type { EventHandler, Unsubscribe } from './types';
+import { getRealm } from './realm';
 
 /**
  * Event emitter with unsubscribe support
@@ -113,6 +114,6 @@ type EventGlobal = typeof globalThis & { [EMITTER_KEY]?: EventEmitter };
  * Get the global event emitter instance
  */
 export function getGlobalEmitter(): EventEmitter {
-  const root = globalThis as EventGlobal;
+  const root = getRealm() as EventGlobal;
   return root[EMITTER_KEY] ?? (root[EMITTER_KEY] = new EventEmitter());
 }
