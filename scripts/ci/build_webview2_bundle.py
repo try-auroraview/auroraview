@@ -200,10 +200,16 @@ Extract the entire ZIP to a local directory. No system installer or Python is ne
   `powershell -File setup.ps1 -Mode Fix -Source D:\\Downloads\\original-bundle.zip`
 * Read-only diagnosis: `powershell -File setup.ps1 -Mode Check -Json`
 
-In an existing AuroraView Python tool, before creating any view:
+In an existing Python tool, disable automatic warmup before importing AuroraView
+so setup selects the runtime before WebView2 initializes:
+
+    import os
+    os.environ["AURORAVIEW_DISABLE_WARMUP"] = "1"
 
     from auroraview.webview2 import setup
     setup(bundle_dir=r"D:\\ToolDeps\\WebView2", repair=True)
+
+If the host already initialized WebView2, restart it before changing runtimes.
 
 This archive contains the WebView2 dependency. Install the AuroraView Python
 wheel separately as part of your tool/plugin distribution. Fixed Version security

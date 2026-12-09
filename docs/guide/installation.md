@@ -91,9 +91,14 @@ only when damaged files need to be downloaded. Both the source and repaired
 runtime are verified; an invalid source leaves existing runtime files untouched.
 
 With the Python helper, configure the **current UE/Python process** before its
-first view is created:
+first view is created. AuroraView normally starts background warmup on import;
+disable it before importing the helper so setup selects the runtime first:
 
 ```python
+import os
+
+os.environ["AURORAVIEW_DISABLE_WARMUP"] = "1"
+
 from auroraview.webview2 import setup
 
 setup(bundle_dir=r"D:\ToolDeps\WebView2", repair=True)
