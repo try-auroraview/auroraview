@@ -156,6 +156,33 @@ pip install "auroraview[qt]"
 
 > **Note for Qt DCCs**: The `[qt]` extra installs `QtPy` as a thin compatibility layer across PySide2, PySide6, PyQt5, and PyQt6.
 
+### Windows: missing or damaged WebView2
+
+If startup reports a missing WebView2 runtime or
+`EBWebView/x64/EmbeddedBrowserWebView.dll`, download the portable dependency ZIP
+from the [latest release](https://github.com/try-auroraview/auroraview/releases/latest)
+or choose a version from [all releases](https://github.com/try-auroraview/auroraview/releases).
+The name identifies both versions and the platform:
+`auroraview-webview2-<auroraview-version>-runtime-<webview2-version>-windows-x64.zip`.
+Choose the architecture of the **Python/UE process**; the current bundle is Windows x64.
+
+1. Extract the entire ZIP into a writable local directory, such as `D:\ToolDeps\WebView2`.
+2. Run `setup.cmd` to validate the runtime and set the Windows user environment.
+3. Restart UE, your editor, or its launcher, then run the tool again.
+
+You can also set the runtime directory before launching the tool:
+
+```powershell
+$env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = 'D:\ToolDeps\WebView2\runtime'
+```
+
+Point this variable to the complete runtime directory, not an installer EXE.
+Run `fix.cmd` to restore missing or damaged files. No system installation or
+administrator access is required; the AuroraView Python wheel is installed separately.
+See the [setup, Python integration, and offline repair guide](./docs/guide/installation.md#portable-webview2)
+for process-only configuration and repair from an original ZIP. Fixed Version
+runtimes require updates through a newer bundle; they do not update automatically.
+
 ### Linux
 
 Linux wheels are distributed via [GitHub Releases](https://github.com/try-auroraview/auroraview/releases) due to system WebKitGTK dependencies:

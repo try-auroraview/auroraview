@@ -182,7 +182,9 @@ def package_runtime(runtime: Path, lock: Dict[str, Any], version: str, output: P
         files={path.relative_to(runtime).as_posix(): sha256(path) for path in files},
     )
     output.mkdir(parents=True, exist_ok=True)
-    name = "auroraview-webview2-{}-windows-{}.zip".format(version, lock["architecture"])
+    name = "auroraview-webview2-{}-runtime-{}-windows-{}.zip".format(
+        version, lock["runtime_version"], lock["architecture"]
+    )
     target = output / name
     readme = """# AuroraView portable WebView2 runtime
 

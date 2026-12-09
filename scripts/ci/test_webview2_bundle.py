@@ -41,6 +41,7 @@ class BundleTests(unittest.TestCase):
     def test_zip_contains_runtime_setup_and_file_integrity_manifest(self):
         with mock.patch.object(BUILDER, "run_check"):
             bundle = BUILDER.package_runtime(self.runtime, self.lock, "1.2.3", self.root / "out")
+        self.assertEqual(bundle.name, "auroraview-webview2-1.2.3-runtime-1.2.3.4-windows-x64.zip")
         with zipfile.ZipFile(bundle) as archive:
             names = set(archive.namelist())
             self.assertTrue(
@@ -56,6 +57,8 @@ class BundleTests(unittest.TestCase):
             )
             manifest = json.loads(archive.read("webview2-manifest.json"))
             self.assertEqual(manifest["architecture"], self.lock["architecture"])
+            self.assertEqual(manifest["release_version"], "1.2.3")
+            self.assertEqual(manifest["runtime_version"], self.lock["runtime_version"])
             for relative, digest in manifest["files"].items():
                 self.assertEqual(
                     hashlib.sha256(archive.read("runtime/" + relative)).hexdigest(), digest

@@ -57,8 +57,10 @@ receive Evergreen updates.
 
 ### Portable release: extract, set up, and repair {#portable-webview2}
 
-GitHub releases include `auroraview-webview2-<version>-windows-x64.zip` for ordinary
-Python tools and UE plugins. This is a complete Fixed Version dependency bundle;
+[GitHub releases](https://github.com/try-auroraview/auroraview/releases) include
+`auroraview-webview2-<auroraview-version>-runtime-<webview2-version>-windows-x64.zip`
+for ordinary Python tools and UE plugins. The name records both versions, the
+platform, and the process architecture. This is a complete Fixed Version dependency bundle;
 the AuroraView Python wheel remains part of your tool's normal distribution.
 
 Extract the ZIP into a writable local directory, such as `D:\ToolDeps\WebView2`.

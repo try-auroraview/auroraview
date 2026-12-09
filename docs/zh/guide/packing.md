@@ -208,7 +208,7 @@ vx just webview2-bundle
 
 构建读取 `scripts/ci/webview2-runtime.lock.json`，校验固定 CAB，使用 Windows
 `expand.exe` 解压并检查桥接 DLL，生成
-`target/webview2-bundles/auroraview-webview2-<version>-windows-x64.zip` 和校验文件。
+`target/webview2-bundles/auroraview-webview2-<auroraview-version>-runtime-<webview2-version>-windows-x64.zip` 和校验文件。
 已有 release 工作流会将它们作为必需附件上传。AuroraView 版本读取 `pyproject.toml`，
 release tag 必须与该版本一致。
 

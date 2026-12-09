@@ -155,6 +155,30 @@ pip install "auroraview[qt]"
 
 > **Qt 系 DCC 说明**：`[qt]` 可选依赖会自动安装 `QtPy`，统一适配不同 DCC 内置的 PySide2 / PySide6 / PyQt5 / PyQt6。
 
+### Windows：缺少或损坏的 WebView2
+
+如果启动提示缺少 WebView2 运行时或
+`EBWebView/x64/EmbeddedBrowserWebView.dll`，可从[最新 Release](https://github.com/try-auroraview/auroraview/releases/latest)
+下载便携依赖 ZIP，也可在[全部 Release](https://github.com/try-auroraview/auroraview/releases)
+中选择历史版本。文件名包含 AuroraView 版本、WebView2 版本、平台和架构：
+`auroraview-webview2-<auroraview-version>-runtime-<webview2-version>-windows-x64.zip`。
+请按 **Python/UE 进程架构**选择；当前提供 Windows x64 包。
+
+1. 将整个 ZIP 解压到可写的本地目录，例如 `D:\ToolDeps\WebView2`。
+2. 运行 `setup.cmd`，校验运行时并配置 Windows 用户级环境变量。
+3. 重启 UE、编辑器或其启动器，再运行工具。
+
+也可在启动工具前直接指定运行时目录：
+
+```powershell
+$env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = 'D:\ToolDeps\WebView2\runtime'
+```
+
+环境变量应指向完整运行时目录，不能指向安装器 EXE。文件缺失或损坏时运行
+`fix.cmd` 即可修复。无需系统安装或管理员权限，AuroraView Python wheel 仍随工具安装。
+当前进程配置、Python 调用和原始 ZIP 离线修复方法见[部署与修复指南](./docs/zh/guide/installation.md#portable-webview2)。
+Fixed Version 运行时不会自动更新，后续需通过新版依赖包升级。
+
 ### Linux
 
 由于系统 WebKitGTK 依赖限制，Linux 预编译 wheel 通过 [GitHub Releases](https://github.com/try-auroraview/auroraview/releases) 分发：

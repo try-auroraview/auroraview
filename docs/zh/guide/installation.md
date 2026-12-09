@@ -52,7 +52,9 @@ Fixed Version 不会随 Evergreen 自动更新，需要随应用维护升级。
 
 ### 便携 release：解压、配置与修复 {#portable-webview2}
 
-GitHub release 会附带 `auroraview-webview2-<version>-windows-x64.zip`，可用于普通
+[GitHub Release](https://github.com/try-auroraview/auroraview/releases) 会附带
+`auroraview-webview2-<auroraview-version>-runtime-<webview2-version>-windows-x64.zip`，
+文件名同时标识 AuroraView 版本、WebView2 版本、平台和进程架构，可用于普通
 Python 工具和 UE 插件。这是完整的 Fixed Version 运行时依赖包；AuroraView Python
 wheel 仍随工具或插件正常分发。
 

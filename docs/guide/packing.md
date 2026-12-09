@@ -344,7 +344,7 @@ vx just webview2-bundle
 
 The build reads `scripts/ci/webview2-runtime.lock.json`, verifies the pinned CAB,
 expands it with Windows `expand.exe`, validates the bridge, and generates
-`target/webview2-bundles/auroraview-webview2-<version>-windows-x64.zip` plus its
+`target/webview2-bundles/auroraview-webview2-<auroraview-version>-runtime-<webview2-version>-windows-x64.zip` plus its
 checksum. The existing release workflow uploads both as required assets.
 The AuroraView version comes from `pyproject.toml`; release tags must match it.
 
