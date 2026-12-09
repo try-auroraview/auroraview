@@ -8,6 +8,7 @@ import os
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -122,9 +123,12 @@ class AdapterTests(unittest.TestCase):
 
 class ProcessArchitectureTests(unittest.TestCase):
     def test_python_adapter_keeps_python37_syntax(self):
+        # Python 3.7's parser already enforces its native grammar; the version
+        # override was introduced in Python 3.8.
+        options = {"feature_version": 7} if sys.version_info >= (3, 8) else {}
         ast.parse(
             (ROOT / "python/auroraview/webview2.py").read_text(encoding="utf-8"),
-            feature_version=(3, 7),
+            **options,
         )
 
     def test_x64_emulation_uses_interpreter_architecture(self):
