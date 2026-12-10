@@ -47,7 +47,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.5.16" # x-release-please-version
+version = "0.5.17" # x-release-please-version
 edition = "2021"
 # Workspace tests and benchmarks include dcc-mcp-protocols 0.15 (Rust 1.95).
 rust-version = "1.95"
