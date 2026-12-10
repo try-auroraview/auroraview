@@ -145,6 +145,10 @@ The release process is handled by `.github/workflows/release.yml`, which manages
 3. **Package Publishing**: Publishes Python wheels to PyPI and verifies the independent Web SDK release
 4. **GitHub Releases**: Creates release assets including CLI binaries and Gallery executables
 
+release-please updates workspace package versions in `Cargo.lock` together with
+`Cargo.toml` and `pyproject.toml`. Independently versioned contract and workspace-hack
+crates keep their own versions. Strict Cargo checks remain enabled for release PRs.
+
 ### Supported Platforms
 
 | Platform | Architecture | Python Wheel | PyPI Upload | GitHub Release |

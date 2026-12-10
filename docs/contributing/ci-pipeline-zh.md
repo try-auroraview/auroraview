@@ -145,6 +145,10 @@ CI 使用路径过滤器来确定运行哪些工作流：
 3. **包发布**: 发布 Python wheel 到 PyPI，并验证独立 Web SDK 的发布结果
 4. **GitHub 发布**: 创建包含 CLI 二进制文件和 Gallery 可执行文件的发布资源
 
+release-please 同步更新 `Cargo.toml`、`pyproject.toml` 和 `Cargo.lock` 中的工作区版本。
+独立维护版本的 contract、workspace-hack crate 保留自身版本，发布 PR 继续使用严格的
+Cargo 锁文件检查。
+
 ### 支持的平台
 
 | 平台 | 架构 | Python Wheel | PyPI 上传 | GitHub 发布 |

@@ -1,6 +1,8 @@
 """Offline checks for the external SDK release identity gate."""
 
+import base64
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 
@@ -37,6 +39,56 @@ class SdkReleaseTests(unittest.TestCase):
         ):
             with self.subTest(repository=repository), self.assertRaises(ValueError):
                 release.validate(self.package(repository=repository), "1.2.3")
+
+    def audit(self, repository):
+        statement = {
+            "predicate": {
+                "buildDefinition": {
+                    "externalParameters": {
+                        "workflow": {
+                            "repository": repository,
+                            "path": ".github/workflows/release.yml",
+                        }
+                    }
+                }
+            }
+        }
+        return {
+            "verified": [
+                {
+                    "name": release.PACKAGE,
+                    "version": "1.2.3",
+                    "attestationBundles": [
+                        {
+                            "predicateType": release.PROVENANCE,
+                            "bundle": {
+                                "dsseEnvelope": {
+                                    "payload": base64.b64encode(
+                                        json.dumps(statement).encode()
+                                    ).decode()
+                                }
+                            },
+                        }
+                    ],
+                }
+            ]
+        }
+
+    def test_verified_provenance_from_sdk_workflow_is_accepted(self):
+        release.validate_audit(
+            self.audit("https://github.com/try-auroraview/auroraview-web-sdk"), "1.2.3"
+        )
+
+    def test_missing_or_other_repository_provenance_fails(self):
+        for report in ({}, self.audit("https://github.com/try-auroraview/auroraview")):
+            with self.subTest(report=report), self.assertRaises(ValueError):
+                release.validate_audit(report, "1.2.3")
+
+    def test_invalid_signatures_fail_even_with_expected_provenance(self):
+        report = self.audit("https://github.com/try-auroraview/auroraview-web-sdk")
+        report["invalid"] = [{"name": release.PACKAGE}]
+        with self.assertRaises(ValueError):
+            release.validate_audit(report, "1.2.3")
 
 
 if __name__ == "__main__":

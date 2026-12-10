@@ -21,6 +21,11 @@
           "type": "toml",
           "path": "pyproject.toml",
           "jsonpath": "$.project.version"
+        },
+        {
+          "type": "toml",
+          "path": "Cargo.lock",
+          "jsonpath": "$.package[?(!@.source && @.name.value != 'auroraview-contract' && @.name.value != 'auroraview-workspace-hack')].version"
         }
       ]
     }

@@ -1,5 +1,6 @@
 """Verify the independently published Web SDK without npm write credentials."""
 
+import base64
 import json
 import os
 import re
@@ -12,6 +13,7 @@ PACKAGE = "@auroraview/sdk"
 REPOSITORY = "git+https://github.com/try-auroraview/auroraview-web-sdk.git"
 REGISTRY = "https://registry.npmjs.org/"
 NPM = ["vx", "npm@24.22.3"]
+PROVENANCE = "https://slsa.dev/provenance/v1"
 
 
 def validate(metadata, version):
@@ -21,6 +23,28 @@ def validate(metadata, version):
     repository = metadata.get("repository", {})
     if not isinstance(repository, dict) or repository.get("url") != REPOSITORY:
         raise ValueError("Web SDK must be published from auroraview-web-sdk")
+
+
+def validate_audit(report, version):
+    """Require npm-verified provenance from the independent release workflow."""
+    if report.get("invalid") or report.get("missing"):
+        raise ValueError("Web SDK has invalid or missing npm signatures")
+    for package in report.get("verified", []):
+        if package.get("name") != PACKAGE or package.get("version") != version:
+            continue
+        for attestation in package.get("attestationBundles", []):
+            if attestation.get("predicateType") != PROVENANCE:
+                continue
+            statement = json.loads(
+                base64.b64decode(attestation["bundle"]["dsseEnvelope"]["payload"], validate=True)
+            )
+            workflow = statement["predicate"]["buildDefinition"]["externalParameters"]["workflow"]
+            if (
+                workflow.get("repository") == "https://github.com/try-auroraview/auroraview-web-sdk"
+                and workflow.get("path") == ".github/workflows/release.yml"
+            ):
+                return
+    raise ValueError("Web SDK has no verified provenance from its release repository")
 
 
 def run():
@@ -48,17 +72,26 @@ def run():
             "registry=" + REGISTRY + "\n@auroraview:registry=" + REGISTRY + "\n", encoding="utf-8"
         )
         environment["NPM_CONFIG_USERCONFIG"] = str(config)
-        for arguments in (
-            ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--omit=optional"],
-            ["audit", "signatures"],
-        ):
-            subprocess.run(
-                NPM + arguments + ["--registry", REGISTRY],
-                cwd=root,
-                env=environment,
-                check=True,
-                timeout=240,
-            )
+        subprocess.run(
+            NPM
+            + ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--omit=optional"]
+            + ["--registry", REGISTRY],
+            cwd=root,
+            env=environment,
+            check=True,
+            timeout=240,
+        )
+        audited = subprocess.run(
+            NPM
+            + ["audit", "signatures", "--json", "--include-attestations", "--registry", REGISTRY],
+            cwd=root,
+            env=environment,
+            check=True,
+            timeout=240,
+            capture_output=True,
+            text=True,
+        )
+        validate_audit(json.loads(audited.stdout), version)
         metadata = json.loads(
             (root / "node_modules/@auroraview/sdk/package.json").read_text(encoding="utf-8")
         )
