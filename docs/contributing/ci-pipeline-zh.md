@@ -142,8 +142,12 @@ CI 使用路径过滤器来确定运行哪些工作流：
 
 1. **版本管理**: 使用 `release-please` 自动化版本升级和变更日志生成
 2. **Wheel 构建**: 为所有支持的平台构建平台特定的 wheel
-3. **包发布**: 发布到 PyPI（Python）和 npm（TypeScript SDK）
+3. **包发布**: 发布 Python wheel 到 PyPI，并验证独立 Web SDK 的发布结果
 4. **GitHub 发布**: 创建包含 CLI 二进制文件和 Gallery 可执行文件的发布资源
+
+release-please 同步更新 `Cargo.toml`、`pyproject.toml` 和 `Cargo.lock` 中的工作区版本。
+独立维护版本的 contract、workspace-hack crate 保留自身版本，发布 PR 继续使用严格的
+Cargo 锁文件检查。
 
 ### 支持的平台
 
@@ -165,12 +169,22 @@ CI 使用路径过滤器来确定运行哪些工作流：
 
 ### NPM 发布
 
-SDK 作为 `@auroraview/sdk` 发布到 npm。如果发布失败：
+依据 RFC 0020，`@auroraview/sdk` 由独立仓库
+[auroraview-web-sdk](https://github.com/try-auroraview/auroraview-web-sdk) 发布。
+npm Trusted Publisher 归属于该仓库的 `release.yml` 和 `npm` environment。
+SDK 与 Core 独立维护版本，Core 的 release-please 不再修改 SDK 包版本。
 
-1. **Token 过期**: 在 https://www.npmjs.com/settings/loonghao/tokens 生成新令牌
-2. **创建自动化令牌**: 选择具有发布权限的 "Automation" 类型
-3. **更新 GitHub Secret**: 在仓库设置中设置 `NPM_TOKEN`
-4. **验证包访问权限**: 确保包存在并且您具有发布权限
+Core 通过 `.auroraview-sdk-version` 固定已发布的 SDK 版本。上传 Release 附件前，
+`verify-sdk-release.yml` 会从公开 registry 安装该版本，禁用安装脚本，验证 npm 签名
+和构建来源，并核对包名、版本及发布仓库。整个过程不使用 npm 写入凭据。
+本地可运行 `vx just check-sdk-release` 执行相同验证。
+仓库切换期间，主仓现有的 SDK 构建和消费者测试继续保留。
+
+### macOS Intel Gallery
+
+x64 Gallery 使用原生 `macos-15-intel` runner。cryptography 49+ 等 Python 依赖已不再
+提供 Intel macOS wheel，改由原生 runner 使用架构校验后的静态 OpenSSL 编译扩展，
+保证便携产物不依赖构建机器上的 Homebrew 安装。
 
 ### PyPI 发布
 
@@ -201,12 +215,10 @@ Python 包作为 `auroraview` 发布到 PyPI。关键注意事项：
 
 错误：`404 Not Found - PUT https://registry.npmjs.org/@auroraview%2fsdk`
 
-**解决方案**：
-1. 验证 npm trusted publishing 已绑定此 GitHub 仓库/包，或使用 `NPM_TOKEN`
-2. 验证 GitHub 仓库 secrets 中已设置 `NPM_TOKEN`
-3. 在 https://www.npmjs.com/settings/loonghao/tokens 生成新令牌
-4. 使用具有发布权限的 "Automation" 令牌类型
-5. 确保令牌未过期
+发包归属为 `try-auroraview/auroraview-web-sdk` 的 `release.yml`、`npm` environment，
+应检查该仓库的 npm Trusted Publisher。Core 不应添加第二套发包授权或发布旧 SDK 副本。
+如果是 Core 的验证任务失败，检查 `.auroraview-sdk-version` 固定版本、registry 可用性、
+npm 签名、构建来源及包仓库元数据。
 
 ### PyPI 发布失败，提示"文件太大"
 

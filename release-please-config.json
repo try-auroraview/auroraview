@@ -23,9 +23,9 @@
           "jsonpath": "$.project.version"
         },
         {
-          "type": "json",
-          "path": "packages/auroraview-sdk/package.json",
-          "jsonpath": "$.version"
+          "type": "toml",
+          "path": "Cargo.lock",
+          "jsonpath": "$.package[?(!@.source && @.name.value != 'auroraview-contract' && @.name.value != 'auroraview-workspace-hack')].version"
         }
       ]
     }

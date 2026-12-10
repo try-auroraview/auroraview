@@ -156,8 +156,8 @@ jobs:
             artifact: auroraview-gallery
             archive: auroraview-gallery-macos-arm64.tar.gz
             wheel-artifact: gallery-wheels-macos-universal2-apple-darwin
-          # macOS Intel (cross-compile on ARM runner)
-          - os: macos-latest
+          # Native Intel is required for Python extensions without x64 wheels.
+          - os: macos-15-intel
             target: x86_64-apple-darwin
             artifact: auroraview-gallery
             archive: auroraview-gallery-macos-x64.tar.gz
@@ -220,6 +220,31 @@ jobs:
       - name: Build CLI (for pack command, Non-Windows)
         if: runner.os != 'Windows'
         run: vx just ci-cli-build ${{ matrix.target }}
+
+      - name: Configure Intel macOS native dependencies
+        if: matrix.target == 'x86_64-apple-darwin'
+        shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          # cryptography 49+ no longer ships macOS Intel wheels. Build its
+          # extension natively and link OpenSSL statically for offline use.
+          test "$(uname -m)" = x86_64
+          openssl_prefix=$(brew --prefix openssl@3 2>/dev/null || true)
+          if [[ ! -f "$openssl_prefix/lib/libssl.a" || ! -f "$openssl_prefix/lib/libcrypto.a" ]]; then
+            brew install openssl@3
+            openssl_prefix=$(brew --prefix openssl@3)
+          fi
+          if ! command -v pkg-config >/dev/null; then
+            brew install pkg-config
+          fi
+          for library in libssl.a libcrypto.a; do
+            test -f "$openssl_prefix/lib/$library"
+            lipo "$openssl_prefix/lib/$library" -verify_arch x86_64
+          done
+          echo "OPENSSL_DIR=$openssl_prefix" >> "$GITHUB_ENV"
+          echo "OPENSSL_STATIC=1" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=$openssl_prefix/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> "$GITHUB_ENV"
 
       - name: Pack Gallery executable (FullStack mode)
         shell: bash
