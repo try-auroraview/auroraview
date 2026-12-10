@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.17](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.16...auroraview-v0.5.17) (2026-12-10)
+
+
+### Bug Fixes
+
+* repair SDK release ownership and Intel Gallery packaging ([#574](https://github.com/try-auroraview/auroraview/issues/574)) ([34c9e4c](https://github.com/try-auroraview/auroraview/commit/34c9e4cc435553b573d759b8d67f3deb32af6dbc))
+
 ## [0.5.16](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.15...auroraview-v0.5.16) (2026-12-10)
 
 

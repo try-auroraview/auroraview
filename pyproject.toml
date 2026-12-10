@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "auroraview"
-version = "0.5.16" # x-release-please-version
+version = "0.5.17" # x-release-please-version
 description = "AuroraView: Rust-powered WebView for Python apps & DCC embedding"
 authors = [
     {name = "Hal Long", email = "hal.long@outlook.com"}
