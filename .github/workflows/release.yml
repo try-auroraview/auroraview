@@ -279,6 +279,20 @@ jobs:
       contents: read
       actions: write
 
+  # Portable WebView2 for Python tools and DCC hosts that cannot use system installs.
+  build-webview2:
+    needs: [release-please, check-tag]
+    if: |
+      !inputs.verify-pypi-identity &&
+      always() &&
+      ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
+       (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true'))
+    uses: ./.github/workflows/build-webview2.yml
+    with:
+      release-tag: ${{ needs.release-please.outputs.tag_name || needs.check-tag.outputs.tag_name }}
+    permissions:
+      contents: read
+
   # Build Gallery standalone executables for all platforms
   build-gallery:
     needs: [release-please, check-tag]
@@ -776,7 +790,7 @@ jobs:
   upload-release-assets:
     name: Upload Release Assets
     runs-on: ubuntu-latest
-    needs: [release-please, check-tag, check-pr-artifacts, pypi-publish, build-cli, build-gallery, reuse-pr-wheels, build-wheels, build-sdist]
+    needs: [release-please, check-tag, check-pr-artifacts, pypi-publish, build-cli, build-gallery, build-webview2, reuse-pr-wheels, build-wheels, build-sdist]
     if: |
       !inputs.verify-pypi-identity &&
       always() &&
@@ -816,6 +830,12 @@ jobs:
           name: cli-all-platforms
           path: cli-artifacts
         continue-on-error: true
+
+      - name: Download portable WebView2 runtime
+        uses: actions/download-artifact@v8
+        with:
+          name: webview2-runtime-windows-x64
+          path: release-artifacts
 
       - name: Download Gallery artifacts
         uses: actions/download-artifact@v8
@@ -954,6 +974,7 @@ jobs:
           echo "- Wheels (Windows x64, macOS universal2, Linux x86_64)" >> $GITHUB_STEP_SUMMARY
           echo "- CLI binaries (x64 and ARM64)" >> $GITHUB_STEP_SUMMARY
           echo "- Gallery binaries (x64 and ARM64)" >> $GITHUB_STEP_SUMMARY
+          echo "- Portable WebView2 runtime with setup/fix scripts (Windows x64)" >> $GITHUB_STEP_SUMMARY
           echo "- Source distribution (sdist)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### PyPI upload job" >> $GITHUB_STEP_SUMMARY

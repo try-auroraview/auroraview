@@ -351,6 +351,10 @@ pub struct CliCommandMeta {
 /// Complete pack configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PackConfig {
+    /// Offline WebView2 bundle inputs; removed from the distributed overlay.
+    #[serde(default)]
+    pub webview2: crate::common::WebView2BundleConfig,
+
     /// Pack mode (URL, Frontend, or FullStack)
     pub mode: PackMode,
 
@@ -513,6 +517,7 @@ impl PackConfig {
     /// public constructors automatically inherit it.
     fn skeleton(mode: PackMode, output_name: String) -> Self {
         Self {
+            webview2: Default::default(),
             mode,
             output_name,
             output_dir: PathBuf::from("."),
@@ -821,6 +826,13 @@ impl PackConfig {
             hooks: manifest.hooks.as_ref().map(|h| h.to_hooks_config(base_dir)),
             remote_debugging_port: manifest.debug.remote_debugging_port,
             windows_resource: manifest.get_windows_resource_config(),
+            webview2: {
+                let input = manifest.get_windows_resource_config().webview2;
+                crate::common::WebView2BundleConfig {
+                    runtime_dir: input.runtime_dir.as_ref().map(&resolve_path),
+                    installer: input.installer.as_ref().map(&resolve_path),
+                }
+            },
             vx: manifest.vx.clone(),
             downloads: manifest.downloads.clone(),
             compression_level: manifest.build.compression_level,

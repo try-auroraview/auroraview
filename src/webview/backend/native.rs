@@ -898,6 +898,7 @@ impl NativeBackend {
             }
         };
 
+        auroraview_core::webview2_runtime::ensure()?;
         let mut builder = WryWebViewBuilder::new_with_web_context(&mut web_context);
 
         // Set remote debugging port for CDP (Chrome DevTools Protocol) connections

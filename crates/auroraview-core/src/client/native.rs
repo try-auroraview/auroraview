@@ -56,6 +56,7 @@ impl ClientBuilder {
         options: ViewOptions,
         wrap: impl FnOnce(wry::WebView) -> S,
     ) -> Result<Client<S>> {
+        crate::webview2_runtime::ensure().map_err(|err| Error::Surface(err.to_string()))?;
         let ipc = self.handle();
         let navigation = self.handle();
         let mut builder = wry::WebViewBuilder::new()

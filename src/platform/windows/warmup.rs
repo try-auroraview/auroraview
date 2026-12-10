@@ -321,6 +321,7 @@ fn warmup_webview2_runtime() -> Result<(), String> {
         DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE,
     };
 
+    auroraview_core::webview2_runtime::ensure().map_err(|err| err.to_string())?;
     tracing::debug!("[warmup] Creating WebView2 Environment...");
 
     let (tx, rx) = mpsc::channel();

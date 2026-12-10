@@ -840,6 +840,10 @@ impl TabManager {
     ///
     /// Reference: <https://github.com/MicrosoftEdge/WebView2Browser>
     pub fn run(&mut self) {
+        if let Err(err) = auroraview_core::webview2_runtime::ensure() {
+            tracing::error!("[TabManager] WebView2 runtime unavailable: {err}");
+            return;
+        }
         #[cfg(target_os = "linux")]
         use tao::platform::unix::EventLoopBuilderExtUnix;
         #[cfg(target_os = "windows")]

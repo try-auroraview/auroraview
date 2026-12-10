@@ -8,6 +8,10 @@
 /// reducing cold-start latency by 2-4 seconds.
 #[cfg(target_os = "windows")]
 pub fn start_webview2_warmup() {
+    if let Err(err) = auroraview_core::webview2_runtime::ensure() {
+        tracing::warn!("[warmup] WebView2 runtime unavailable: {err}");
+        return;
+    }
     use std::sync::OnceLock;
     use std::thread;
     use std::time::Instant;

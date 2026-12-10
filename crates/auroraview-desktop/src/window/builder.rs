@@ -84,6 +84,9 @@ pub fn create_window_with_router(
     // Create WebContext
     let mut web_context = create_web_context(&config);
 
+    auroraview_core::webview2_runtime::ensure()
+        .map_err(|err| DesktopError::WebViewCreation(err.to_string()))?;
+
     // Build WebView
     let mut webview_builder = WebViewBuilder::new_with_web_context(&mut web_context);
 

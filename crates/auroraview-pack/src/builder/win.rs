@@ -139,6 +139,9 @@ impl Builder for WinBuilder {
             }
         }
 
+        // Resolve offline WebView2 before any native runtime startup.
+        crate::webview2::bundle(&mut overlay)?;
+
         // Bundle configured extensions into overlay
         super::extensions::bundle(&mut overlay, &overlay_config)?;
 

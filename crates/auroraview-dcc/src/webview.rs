@@ -118,6 +118,8 @@ impl DccWebView {
     /// as a child of the given parent window.
     pub fn init(&self) -> Result<()> {
         let parent = self.config.parent_hwnd.ok_or(DccError::InvalidParent)?;
+        auroraview_core::webview2_runtime::ensure()
+            .map_err(|err| DccError::WebViewCreation(err.to_string()))?;
 
         info!("[DCC] Initializing WebView2 on parent 0x{:X}", parent);
 

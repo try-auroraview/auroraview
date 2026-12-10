@@ -81,6 +81,8 @@ pub mod templates;
 pub mod thread_safety;
 /// Common utility functions.
 pub mod utils;
+/// WebView2 runtime health checks and offline dependency bootstrap.
+pub mod webview2_runtime;
 /// Window information structures.
 pub mod window;
 

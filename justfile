@@ -41,6 +41,50 @@ smoke-runtime-sidecar executable:
 default:
     @vx just --list
 
+# WebView2 runtime and offline packaging checks.
+webview2-pin *ARGS:
+    vx uv run --no-project --python 3.11 scripts/ci/build_webview2_bundle.py pin {{ARGS}}
+
+webview2-bundle *ARGS:
+    vx uv run --no-project --python 3.11 scripts/ci/build_webview2_bundle.py build {{ARGS}}
+
+webview2-verify *ARGS:
+    vx uv run --no-project --python 3.11 scripts/ci/build_webview2_bundle.py verify {{ARGS}}
+
+test-webview2-setup:
+    vx uv run --no-project --python 3.11 -m unittest discover -s tests/python/unit -p test_webview2_setup.py -v
+    vx uv run --no-project --python 3.11 --with pyyaml -m unittest discover -s scripts/ci -p test_webview2_bundle.py -v
+
+lint-webview2-setup:
+    vx uvx ruff check python/auroraview/webview2.py scripts/ci/build_webview2_bundle.py tests/python/unit/test_webview2_setup.py scripts/ci/test_webview2_bundle.py
+    vx uvx ruff format --check python/auroraview/webview2.py scripts/ci/build_webview2_bundle.py tests/python/unit/test_webview2_setup.py scripts/ci/test_webview2_bundle.py
+
+format-webview2-setup:
+    vx uvx ruff check --fix python/auroraview/webview2.py scripts/ci/build_webview2_bundle.py tests/python/unit/test_webview2_setup.py scripts/ci/test_webview2_bundle.py
+    vx uvx ruff format python/auroraview/webview2.py scripts/ci/build_webview2_bundle.py tests/python/unit/test_webview2_setup.py scripts/ci/test_webview2_bundle.py
+
+test-webview2:
+    vx cargo test --locked -p auroraview-core --features webview2-runtime --test webview2_runtime_tests
+    vx cargo test --locked -p auroraview-pack --test webview2_bundle_tests
+    vx cargo test --locked -p auroraview-cli --test webview2_env_tests
+
+lint-webview2:
+    vx cargo clippy --locked -p auroraview-core --features webview2-runtime --test webview2_runtime_tests -- -D warnings
+    vx cargo clippy --locked -p auroraview-pack --test webview2_bundle_tests -- -D warnings
+    vx cargo clippy --locked -p auroraview-cli --test webview2_env_tests -- -D warnings
+
+test-webview2-regression:
+    vx cargo test --locked -p auroraview-pack --test config_tests --test manifest_tests --test builder_tests --test runtime_tests
+    vx cargo test --locked -p auroraview-cli --test packed_tests --test packed_env_var_tests
+
+# Validate all native entry points without launching windows or installers.
+check-webview2:
+    vx cargo check --locked -p auroraview-core --features wry-builder -p auroraview-pack -p auroraview-cli -p auroraview-desktop -p auroraview-dcc
+    vx cargo check --locked -p auroraview --features python-bindings,win-webview2,runtime-desktop,runtime-dcc
+
+format-webview2 *ARGS:
+    vx rustfmt --edition 2021 --config skip_children=true {{ARGS}} crates/auroraview-core/src/webview2_runtime.rs crates/auroraview-core/src/webview2_runtime/windows.rs crates/auroraview-core/tests/webview2_runtime_tests.rs crates/auroraview-core/src/lib.rs crates/auroraview-core/src/client/native.rs crates/auroraview-pack/src/common.rs crates/auroraview-pack/src/config.rs crates/auroraview-pack/src/webview2.rs crates/auroraview-pack/src/lib.rs crates/auroraview-pack/src/builder/win.rs crates/auroraview-pack/tests/webview2_bundle_tests.rs crates/auroraview-cli/src/packed/mod.rs crates/auroraview-cli/src/packed/utils.rs crates/auroraview-cli/src/packed/warmup.rs crates/auroraview-cli/src/cli/run.rs crates/auroraview-cli/tests/webview2_env_tests.rs crates/auroraview-desktop/src/window/builder.rs crates/auroraview-dcc/src/webview.rs src/platform/windows/webview2.rs src/platform/windows/warmup.rs src/webview/backend/native.rs src/webview/desktop/webview_builder.rs src/webview/child_window.rs src/webview/tab_manager.rs
+
 # Renderer-free client ownership, RPC and worker completion contracts.
 test-client:
     vx cargo test --locked -p auroraview-core --test client_tests

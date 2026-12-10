@@ -1,0 +1,12 @@
+{
+  "architecture": "x64",
+  "catalog": "https://developer.microsoft.com/microsoft-edge/api/webview2",
+  "runtime_version": "158.0.4370.61",
+  "schema": 1,
+  "upstream": {
+    "architecture": "x64",
+    "sha256": "46f5d06fa2d0709513f0e92df5ece1d95acd22b2748bb17385bd35e8b0514567",
+    "size": 438710732,
+    "url": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/fb04cb1e-4719-4b6d-adbd-c0733f160944/Microsoft.WebView2.FixedVersionRuntime.158.0.4370.61.x64.cab"
+  }
+}

@@ -1,0 +1,70 @@
+name: Build portable WebView2 runtime
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/build-webview2.yml'
+      - '.github/workflows/release.yml'
+      - 'python/auroraview/webview2.py'
+      - 'python/auroraview/_scripts/**'
+      - 'scripts/ci/*webview2*'
+      - 'tests/python/unit/test_webview2_setup.py'
+      - 'justfile'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release-tag:
+        type: string
+        default: ''
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webview2-runtime-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: loonghao/vx@vx-v0.9.33
+        with:
+          version: '0.9.33'
+          github-token: ${{ github.token }}
+          cache: false
+      - name: Check setup, offline repair and release contracts
+        run: vx just test-webview2-setup
+      - name: Lint deployment code
+        run: vx just lint-webview2-setup
+
+  build:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      WEBVIEW2_RELEASE_TAG: ${{ inputs.release-tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: loonghao/vx@vx-v0.9.33
+        with:
+          version: '0.9.33'
+          github-token: ${{ github.token }}
+          cache: false
+      - name: Acquire pinned Microsoft CAB and package portable runtime
+        run: vx just webview2-bundle
+      - name: Verify extracted release setup without changing user configuration
+        run: vx just webview2-verify
+      - name: Upload portable runtime and checksum
+        uses: actions/upload-artifact@v7
+        with:
+          name: webview2-runtime-windows-x64
+          path: |
+            target/webview2-bundles/*.zip
+            target/webview2-bundles/*.zip.sha256
+          if-no-files-found: error
+          compression-level: 0

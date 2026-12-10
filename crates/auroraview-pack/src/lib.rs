@@ -111,6 +111,9 @@ mod vx_tool;
 // Re-export public API
 pub use bundle::{AssetBundle, BundleBuilder};
 
+/// Offline WebView2 dependency packaging and cache extraction.
+pub mod webview2;
+
 // Re-export common types (unified configuration types)
 pub use common::{
     BundleStrategy, CollectPattern, DebugConfig, HooksConfig, IsolationConfig, LicenseConfig,

@@ -291,6 +291,68 @@ cargo run -p auroraview-cli --release -- pack --config auroraview.pack.toml
 cargo run -p auroraview-cli --release -- pack --config auroraview.pack.toml --build
 ```
 
+## WebView2 offline bundles
+
+Use `[bundle.windows.webview2]` to distribute an offline dependency with the
+packed executable. Paths are relative to the manifest directory.
+
+```toml
+[bundle.windows.webview2]
+installer = "./vendor/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+```
+
+The installer is extracted before WebView2 warmup and is run only if the system
+runtime is missing or incomplete. Use the Evergreen **Standalone Installer** for
+offline machines; Microsoft's smaller bootstrapper still requires internet.
+The installer must match the destination architecture. Files are cached under
+the application's content hash, and missing or truncated cache files are restored.
+
+For a self-contained runtime that bypasses system installation, bundle the
+**entire extracted Fixed Version directory** instead:
+
+```toml
+[bundle.windows.webview2]
+runtime_dir = "./vendor/WebView2FixedVersion"
+```
+
+AuroraView extracts all files, including `EBWebView`, and configures
+`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` before starting warmup or creating a view.
+On Windows, the extracted runtime cache receives AppContainer read/execute
+permissions required by Fixed Version 120+ on Windows 10. Externally configured
+runtime directories must already have the required permissions.
+An explicit environment variable takes precedence over the bundled path and
+`[runtime.env]`; `AURORAVIEW_WEBVIEW2_INSTALLER` likewise overrides a bundled
+installer. Invalid runtime directory overrides fail directly because installing
+Evergreen cannot repair a Fixed Version directory.
+
+An installer and Fixed Version directory may both be supplied, but the directory
+is authoritative. Fixed Version bundles add substantial size and require you to
+ship security updates. See [Microsoft's deployment documentation](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution)
+for package extraction and Windows access-permission requirements. Native Python,
+DCC and CLI entry points share the same [environment variable setup](./installation.md#webview2-on-windows).
+
+### Building the standalone runtime release asset
+
+The portable ZIP also works with Python/UE tools that do not use packed EXEs.
+It contains the complete Microsoft runtime, `setup.cmd`, `fix.cmd`, activation
+scripts, and a SHA256 manifest. Usage is described in the
+[installation guide](./installation.md#portable-webview2).
+
+```bash
+vx just webview2-bundle
+```
+
+The build reads `scripts/ci/webview2-runtime.lock.json`, verifies the pinned CAB,
+expands it with Windows `expand.exe`, validates the bridge, and generates
+`target/webview2-bundles/auroraview-webview2-<auroraview-version>-runtime-<webview2-version>-windows-x64.zip` plus its
+checksum. The existing release workflow uploads both as required assets.
+The AuroraView version comes from `pyproject.toml`; release tags must match it.
+
+Maintainers update the runtime deliberately by running `vx just webview2-pin
+--version <Microsoft-four-part-version>` and reviewing the resulting source URL,
+size, and SHA256. Releases use the checked-in lock and never resolve `latest`.
+All upstream runtime files, including notices, are preserved.
+
 ## Vx dependency bootstrap
 
 AuroraView Pack can download/embed vx runtime and other assets during packing to provide a unified toolchain for offline installs.

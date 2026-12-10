@@ -288,7 +288,13 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
 
 /// Inject environment variables from config
 pub fn inject_environment_variables(env: &std::collections::HashMap<String, String>) {
+    use auroraview_core::webview2_runtime::{INSTALLER_ENV, RUNTIME_DIR_ENV};
     for (key, value) in env {
+        if (key.eq_ignore_ascii_case(RUNTIME_DIR_ENV) || key.eq_ignore_ascii_case(INSTALLER_ENV))
+            && std::env::var_os(key).is_some_and(|current| !current.is_empty())
+        {
+            continue;
+        }
         tracing::debug!("Setting env: {}={}", key, value);
         std::env::set_var(key, value);
     }
