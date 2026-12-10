@@ -142,7 +142,7 @@ The release process is handled by `.github/workflows/release.yml`, which manages
 
 1. **Version Management**: Uses `release-please` to automate version bumps and changelog generation
 2. **Wheel Building**: Builds platform-specific wheels for all supported platforms
-3. **Package Publishing**: Publishes to PyPI (Python) and npm (TypeScript SDK)
+3. **Package Publishing**: Publishes Python wheels to PyPI and verifies the independent Web SDK release
 4. **GitHub Releases**: Creates release assets including CLI binaries and Gallery executables
 
 ### Supported Platforms
@@ -165,17 +165,25 @@ Note: Linux x86_64 wheels are not uploaded to PyPI because they require system l
 
 ### NPM Publishing
 
-The SDK release job publishes the verified `@auroraview/sdk` tarball to
-`https://registry.npmjs.org` using OIDC trusted publishing. The existing workflow
-uses GitHub-hosted runners, Node 24 and npm 11, with `id-token: write` and the
-`npm` environment.
+`@auroraview/sdk` is published by
+[auroraview-web-sdk](https://github.com/try-auroraview/auroraview-web-sdk), as
+specified in RFC 0020. Its npm trusted publisher belongs to that repository's
+`release.yml` workflow and `npm` environment. SDK and Core versions are independent;
+Core's release-please configuration does not update the SDK package version.
 
-The npm trusted publisher must match organization `try-auroraview`, repository
-`auroraview`, workflow filename `release.yml`, and environment `npm`. This
-external npm binding needs separate verification; the presence of a repository
-secret named `NPM_TOKEN` does not establish a valid publisher, and this workflow
-does not consume that secret. See the
-[official npm trusted-publisher documentation](https://docs.npmjs.com/trusted-publishers/).
+Core pins the published SDK version in `.auroraview-sdk-version`. Before uploading
+Release assets, `verify-sdk-release.yml` installs that exact public package with
+lifecycle scripts disabled, verifies npm registry signatures and provenance, and
+checks its package name, version, and publisher repository. It uses no npm write
+credentials. Run the same verification locally with `vx just check-sdk-release`.
+The in-tree SDK build and consumer tests remain in place during the repository cutover.
+
+### macOS Intel Gallery
+
+Gallery uses `macos-15-intel` for the x64 executable. Some Python dependencies,
+including cryptography 49+, no longer publish Intel macOS wheels. The native
+runner builds these extensions against architecture-checked OpenSSL static
+libraries so the resulting bundle does not depend on the runner's Homebrew installation.
 
 ### PyPI Publishing
 
@@ -215,12 +223,11 @@ dispatch just to retry PyPI.
 
 Error: `404 Not Found - PUT https://registry.npmjs.org/@auroraview%2fsdk`
 
-Inspect the publish job's failure and confirm that the package's npm trusted
-publisher matches `try-auroraview/auroraview`, workflow `release.yml`, environment
-`npm`, and permits direct `npm publish`. A maintainer must correct a missing or
-mismatched external binding before rerunning the failed jobs on the same
-verified release run. Existing-version retries compare the official registry's
-integrity with the verified archive before skipping publication.
+Publishing belongs to `try-auroraview/auroraview-web-sdk`, workflow `release.yml`,
+environment `npm`. Check the package's trusted publisher in that repository.
+Core must not add a second publisher or publish its legacy SDK copy. For a Core
+verification failure, check the pinned `.auroraview-sdk-version`, public registry
+availability, npm signatures, provenance, and package repository metadata.
 
 ### PyPI publish fails with "File too large"
 

@@ -152,6 +152,15 @@ gallery-ci-check:
 gallery-ci-stage-wheel wheel_dir:
     vx uv run --no-project --python 3.11 "{{justfile_directory()}}/scripts/ci/stage_gallery_wheel.py" "{{wheel_dir}}"
 
+# Core consumes a signed SDK release owned by the independent Web SDK repository.
+test-sdk-release:
+    vx uvx ruff check scripts/ci/verify_sdk_release.py scripts/ci/test_sdk_release.py
+    vx uvx ruff format --check scripts/ci/verify_sdk_release.py scripts/ci/test_sdk_release.py
+    vx uv run --no-project --python 3.11 -m unittest discover -s scripts/ci -p test_sdk_release.py -v
+
+check-sdk-release:
+    vx uv run --no-project --python 3.11 scripts/ci/verify_sdk_release.py
+
 # Check workflow scripts and a small real build; requires cargo-mutants and nextest.
 test-mutation-workflow:
     vx uvx ruff check --target-version py311 scripts/ci/test_mutation_workflow.py scripts/ci/mutation_changed_files.py

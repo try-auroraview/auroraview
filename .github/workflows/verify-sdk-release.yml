@@ -1,0 +1,32 @@
+name: Verify published Web SDK
+
+on:
+  pull_request:
+    paths:
+      - '.auroraview-sdk-version'
+      - '.github/workflows/verify-sdk-release.yml'
+      - '.github/workflows/release.yml'
+      - 'scripts/ci/verify_sdk_release.py'
+      - 'scripts/ci/test_sdk_release.py'
+      - 'justfile'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: loonghao/vx@vx-v0.9.33
+        with:
+          version: '0.9.33'
+          github-token: ${{ github.token }}
+          cache: false
+      - name: Check SDK release identity contracts
+        run: vx just test-sdk-release
+      - name: Verify published npm package, signatures and provenance
+        run: vx just check-sdk-release
