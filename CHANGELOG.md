@@ -5,6 +5,52 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.16](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.15...auroraview-v0.5.16) (2026-12-10)
+
+
+### Features
+
+* add a host-driven Rust client API ([d7e77db](https://github.com/try-auroraview/auroraview/commit/d7e77dba27d4fc886821687e8b3b16f630d552e5))
+* add a shared browser SDK for embedded hosts ([a73ad4b](https://github.com/try-auroraview/auroraview/commit/a73ad4b196709db893e5e0e0f18b7fe0a5546ff2))
+* add host runtime and shared Qt lifecycle ([37d2989](https://github.com/try-auroraview/auroraview/commit/37d29896a2ac678788ab56e104f3c59052f6bd84))
+* add owned Web SDK signals and bounded readiness ([18535e1](https://github.com/try-auroraview/auroraview/commit/18535e10fce4a4cab3f9dff3e1054062c037e027))
+* expose native client APIs for C++ and Node.js ([dc20649](https://github.com/try-auroraview/auroraview/commit/dc2064904f0388e1c122b8e19dce13cbb6cdf24c))
+* ship portable WebView2 runtime setup and repair ([#572](https://github.com/try-auroraview/auroraview/issues/572)) ([491e620](https://github.com/try-auroraview/auroraview/commit/491e620ad0cde25e55809361f26063bd27f35249))
+* support standalone static frontend packaging ([3086b46](https://github.com/try-auroraview/auroraview/commit/3086b46ab48adadf3f25cbab521c55328c70581f))
+
+
+### Bug Fixes
+
+* check native parent handles at the contract boundary ([b4d3754](https://github.com/try-auroraview/auroraview/commit/b4d375407c41e410a3524b4722aa5a20e720febf))
+* disambiguate the merged FFI lock dependency ([85f072d](https://github.com/try-auroraview/auroraview/commit/85f072dd92d09a93321fadb144f09440e4ed05df))
+* dispatch Qt work through the application thread ([7442efb](https://github.com/try-auroraview/auroraview/commit/7442efb9facd15e61d9ab9ebfcbe1f93f8b769e1))
+* handle native client lifecycle edge cases ([98187b1](https://github.com/try-auroraview/auroraview/commit/98187b15441d2301d63c0c3eb465e646ba163387))
+* preserve event payloads in the shared browser client ([cd280ac](https://github.com/try-auroraview/auroraview/commit/cd280acb13831632ef4526e58b9601fb058e2f99))
+* preserve SDK event cleanup and task formatting ([9394836](https://github.com/try-auroraview/auroraview/commit/939483601cff301fab5c9b6a4ae45cefe9155645))
+
+
+### Code Refactoring
+
+* enforce core dependency and host boundaries ([4de3325](https://github.com/try-auroraview/auroraview/commit/4de3325c899016dfe90e7b12ab984856ba49ec1f))
+* gate desktop browser pages behind a browser-pages feature ([c2f5384](https://github.com/try-auroraview/auroraview/commit/c2f5384ba6171aec47e05404628f6f95ff8be116))
+* import browser and features lazily from the package root ([a65c8b9](https://github.com/try-auroraview/auroraview/commit/a65c8b96f1b81ae2c8cbafe4a7a5ea9cb0ae6e4c))
+* inject retained window host hooks instead of importing bpy ([972a0a2](https://github.com/try-auroraview/auroraview/commit/972a0a263c41870083bd2ff768630ed50ab6df7f))
+* make core plugins and http discovery optional features ([#553](https://github.com/try-auroraview/auroraview/issues/553)) ([16438d5](https://github.com/try-auroraview/auroraview/commit/16438d5e5a3b4cef4fa70af47147171be8b5cea4))
+* make host dispatcher replacement lazy ([5ee07d8](https://github.com/try-auroraview/auroraview/commit/5ee07d87b2d954162672bc5b400f0e45138505bf))
+* move Serializable into core so core stops importing features ([#556](https://github.com/try-auroraview/auroraview/issues/556)) ([a859246](https://github.com/try-auroraview/auroraview/commit/a8592461848b69c12edd5b5d7460af968b51b422))
+* move the system tray behind a desktop-shell feature ([399bbfd](https://github.com/try-auroraview/auroraview/commit/399bbfd7649b56ab256a7de3b4a97cc7ccdf6382))
+* separate packaging from client runtime ([e809ec0](https://github.com/try-auroraview/auroraview/commit/e809ec04e8766e4cbc6b9c34f61b86344187be02))
+* stop python-bindings from enabling telemetry and sentry ([882c110](https://github.com/try-auroraview/auroraview/commit/882c110b3af9fc0b8915fe5372a9475f4322a7d7))
+
+
+### Documentation
+
+* add dual-theme visual architecture diagram to README ([e982c08](https://github.com/try-auroraview/auroraview/commit/e982c08001343adf23dc2714576e64e803b1ebbc))
+* configure portable WebView2 before automatic warmup ([#573](https://github.com/try-auroraview/auroraview/issues/573)) ([573565c](https://github.com/try-auroraview/auroraview/commit/573565c2628c052c3563f73da747ac6fb4a370f9))
+* link contract design docs to public tracking issues ([#521](https://github.com/try-auroraview/auroraview/issues/521)) ([b7d74bb](https://github.com/try-auroraview/auroraview/commit/b7d74bb52df3e7c0f516238fbcfc26b4427f8408))
+* refresh README and upgrade brand logo to v2 ([5261bdd](https://github.com/try-auroraview/auroraview/commit/5261bddbbb74dca37c96b3f2291bbcb32283eca8))
+* **rfc:** add RFC 0020 multi-repo split and naming standardization ([#546](https://github.com/try-auroraview/auroraview/issues/546)) ([2229a55](https://github.com/try-auroraview/auroraview/commit/2229a55a999c6e1b91557a87a02e7ae7bf451fea))
+
 ## [0.5.15](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.14...auroraview-v0.5.15) (2026-11-14)
 
 
