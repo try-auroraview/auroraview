@@ -138,6 +138,65 @@ class GalleryArtifacts(unittest.TestCase):
                 asset.unlink()
 
 
+class GalleryIntelDependencies(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.prefix = self.root / "openssl with spaces"
+        (self.prefix / "lib").mkdir(parents=True)
+        for name in ("libssl.a", "libcrypto.a"):
+            (self.prefix / "lib" / name).write_bytes(b"x86_64\n")
+        self.environment = self.root / "github-env"
+
+    def prepare(self, architecture="x86_64"):
+        command = step(
+            workflow("build-gallery.yml")["jobs"]["build"],
+            "Configure Intel macOS native dependencies",
+        )["run"]
+        # Model the native command contracts, including lipo's file-first syntax.
+        stubs = """
+uname() { printf '%s\\n' "$TEST_ARCH"; }
+brew() {
+  if [[ "$1" == --prefix ]]; then printf '%s\\n' "$TEST_PREFIX";
+  else printf '%s\\n' "$*" >> "$TEST_INSTALLS"; return 1; fi
+}
+pkg-config() { return 0; }
+lipo() {
+  test "$#" = 3 && test -f "$1" && test "$2" = -verify_arch || return 1
+  read -r architecture < "$1"
+  test "$architecture" = "$3"
+}
+"""
+        return subprocess.run(
+            [shutil.which("bash"), "--noprofile", "--norc", "-e", "-c", stubs + command],
+            capture_output=True,
+            text=True,
+            env=dict(
+                os.environ,
+                TEST_ARCH=architecture,
+                TEST_PREFIX=self.prefix.as_posix(),
+                TEST_INSTALLS=(self.root / "installs").as_posix(),
+                GITHUB_ENV=self.environment.as_posix(),
+            ),
+        )
+
+    def test_preinstalled_static_libraries_are_checked_without_brew_changes(self):
+        result = self.prepare()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("OPENSSL_STATIC=1", self.environment.read_text())
+        self.assertFalse((self.root / "installs").exists())
+
+    def test_wrong_library_architecture_does_not_configure_build(self):
+        (self.prefix / "lib/libcrypto.a").write_bytes(b"arm64\n")
+        self.assertNotEqual(self.prepare().returncode, 0)
+        self.assertFalse(self.environment.exists())
+
+    def test_arm_runner_cannot_configure_intel_build(self):
+        self.assertNotEqual(self.prepare("arm64").returncode, 0)
+        self.assertFalse(self.environment.exists())
+
+
 class GalleryWheelStaging(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

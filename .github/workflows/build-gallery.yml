@@ -230,11 +230,17 @@ jobs:
           # cryptography 49+ no longer ships macOS Intel wheels. Build its
           # extension natively and link OpenSSL statically for offline use.
           test "$(uname -m)" = x86_64
-          brew install openssl@3 pkg-config
-          openssl_prefix=$(brew --prefix openssl@3)
+          openssl_prefix=$(brew --prefix openssl@3 2>/dev/null || true)
+          if [[ ! -f "$openssl_prefix/lib/libssl.a" || ! -f "$openssl_prefix/lib/libcrypto.a" ]]; then
+            brew install openssl@3
+            openssl_prefix=$(brew --prefix openssl@3)
+          fi
+          if ! command -v pkg-config >/dev/null; then
+            brew install pkg-config
+          fi
           for library in libssl.a libcrypto.a; do
             test -f "$openssl_prefix/lib/$library"
-            lipo -verify_arch x86_64 "$openssl_prefix/lib/$library"
+            lipo "$openssl_prefix/lib/$library" -verify_arch x86_64
           done
           echo "OPENSSL_DIR=$openssl_prefix" >> "$GITHUB_ENV"
           echo "OPENSSL_STATIC=1" >> "$GITHUB_ENV"
