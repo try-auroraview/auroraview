@@ -222,7 +222,7 @@ rstest = "0.26"
 auroraview-mcp = { path = "crates/auroraview-mcp" }
 test-case = "3.3"
 proptest = "1.11"
-mockall = "0.14"
+mockall = "0.15"
 serial_test = "3.2"
 reqwest = { version = "0.13", features = ["json"] }
 # Snapshot testing (serialize-based golden file testing)
