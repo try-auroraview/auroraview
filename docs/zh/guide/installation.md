@@ -83,9 +83,14 @@ $env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = 'D:\ToolDeps\WebView2\runtime'
 SHA256 的微软 CAB。只在需要下载修复文件时联网。修复前验证来源，修复后再次校验；
 来源不完整或校验失败时，不覆盖现有运行时文件。
 
-UE 或 Python 工具可在首次创建视图前直接配置**当前进程**：
+UE 或 Python 工具可在首次创建视图前直接配置**当前进程**。AuroraView 默认会在
+导入时启动后台预热，因此应在导入 helper 前禁用自动预热，先由 setup 选择运行时：
 
 ```python
+import os
+
+os.environ["AURORAVIEW_DISABLE_WARMUP"] = "1"
+
 from auroraview.webview2 import setup
 
 setup(bundle_dir=r"D:\ToolDeps\WebView2", repair=True)
