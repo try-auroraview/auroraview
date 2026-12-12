@@ -62,7 +62,7 @@ AuroraView 同时服务于 **独立 Python 桌面应用** 与 **专业 DCC 软�
 - **桌面与 DCC 全场景支持**：支持独立桌面应用（`run_desktop`）、Qt 控件无缝嵌入（`QtWebView`）以及原生 HWND 嵌入（`AuroraView`）
 - **现代 Web 技术栈**：自由使用 React、Vue、Svelte、Tailwind 与 TypeScript SDK（`@auroraview/sdk`）
 - **高性能双向 IPC**：支持 Python ↔ JavaScript 异步 RPC（`auroraview.api.*` / `auroraview.call`）、事件推送、共享状态同步与流式通道
-- **内置 MCP Server**：通过 `auroraview-mcp` 向 AI Agent 暴露 WebView 自动化工具与 AG-UI 事件流
+- **MCP 与 AI** 通过独立的 [MCP 适配器](https://github.com/try-auroraview/auroraview-mcp) 共享显式注册的宿主工具。
 - **独立应用打包**：通过 `auroraview-cli pack` 将前端与 Python 后端打包为单文件离线可执行程序
 
 查看 **[DCC 集成指南](./docs/zh/dcc/index.md)** 与 **[快速开始文档](./docs/zh/guide/getting-started.md)** 获取完整教程。
@@ -121,21 +121,11 @@ AuroraView 同时服务于 **独立 Python 桌面应用** 与 **专业 DCC 软�
 - **25+ Chrome 扩展 API 兼容层**：覆盖 `chrome.storage`（`local`/`sync`/`session`）、`bookmarks`、`history`、`downloads`、`cookies`、`notifications`、`tts`、`idle`、`power` 并兼容 WXT 框架
 - **安全机制**：支持 CSP 配置、CORS 控制与细粒度权限管理
 
-### MCP Server 与 AI Agent 集成
-- **MCP Server（`auroraview-mcp`）**：提供 `screenshot`、`load_url`、`load_html`、`eval_js`、`send_event`、`get_hwnd`、`list_webviews`、`create_webview`、`close_webview` 等工具
-- **mDNS 自动发现**：可被 MCP 客户端自动发现连接
-- **AG-UI 协议**：`/agui/events` SSE 端点，支持 Agent 运行态事件流推送
+### MCP 与 AI 集成
 
-```python
-from auroraview import McpServer
-
-server = McpServer(port=7890)
-server.start()  # 非阻塞启动
-server.emit_run_started("run-1", "thread-1")
-server.stop()
-```
-
-详见 **[MCP Server 指南](./docs/mcp/index.md)**。
+[auroraview-mcp](https://github.com/try-auroraview/auroraview-mcp) 维护 Rust CDP 适配器与 Python 工具契约。
+[auroraview-ai](https://github.com/try-auroraview/auroraview-ai) 维护 AI 运行时。
+接入已有服务请参考[共享工具指南](./docs/zh/guide/dcc-mcp.md)。
 
 ---
 
@@ -711,7 +701,7 @@ strategy = "standalone"  # standalone | embedded | portable | pyoxidizer
 - [双向通信指南](./docs/zh/guide/communication.md) — IPC、事件、RPC 与状态同步
 - [Qt 集成指南](./docs/zh/guide/qt-integration.md) — 停靠面板与 `QtWebView` 生命周期
 - [DCC 集成指南](./docs/zh/dcc/index.md) — 各 DCC 软件集成最佳实践
-- [MCP Server 指南](./docs/mcp/index.md) — AI Agent 工具调用与 AG-UI 流式推送
+- [MCP 集成](./docs/mcp/index.md)
 - [应用打包指南](./docs/zh/guide/packing.md) — 单文件可执行程序构建
 - [TypeScript SDK](./docs/zh/guide/typescript-sdk.md) — `@auroraview/sdk` 前端开发接口
 - [无头测试框架](./docs/zh/guide/headless-testing.md) — 自动化 WebView 测试
@@ -758,18 +748,15 @@ auroraview/
 │   ├── auroraview-cli/         # CLI 工具、打包入口与内嵌 Skills
 │   ├── auroraview-desktop/     # 独立桌面运行时、托盘与窗口构建
 │   ├── auroraview-dcc/         # DCC 宿主集成层
-│   ├── auroraview-mcp/         # MCP Server 与 AG-UI SSE 流
 │   ├── auroraview-pack/        # 独立可执行文件打包系统
 │   ├── auroraview-plugins/     # 原生插件架构（fs / process / dialog / shell / clipboard）
 │   ├── auroraview-extensions/  # Chrome 扩展 API 兼容层
 │   ├── auroraview-browser/     # 多标签浏览器及 devtools/tabs/bookmarks/history crates
-│   ├── auroraview-ai-agent/    # AI Agent 侧边栏与 CDP 辅助
 │   ├── auroraview-ue/          # Unreal Engine 集成 crate
 │   └── auroraview-testing/     # Rust 测试工具
 ├── python/auroraview/          # Python 包（AuroraView、QtWebView、run_desktop、testing）
 ├── packages/
-│   ├── auroraview-sdk/         # TypeScript 前端 SDK
-│   └── auroraview-ai/          # 前端 AI 对话与 Agent 组件
+│   └── auroraview-sdk/         # TypeScript 前端 SDK
 ├── gallery/                    # React 交互式示例应用（E2E 基准）
 ├── examples/                   # 可运行的 Python 与 DCC 示例
 ├── assets/brand/               # 无损 SVG 品牌源文件与自动导出管线

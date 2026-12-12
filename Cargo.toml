@@ -24,10 +24,6 @@ members = [
     "crates/auroraview-downloads",
     "crates/auroraview-settings",
     "crates/auroraview-notifications",
-    # AI Agent integration
-    "crates/auroraview-ai-agent",
-    # MCP Server (Model Context Protocol)
-    "crates/auroraview-mcp",
     # UE integration (Unreal Engine)
     "crates/auroraview-ue",
     # Optional headless host-RPC sidecar; independent of WebView/Qt binaries.
@@ -49,7 +45,6 @@ resolver = "2"
 [workspace.package]
 version = "0.5.17" # x-release-please-version
 edition = "2021"
-# Workspace tests and benchmarks include dcc-mcp-protocols 0.15 (Rust 1.95).
 rust-version = "1.95"
 authors = ["Hal Long <hal.long@outlook.com>"]
 license = "MIT"
@@ -219,7 +214,6 @@ webview2-com = { version = "0.39", optional = true }
 criterion = "0.8"
 tempfile = "3.14"
 rstest = "0.26"
-auroraview-mcp = { path = "crates/auroraview-mcp" }
 test-case = "3.3"
 proptest = "1.11"
 mockall = "0.14"
@@ -375,8 +369,4 @@ path = "tests/rust/http_discovery_integration_tests.rs"
 # Benchmarks
 [[bench]]
 name = "ipc_bench"
-harness = false
-
-[[bench]]
-name = "registry_bench"
 harness = false

@@ -39,6 +39,22 @@ def step(job, name):
     return next(step for step in job["steps"] if step.get("name") == name)
 
 
+class GalleryDependencies(unittest.TestCase):
+    def test_gallery_uses_an_immutable_ai_package(self):
+        manifest = tomllib.loads(
+            (ROOT / "gallery/auroraview.pack.toml").read_text(encoding="utf-8")
+        )
+        backend = manifest["backend"]["python"]
+        self.assertTrue(all("auroraview-ai" not in path for path in backend["include_paths"]))
+        pins = [spec for spec in backend["packages"] if spec.startswith("auroraview-ai")]
+        self.assertEqual(len(pins), 1)
+        self.assertRegex(
+            pins[0],
+            r"^auroraview-ai @ https://github\.com/try-auroraview/auroraview-ai/archive/"
+            r"[0-9a-f]{40}\.tar\.gz#sha256=[0-9a-f]{64}&subdirectory=packages/auroraview-ai$",
+        )
+
+
 class GalleryArtifacts(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
