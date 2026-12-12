@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import threading
 from typing import Any, Callable, TypeVar
 
 from ..base import ThreadDispatcherBackend
@@ -13,11 +14,8 @@ T = TypeVar("T")
 class HoudiniDispatcherBackend(ThreadDispatcherBackend):
     """Houdini thread dispatcher backend.
 
-    Uses hdefereval.executeDeferred() for fire-and-forget execution
-    and hdefereval.executeInMainThread() for blocking execution.
-
-    Reference:
-        https://www.sidefx.com/docs/houdini/hom/hou/hdefereval.html
+    Houdini owns the event loop. Synchronous workers submit with
+    executeInMainThreadWithResult. UI callbacks can already access HOM.
     """
 
     def is_available(self) -> bool:
@@ -36,7 +34,17 @@ class HoudiniDispatcherBackend(ThreadDispatcherBackend):
         hdefereval.executeDeferred(lambda: func(*args, **kwargs))
 
     def run_sync(self, func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
-        """Execute function using hdefereval.executeInMainThread()."""
+        """Never block the UI owner waiting on its own idle queue."""
         import hdefereval
 
-        return hdefereval.executeInMainThread(lambda: func(*args, **kwargs))
+        if threading.current_thread() is threading.main_thread():
+            return func(*args, **kwargs)
+
+        dispatch = getattr(hdefereval, "executeInMainThreadWithResult", None)
+        if not callable(dispatch):
+            # Compatibility with older host wrappers. Choose the entry before
+            # submission so exceptions in user code cannot trigger a replay.
+            dispatch = getattr(hdefereval, "executeInMainThread", None)
+        if not callable(dispatch):
+            raise RuntimeError("Houdini has no synchronous main-thread dispatcher")
+        return dispatch(lambda: func(*args, **kwargs))
