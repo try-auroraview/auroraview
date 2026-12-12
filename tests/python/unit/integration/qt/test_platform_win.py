@@ -7,6 +7,7 @@ Note: These tests require qtpy to be installed because the parent
 qt package imports it during package initialization.
 """
 
+import ctypes
 import sys
 from unittest.mock import MagicMock, patch
 
@@ -202,6 +203,9 @@ class TestPrepareHwndForContainer:
         new_style = style_call[0][2]
         assert new_style & WS_CHILD  # WS_CHILD added
         assert not (new_style & WS_POPUP)  # WS_POPUP removed
+        insert_after = mock_win32_apis["user32"].SetWindowPos.call_args[0][1]
+        ctypes.c_ssize_t.from_param(insert_after)
+        assert insert_after == 0
 
     def test_returns_false_on_exception(self, mock_win32_apis):
         """Test that False is returned on exception."""

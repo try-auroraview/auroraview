@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Optional
 
 try:
     from qtpy.QtCore import Qt, QTimer
-    from qtpy.QtWidgets import QApplication
 except ImportError as e:
     raise ImportError(
         "Qt backend requires qtpy and Qt bindings. Install with: pip install auroraview[qt]"
@@ -135,9 +134,8 @@ class LifecycleMixin:
         3. Loading initial URL or HTML
         4. Starting the event timer
 
-        Due to Rust WebView limitations (!Send), we must create and run
-        the WebView on the main thread. We use progressive initialization
-        with QApplication.processEvents() to keep the UI responsive.
+        Create and run the native WebView on the host's main thread. Qt
+        processes its pending events after this show handler returns.
         """
         self._show_start_time = time.time()
         if _VERBOSE_LOGGING:
@@ -157,18 +155,11 @@ class LifecycleMixin:
         # Ensure QStackedWidget shows loading page
         self._stack.setCurrentIndex(0)
 
-        # Process events to ensure the widget geometry is established
-        QApplication.processEvents()
-
-        # Step 2: Initialize WebView with progressive event processing
+        # Keep the entire initialization on the host's event-loop turn.
         self._init_webview_progressive()
 
     def _init_webview_progressive(self) -> None:
-        """Initialize WebView on main thread with progressive event processing.
-
-        This keeps the DCC UI responsive by processing Qt events between
-        initialization steps.
-        """
+        """Create the native view, attach it, then schedule the layout updates."""
         start_time = getattr(self, "_show_start_time", time.time())
 
         # Step 1: Get the core WebView object
@@ -178,26 +169,22 @@ class LifecycleMixin:
             self._webview.show()
             return
 
-        # Process events to keep UI responsive
-        QApplication.processEvents()
-
         # Step 2: Create and show the embedded WebView
         embed_mode = getattr(self, "_embed_mode", None)
         show_embedded = getattr(core, "show_embedded", None)
 
-        # Setup callback for event-driven initialization
-        setup_via_callback = False
+        created_hwnd = None
         if hasattr(core, "set_on_hwnd_created"):
 
             def on_hwnd_created(hwnd):
+                nonlocal created_hwnd
                 if _VERBOSE_LOGGING:
                     logger.debug(f"[LifecycleMixin] Rust callback: HWND created 0x{hwnd:X}")
-                # Initialize container immediately
-                self._create_webview_container(core, hwnd=hwnd)  # type: ignore[attr-defined]
+                # Defer Qt work until the native creation call returns.
+                created_hwnd = hwnd
 
             try:
                 core.set_on_hwnd_created(on_hwnd_created)
-                setup_via_callback = True
                 if _VERBOSE_LOGGING:
                     logger.debug("[LifecycleMixin] set_on_hwnd_created callback registered")
             except Exception as e:
@@ -236,14 +223,8 @@ class LifecycleMixin:
             self._webview.show()
             return
 
-        # Process events after blocking operation
-        QApplication.processEvents()
-
         # Step 3: Create Qt container for WebView
-        if not setup_via_callback:
-            self._create_webview_container(core)  # type: ignore[attr-defined]
-
-        QApplication.processEvents()
+        self._create_webview_container(core, hwnd=created_hwnd)  # type: ignore[attr-defined]
 
         # Step 4: Subclass tao HWND BEFORE making visible to prevent white border flash.
         # The subclass intercepts WM_NCCALCSIZE to force zero NC area.
@@ -273,8 +254,6 @@ class LifecycleMixin:
             if _VERBOSE_LOGGING:
                 logger.debug(f"[LifecycleMixin] Failed to set visibility: {e}")
 
-        QApplication.processEvents()
-
         # Step 6: Switch from loading page to webview page
         self._stack.setCurrentIndex(1)
 
@@ -286,8 +265,6 @@ class LifecycleMixin:
                 if _VERBOSE_LOGGING:
                     logger.debug(f"[LifecycleMixin] Restored visibility: HWND=0x{qt_hwnd:X}")
             self._pre_show_hidden = False
-
-        QApplication.processEvents()
 
         # Step 7: Schedule delayed geometry sync for DCC apps.
         #

@@ -357,9 +357,9 @@ class _ProgressiveHost(_Host):
 
 @pytest.fixture
 def stub_qapp(monkeypatch):
-    """Replace ``QApplication`` with a stub whose ``processEvents`` is a no-op."""
+    """Detect accidental event pumping during the show handler."""
     fake_app = MagicMock()
-    monkeypatch.setattr(lifecycle, "QApplication", fake_app)
+    monkeypatch.setattr(lifecycle, "QApplication", fake_app, raising=False)
     return fake_app
 
 
@@ -384,7 +384,7 @@ class TestInitializeWebView:
         LifecycleMixin._initialize_webview(host)
         assert called == [host]
         assert host._stack.setCurrentIndex.called
-        assert stub_qapp.processEvents.called
+        stub_qapp.processEvents.assert_not_called()
 
     def test_anti_flicker_runs_on_windows(self, monkeypatch, stub_qapp, stub_anti_flicker):
         host = _ProgressiveHost()
@@ -435,6 +435,7 @@ class TestInitWebViewProgressive:
     ):
         host = _ProgressiveHost()
         core = self._make_core()
+        core.show_embedded.side_effect = stub_qapp.processEvents.assert_not_called
         host._webview._core = core
         host._webview._auto_timer = MagicMock()
         monkeypatch.setattr(lifecycle, "sys", types.SimpleNamespace(platform="linux"))
@@ -446,6 +447,7 @@ class TestInitWebViewProgressive:
         assert delays == [150, 500]
         host._webview._auto_timer.start.assert_called_once()
         core.set_visible.assert_called_once_with(True)
+        stub_qapp.processEvents.assert_not_called()
 
     def test_falls_back_to_core_show_when_show_embedded_missing(
         self, captured_timers, stub_qapp, monkeypatch
@@ -479,16 +481,23 @@ class TestInitWebViewProgressive:
         LifecycleMixin._init_webview_progressive(host)
         host._create_webview_container.assert_called()
 
-    def test_callback_creates_container_when_invoked(self, captured_timers, stub_qapp, monkeypatch):
+    def test_callback_defers_container_until_native_show_returns(
+        self, captured_timers, stub_qapp, monkeypatch
+    ):
         host = _ProgressiveHost()
         core = self._make_core()
         host._webview._core = core
         host._webview._auto_timer = MagicMock()
         monkeypatch.setattr(lifecycle, "sys", types.SimpleNamespace(platform="linux"))
+
+        def show_embedded():
+            callback = core.set_on_hwnd_created.call_args[0][0]
+            callback(0xFEED)
+            host._create_webview_container.assert_not_called()
+
+        core.show_embedded.side_effect = show_embedded
         LifecycleMixin._init_webview_progressive(host)
-        cb = core.set_on_hwnd_created.call_args[0][0]
-        cb(0xFEED)
-        host._create_webview_container.assert_any_call(core, hwnd=0xFEED)
+        host._create_webview_container.assert_called_once_with(core, hwnd=0xFEED)
 
     def test_loads_initial_url(self, captured_timers, stub_qapp, monkeypatch):
         host = _ProgressiveHost()

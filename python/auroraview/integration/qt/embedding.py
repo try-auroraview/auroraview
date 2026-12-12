@@ -158,8 +158,6 @@ class EmbeddingMixin:
         Args:
             webview_hwnd: The WebView's native window handle.
         """
-        from qtpy.QtWidgets import QApplication
-
         logger.info(f"[EmbeddingMixin] Using DIRECT embedding mode for HWND=0x{webview_hwnd:X}")
 
         # Ensure key Qt widgets have native window handles created.
@@ -178,11 +176,6 @@ class EmbeddingMixin:
             logger.error("[EmbeddingMixin] Failed to get parent widget HWND")
             self._create_container_qt(webview_hwnd)  # Fallback
             return
-
-        # Flush pending Qt events so that native window creation and
-        # geometry synchronisation from WA_NativeWindow above are fully
-        # processed before we call Win32 SetParent.
-        QApplication.processEvents()
 
         # Get initial size
         size = self.size()  # type: ignore[attr-defined]
@@ -228,10 +221,6 @@ class EmbeddingMixin:
 
         # Fix WebView2 child windows
         self._schedule_child_window_fixes(webview_hwnd)
-
-        # Flush again after all Win32 manipulations so that the message
-        # queue is drained and geometry changes are fully applied.
-        QApplication.processEvents()
 
         logger.info(f"[EmbeddingMixin] Direct embedding successful: HWND=0x{webview_hwnd:X}")
 
@@ -311,8 +300,6 @@ class EmbeddingMixin:
         Args:
             webview_hwnd: The WebView's native window handle.
         """
-        from qtpy.QtWidgets import QApplication
-
         logger.info(
             f"[EmbeddingMixin] Using createWindowContainer mode for HWND=0x{webview_hwnd:X}"
         )
@@ -324,9 +311,6 @@ class EmbeddingMixin:
             w = getattr(self, attr_name, None)
             if w is not None:
                 w.setAttribute(Qt.WA_NativeWindow, True)
-
-        # Flush pending events to complete native window creation
-        QApplication.processEvents()
 
         # Step 1: Prepare HWND using compat layer
         prepare_hwnd_for_container(webview_hwnd)
@@ -405,10 +389,6 @@ class EmbeddingMixin:
 
             # Schedule delayed Python-side fixes for async child windows
             self._schedule_child_window_fixes(webview_hwnd)
-
-        # Flush pending events to ensure all Win32 operations and Qt
-        # geometry updates are fully processed.
-        QApplication.processEvents()
 
         if _VERBOSE_LOGGING:
             logger.debug(

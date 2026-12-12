@@ -244,6 +244,15 @@ class HostRegistry(object):
         """Registered adapter names in priority order."""
         return self._registry.names()
 
+    def get_entry(self, name: str) -> Optional[Tuple[int, HostSpec, str]]:
+        """Read one registered (priority, spec, name) without constructing or detecting a host.
+
+        An optional integration can use the returned immutable tuple to restore
+        a displaced adapter on unload. Check the current spec again before
+        restoring it so a later registration keeps ownership.
+        """
+        return next((entry for entry in self._registry.entries if entry[2] == name), None)
+
     def __len__(self) -> int:
         return len(self._registry)
 
