@@ -16,9 +16,15 @@ def main():
     This function provides a pure Python implementation of the CLI
     that works with uvx and other Python package managers.
     """
+    if sys.argv[1:2] == ["hosts"]:
+        from ._host_cli import run
+
+        sys.exit(run(sys.argv[2:]))
+
     parser = argparse.ArgumentParser(
         prog="auroraview",
         description="Launch a WebView window with a URL or local HTML file",
+        epilog="Use auroraview hosts --help for JSON host discovery.",
     )
 
     # URL or HTML file (mutually exclusive)

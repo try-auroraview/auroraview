@@ -62,8 +62,8 @@ def load_spec(spec: Spec, base: Optional[Type[Any]] = None) -> Optional[Any]:
     except ImportError as exc:
         logger.debug("Could not import %s: %s", module_path, exc)
         return None
-    except AttributeError as exc:
-        logger.debug("Could not find %s in %s: %s", class_name, module_path, exc)
+    except Exception as exc:
+        logger.warning("Could not load %s: %s", spec, exc)
         return None
 
     if base is not None and isinstance(resolved, type) and not issubclass(resolved, base):

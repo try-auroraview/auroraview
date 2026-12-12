@@ -108,6 +108,7 @@ from .capability import (
     CapabilitySupport,
     Feature,
 )
+from .discovery import ENTRY_POINT_GROUP, discover_hosts, host_id, host_slot
 from .hosts import (
     BlenderHostAdapter,
     DispatcherBackedHostAdapter,
@@ -141,6 +142,7 @@ __all__ = [
     "HostRegistry",
     "AdapterPriority",
     "ENV_HOST",
+    "ENTRY_POINT_GROUP",
     "get_host_registry",
     "register_host_adapter",
     "unregister_host_adapter",
@@ -229,11 +231,11 @@ class HostRegistry(object):
             adapter_id = getattr(adapter, "id", None)
             if isinstance(adapter_id, str):
                 name = adapter_id
-        self._registry.register(adapter, priority=priority, name=name)
+        self._registry.register(adapter, priority=priority, name=host_slot(name))
 
     def unregister(self, name: str) -> bool:
         """Remove an adapter by name."""
-        return self._registry.unregister(name)
+        return self._registry.unregister(host_slot(name))
 
     def clear(self) -> None:
         """Remove every adapter."""
@@ -247,19 +249,67 @@ class HostRegistry(object):
     def __len__(self) -> int:
         return len(self._registry)
 
+    def load_entry_points(self) -> List[str]:
+        """Add external adapters lazily. Existing registrations take precedence."""
+        specs, errors = discover_hosts()
+        entries = self._registry.entries
+        names = {name.lower(): spec for _, spec, name in entries}
+        for name, spec in specs:
+            if name in names:
+                if names[name] != spec:
+                    errors.append("occupied_host:" + host_id(name))
+            elif spec in names.values():
+                errors.append("duplicate_spec:" + host_id(name))
+            else:
+                self.register(spec, priority=AdapterPriority.DCC_THRESHOLD, name=name)
+                names[name] = spec
+        return errors
+
+    def catalog(self, name: Optional[str] = None, *, probe: bool = False) -> List[dict]:
+        """Describe registered hosts. A filter never probes another host."""
+        result = []
+        for priority, spec, slot in self._registry.entries:
+            if name is not None and host_slot(name).strip().lower() != slot.lower():
+                continue
+            item = {
+                "id": host_id(slot),
+                "aliases": ["max"] if slot == "max" else [],
+                "priority": priority,
+                "status": "registered",
+            }
+            if isinstance(spec, type) and issubclass(spec, HostAdapter):
+                for field in ("display_name", "ui_framework", "thread_model", "embed_mode"):
+                    value = getattr(spec, field, None)
+                    if isinstance(value, str):
+                        item[field] = value
+            if probe:
+                item["status"] = self._probe(slot)
+            result.append(item)
+        return result
+
+    def _probe(self, name: str) -> str:
+        try:
+            adapter = self._registry.build(name)
+            if not isinstance(adapter, HostAdapter):
+                return "error"
+            return "detected" if adapter.detect() else "unavailable"
+        except Exception:
+            return "error"
+
     def list(self) -> List[Tuple[int, str, bool]]:
         """``(priority, name, detected)`` for every adapter, highest first."""
         result: List[Tuple[int, str, bool]] = []
         for priority, _spec, name in self._registry.entries:
-            adapter = self._registry.build(name)
-            result.append((priority, name, bool(adapter and adapter.detect())))
+            result.append((priority, name, self._probe(name) == "detected"))
         return result
 
     def detect(self, env_override: Optional[str] = None) -> Optional[Selection]:
         """Detect the host, honouring an override (defaults to ``AURORAVIEW_HOST``)."""
         if env_override is None:
             env_override = os.environ.get(ENV_HOST, "")
-        return self._registry.select(lambda adapter: adapter.detect(), env_override=env_override)
+        return self._registry.select(
+            lambda adapter: adapter.detect(), env_override=host_slot(env_override)
+        )
 
     def current(self) -> Optional[HostInfo]:
         """Return a :class:`HostInfo` snapshot of the detected host."""
