@@ -20,6 +20,7 @@ use crate::events::Events;
 use crate::{Config, Error, Event, EventKind, Request, Result};
 
 struct Shared {
+    fixed: bool,
     sender: mpsc::SyncSender<Task>,
     wake: Box<dyn Fn() + Send + Sync>,
     stopping: AtomicBool,
@@ -38,6 +39,17 @@ impl Session {
     pub fn request(&self, command: Request) -> Result<Ticket> {
         if self.shared.stopping.load(Ordering::Acquire) {
             return Err(Error::Closed);
+        }
+        if self.shared.fixed
+            && matches!(
+                &command,
+                Request::Navigate { .. }
+                    | Request::LoadHtml { .. }
+                    | Request::Bind { .. }
+                    | Request::On { .. }
+            )
+        {
+            return Err(Error::InvalidArgument("fixed document".into()));
         }
         let (complete, receiver) = mpsc::sync_channel(1);
         let phase = Arc::new(AtomicU8::new(0));
@@ -159,6 +171,7 @@ impl<S: Surface> Host<S> {
         config.validate()?;
         let (sender, receiver) = mpsc::sync_channel(256);
         let shared = Arc::new(Shared {
+            fixed: matches!(&config.content, crate::Content::FixedAssets { .. }),
             sender,
             wake: Box::new(wake),
             stopping: AtomicBool::new(false),

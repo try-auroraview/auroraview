@@ -187,6 +187,13 @@ pub extern "C" fn av_abi_version() -> u32 {
     1
 }
 
+/// Optional native features available in this particular binary. This never
+/// starts a renderer. The low bit indicates fixed, single-document assets.
+#[no_mangle]
+pub extern "C" fn av_client_features() -> u32 {
+    u32::from(cfg!(all(windows, feature = "native")))
+}
+
 /// Last error on this thread, borrowed until its next failed ABI call.
 #[no_mangle]
 pub extern "C" fn av_last_error() -> *const c_char {

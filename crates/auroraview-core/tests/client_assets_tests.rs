@@ -1,9 +1,64 @@
 //! Native asset resolution runs without creating a window.
 
-use auroraview_core::client::FrontendAssets;
+use auroraview_core::client::{FixedAssets, FrontendAssets};
 use http::{Request, StatusCode};
 use rstest::rstest;
 use std::fs;
+
+#[rstest]
+fn fixed_bundle_reads_only_manifest_entries_once() {
+    let root = tempfile::tempdir().unwrap();
+    let entry = root.path().join("panel.html");
+    let code = root.path().join("app.js");
+    fs::write(&entry, "<script src='./app.js'></script>").unwrap();
+    fs::write(&code, "initial").unwrap();
+    fs::write(root.path().join("additional.js"), "other").unwrap();
+    let assets = FixedAssets::open(&entry, &["app.js".into()]).unwrap();
+    let other = FixedAssets::open(&entry, &[]).unwrap();
+    assert_ne!(assets.document_url(), other.document_url());
+    let get = |uri: String| assets.response(Request::get(uri).body(vec![]).unwrap());
+    let url = assets.entry_url();
+    assert_eq!(get(url.clone()).status(), StatusCode::OK);
+    assert_eq!(get(other.entry_url()).status(), StatusCode::NOT_FOUND);
+    assert_eq!(get(format!("{url}?v=1")).status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        get(url.replace("panel.html", "additional.js")).status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        get(url.replace("panel.html", "%61pp.js")).status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        assets
+            .response(Request::post(&url).body(vec![]).unwrap())
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    fs::write(code, "changed").unwrap();
+    let loaded = get(url.replace("panel.html", "app.js"));
+    assert_eq!(loaded.body().as_ref(), b"initial");
+    assert_eq!(loaded.headers()["cache-control"], "no-store");
+    assert!(loaded.headers()["content-security-policy"]
+        .to_str()
+        .unwrap()
+        .contains("frame-src 'none'"));
+}
+
+#[rstest]
+#[case("../panel.html")]
+#[case("C:/untrusted.js")]
+#[case("app.js:stream")]
+#[case("panel.html")]
+#[case("app\\module.js")]
+#[case("app.js?path")]
+#[case("missing.js")]
+fn fixed_bundle_rejects_invalid_resources(#[case] path: &str) {
+    let root = tempfile::tempdir().unwrap();
+    let entry = root.path().join("panel.html");
+    fs::write(&entry, "entry").unwrap();
+    assert!(FixedAssets::open(&entry, &[path.to_owned()]).is_err());
+}
 
 #[rstest]
 fn built_assets_keep_relative_paths_and_encoded_names() {

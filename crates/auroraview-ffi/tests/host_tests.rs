@@ -136,6 +136,39 @@ fn owner_cannot_block_its_event_poll(fixture: Fixture) {
 }
 
 #[rstest]
+fn fixed_client_rejects_document_replacement_and_extra_capabilities() {
+    let mut config: Config = serde_json::from_value(json!({
+        "content":{"kind":"fixed_assets","value":{"entry":"C:/example/entry.html","resources":["app.js"]}},
+        "bindings":["api.echo"]
+    })).unwrap();
+    let local = LocalSurface(Rc::new(RefCell::new(Vec::new())));
+    let (session, mut host) = Host::build(&config, || {}, |b| b.attach(local)).unwrap();
+    for request in [
+        Request::LoadHtml { html: "".into() },
+        Request::Navigate {
+            url: "https://example.invalid".into(),
+        },
+        Request::On {
+            event: "upload".into(),
+        },
+        Request::Bind {
+            method: "other".into(),
+        },
+    ] {
+        assert!(matches!(
+            session.request(request),
+            Err(Error::InvalidArgument(_))
+        ));
+    }
+    call(&host, "first");
+    host.dispatch().unwrap();
+    host.close().unwrap();
+    assert!(matches!(session.poll(Duration::ZERO), Err(Error::Closed)));
+    config.dev_tools = true;
+    assert!(config.validate().is_err());
+}
+
+#[rstest]
 fn protocol_calls_round_trip_with_single_use_tokens(mut fixture: Fixture) {
     call(&fixture.host, "js-1");
     fixture.host.dispatch().unwrap();
