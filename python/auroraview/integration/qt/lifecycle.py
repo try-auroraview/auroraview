@@ -49,6 +49,14 @@ _DELAYED_SYNC_MAX_RETRIES = 3
 _DELAYED_SYNC_RETRY_INTERVAL_MS = 300
 
 
+def _set_ipc_visibility(host, visible: bool) -> None:
+    """Forward visibility without creating a timer or touching a native HWND."""
+    timer = getattr(getattr(host, "_webview", None), "_auto_timer", None)
+    setter = getattr(timer, "set_host_visible", None)
+    if callable(setter):
+        setter(visible)
+
+
 def _is_host_hidden(host) -> bool:
     """Use Qt's existing visibility probe without traversing a dead widget."""
     probe = getattr(host, "isVisible", None)
@@ -344,6 +352,8 @@ class LifecycleMixin:
         if timer is not None:
             try:
                 timer.start()
+                if _is_host_hidden(self):
+                    _set_ipc_visibility(self, False)
                 total_time = (time.time() - start_time) * 1000
                 if _VERBOSE_LOGGING:
                     logger.debug(f"[LifecycleMixin] Ready in {total_time:.1f}ms")
