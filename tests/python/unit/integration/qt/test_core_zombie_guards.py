@@ -815,6 +815,57 @@ class TestCloseEventOnRealShell:
 
 
 class TestShowEventOnRealShell:
+    def test_hidden_dock_backs_off_only_its_live_ipc_timer(self, bare_widget):
+        from qtpy.QtGui import QHideEvent, QShowEvent
+
+        from auroraview.utils.event_timer import EventTimer
+        from auroraview.utils.timer_backends import QtTimerBackend
+
+        webview = bare_widget._webview
+        webview.process_events_ipc_only.return_value = False
+        timer = EventTimer(webview, interval_ms=16, backend=QtTimerBackend())
+        webview._auto_timer = timer
+        timer.start()
+        clock = timer._timer_handle
+        try:
+            for _ in range(2):
+                QtWebView.hideEvent(bare_widget, QHideEvent())
+            assert clock.interval() == 250
+            assert timer.is_running
+            assert timer.interval_ms == 16
+            # A hidden tab still has a path to drain close notices and replies.
+            clock.timeout.emit()
+            webview.process_events_ipc_only.assert_called_once()
+            QtWebView.showEvent(bare_widget, QShowEvent())
+            assert timer._timer_handle is clock
+            assert clock.interval() == 16
+            assert clock.isActive()
+        finally:
+            timer.stop()
+        QtWebView.showEvent(bare_widget, QShowEvent())
+        assert not clock.isActive()
+
+    def test_hidden_pump_never_speeds_up_slow_custom_interval(self, bare_widget):
+        from concurrent.futures import ThreadPoolExecutor
+
+        from auroraview.utils.event_timer import EventTimer
+        from auroraview.utils.timer_backends import QtTimerBackend
+
+        timer = EventTimer(bare_widget._webview, interval_ms=400, backend=QtTimerBackend())
+        timer.start()
+        try:
+            timer.set_host_visible(False)
+            assert timer._timer_handle.interval() == 400
+            timer.set_host_visible(True)
+            assert timer._timer_handle.interval() == 400
+            # A foreign thread may never adjust a Qt timer or restart it.
+            timer._timer_handle.setInterval(31)
+            with ThreadPoolExecutor(max_workers=1) as worker:
+                worker.submit(timer.set_host_visible, False).result()
+            assert timer._timer_handle.interval() == 31
+        finally:
+            timer.stop()
+
     def test_resets_is_closing_on_reshow(self, bare_widget):
         bare_widget._is_closing = True
         bare_widget._webview_initialized = True  # avoid re-init branch

@@ -115,6 +115,7 @@ class EventTimer:
         """
         self._webview = webview
         self._interval_ms = interval_ms
+        self._active_interval_ms = interval_ms
         self._check_validity = check_window_validity
         self._backend = backend  # Can be None, will be set in start()
         self._running = False
@@ -161,6 +162,7 @@ class EventTimer:
         # Start the timer using the backend
         self._starting = True
         try:
+            self._active_interval_ms = self._interval_ms
             self._timer_handle = self._backend.start(self._interval_ms, self._tick)
             self._owner_thread_id = threading.get_ident()
             self._notification_thread_id = self._owner_thread_id
@@ -175,6 +177,32 @@ class EventTimer:
             raise RuntimeError(f"Failed to start timer: {e}") from e
         finally:
             self._starting = False
+
+    def set_host_visible(self, visible: bool) -> None:
+        """Reduce hidden Qt IPC wakeups while still observing close and pending replies.
+
+        Native rendering and the host's event loop are independent. Adjust the
+        existing QTimer in place. Stopping it would detach the WebView and lose
+        the original callback. Non-Qt backends keep their own scheduling rules.
+        """
+        if (
+            not self._running
+            or self._owner_thread_id != threading.get_ident()
+            or not isinstance(self._backend, QtTimerBackend)
+        ):
+            return
+        handle = self._timer_handle
+        if handle is None:
+            return
+        interval = self._active_interval_ms
+        if not visible:
+            interval = max(interval, 250)
+        try:
+            if handle.isActive() and handle.interval() != interval:
+                handle.setInterval(interval)
+        except RuntimeError:
+            # Qt can destroy the timer before delivering the final hide event.
+            return
 
     def stop(self) -> None:
         """Stop the timer and cleanup resources.
