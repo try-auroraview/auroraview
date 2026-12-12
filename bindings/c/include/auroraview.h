@@ -45,6 +45,10 @@ typedef struct av_event {
 } av_event;
 
 AV_API uint32_t av_abi_version(void);
+/* Additive v1 capability discovery. A missing export means no optional
+ * features. This query creates no window, event loop or WebView. */
+#define AV_FEATURE_FIXED_ASSETS 1u
+AV_API uint32_t av_client_features(void);
 AV_API const char *av_last_error(void);
 /* Windows standalone runner. Always sets *out to zero on failure. */
 AV_API av_status av_client_create(const char *config_json, av_handle *out);

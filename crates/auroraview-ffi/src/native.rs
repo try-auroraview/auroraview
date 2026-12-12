@@ -2,7 +2,7 @@ use std::rc::Rc;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use auroraview_core::client::{ContentSource, Surface, ViewOptions};
+use auroraview_core::client::{ContentSource, FixedAssets, Surface, ViewOptions};
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
@@ -85,11 +85,6 @@ fn run(config: Config, ready: mpsc::SyncSender<Result<Session>>) {
                 .map_err(|e| Error::Runtime(e.to_string()))?,
         );
         let wake = event_loop.create_proxy();
-        let content = match config.content.clone() {
-            Content::Url(url) => ContentSource::Url(url),
-            Content::Html(html) => ContentSource::Html(html),
-            Content::Assets(path) => ContentSource::Assets(path.into()),
-        };
         let parent = window.clone();
         let (session, host) = Host::build(
             &config,
@@ -97,14 +92,24 @@ fn run(config: Config, ready: mpsc::SyncSender<Result<Session>>) {
                 let _ = wake.send_event(());
             },
             |builder| {
+                let wrap = |view| NativeSurface {
+                    view,
+                    window: parent.clone(),
+                };
+                let content = match &config.content {
+                    Content::Url(url) => ContentSource::Url(url.clone()),
+                    Content::Html(html) => ContentSource::Html(html.clone()),
+                    Content::Assets(path) => ContentSource::Assets(path.into()),
+                    Content::FixedAssets { entry, resources } => {
+                        let assets = FixedAssets::open(std::path::Path::new(entry), resources)?;
+                        return builder.build_fixed_assets_with(&*parent, assets, wrap);
+                    }
+                };
                 let options = ViewOptions {
                     content,
                     dev_tools: config.dev_tools,
                 };
-                builder.build_with(&*parent, options, |view| NativeSurface {
-                    view,
-                    window: parent.clone(),
-                })
+                builder.build_with(&*parent, options, wrap)
             },
         )?;
         Ok((event_loop, window, session, host))
