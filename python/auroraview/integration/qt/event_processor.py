@@ -2,18 +2,12 @@
 """Qt event processor for AuroraView.
 
 This module provides the QtEventProcessor class that handles event processing
-for Qt-integrated WebViews by processing both Qt events and WebView message queue.
+for Qt-integrated WebViews by draining only AuroraView's IPC queue. Qt owns
+the native event loop, so nested ``processEvents()`` calls are unsafe here.
 """
 
 import logging
 import os
-
-try:
-    from qtpy.QtCore import QCoreApplication
-except ImportError as e:
-    raise ImportError(
-        "Qt backend requires qtpy and Qt bindings. Install with: pip install auroraview[qt]"
-    ) from e
 
 from auroraview.core.webview import WebView
 
@@ -31,11 +25,10 @@ _VERBOSE_LOGGING = os.environ.get("AURORAVIEW_LOG_VERBOSE", "").lower() in (
 class QtEventProcessor:
     """Event processor for Qt integration (strategy pattern).
 
-    This class handles event processing for Qt-integrated WebViews by:
-    1. Processing Qt events (QCoreApplication.processEvents())
-    2. Processing WebView message queue (webview._core.process_events())
-
-    This ensures both Qt and WebView events are handled correctly.
+    Qt owns the event loop. ``process()`` only drains AuroraView's internal
+    IPC queue with ``process_events_ipc_only()``; it never re-enters Qt with
+    ``processEvents()`` while handling ``emit()`` or ``eval_js()``. Close and
+    window messages remain available through the owner's Qt event loop.
 
     Architecture:
         WebView (base class)
@@ -63,26 +56,18 @@ class QtEventProcessor:
         self._process_count = 0
 
     def process(self) -> None:
-        """Process Qt events and WebView message queue.
+        """Drain AuroraView IPC without re-entering the Qt event loop.
 
         This is the core method called by WebView._auto_process_events().
-
-        Following main branch design:
-        1. Process Qt events first (QCoreApplication.processEvents())
-        2. Process AuroraView message queue (WebView.process_events())
-
-        Without step 2, JavaScript code sent via eval_js() or emit() will
-        remain in the message queue and never execute, causing Promises to hang.
         """
         self._process_count += 1
 
         try:
-            # Step 1: Process Qt events first
-            QCoreApplication.processEvents()
-
-            # Step 2: Process AuroraView message queue
-            # This is CRITICAL - without this, eval_js/emit messages stay in queue
-            self._webview.process_events()
+            drain = getattr(self._webview, "process_events_ipc_only", None)
+            if callable(drain):
+                drain()
+            else:
+                self._webview.process_events()
         except Exception as e:  # pragma: no cover - best-effort only
             if _VERBOSE_LOGGING:
                 logger.debug(f"QtEventProcessor: Event processing failed: {e}")

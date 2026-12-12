@@ -1134,6 +1134,10 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
         if not self._webview_initialized:
             self._webview_initialized = True
             self._initialize_webview()
+        elif getattr(self, "_deferred_child_fix", None) or getattr(
+            self, "_deferred_geometry_sync", False
+        ):
+            QTimer.singleShot(0, self._resume_visible_geometry)
 
     def show(self) -> None:
         """Show the Qt widget."""

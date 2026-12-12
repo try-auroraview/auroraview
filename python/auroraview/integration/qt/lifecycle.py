@@ -50,6 +50,17 @@ _DELAYED_SYNC_MAX_RETRIES = 3
 _DELAYED_SYNC_RETRY_INTERVAL_MS = 300
 
 
+def _is_host_hidden(host) -> bool:
+    """Use Qt's existing visibility probe without traversing a dead widget."""
+    probe = getattr(host, "isVisible", None)
+    if not callable(probe):
+        return False
+    try:
+        return not bool(probe())
+    except RuntimeError:
+        return True
+
+
 def _delayed_geometry_sync(host, retries_left: int = _DELAYED_SYNC_MAX_RETRIES) -> None:
     """Sync geometry after layout has stabilized.
 
@@ -66,6 +77,9 @@ def _delayed_geometry_sync(host, retries_left: int = _DELAYED_SYNC_MAX_RETRIES) 
             handle subsequent geometry settles.
     """
     if getattr(host, "_is_closing", False):
+        return
+    if _is_host_hidden(host):
+        host._deferred_geometry_sync = True
         return
     with acquire_exclusive(
         host,
@@ -363,6 +377,18 @@ class LifecycleMixin:
         # Fallback
         self._webview.show()
 
+    def _resume_visible_geometry(self) -> None:
+        """Resume pending geometry once after Qt finishes revealing this tab."""
+        if self._is_closing or _is_host_hidden(self):
+            return
+        pending = getattr(self, "_deferred_child_fix", None)
+        self._deferred_child_fix = None
+        if isinstance(pending, int) and pending and self.get_hwnd() == pending:
+            self._schedule_child_window_fixes(pending)
+        if getattr(self, "_deferred_geometry_sync", False) is True:
+            self._deferred_geometry_sync = False
+            _delayed_geometry_sync(self)
+
     def _handle_close_event(self) -> bool:
         """Handle close event logic.
 
@@ -383,6 +409,9 @@ class LifecycleMixin:
         if _VERBOSE_LOGGING:
             logger.debug("[LifecycleMixin] closeEvent")
         self._is_closing = True
+        self._deferred_geometry_sync = False
+        self._deferred_child_fix = None
+        self._child_fix_generation = None
 
         # Each cleanup step is wrapped in its own try/except so that a
         # failure in one step (e.g. signal bridge teardown raising because
