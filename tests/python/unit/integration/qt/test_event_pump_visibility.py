@@ -26,7 +26,7 @@ def _install_fake_qt(monkeypatch):
     qtcore.QEvent = object
     qtcore.Qt = types.SimpleNamespace()
     qtcore.Signal = object
-    qtcore.Slot = lambda *args, **kwargs: (lambda fn: fn)
+    qtcore.Slot = lambda *args, **kwargs: lambda fn: fn
     qtwidgets = types.ModuleType("qtpy.QtWidgets")
     qtwidgets.QApplication = qtcore.QCoreApplication
     qtwidgets.QFrame = object
@@ -67,7 +67,9 @@ def _load(name: str, relative: str):
 def modules(monkeypatch):
     monkeypatch.syspath_prepend(str(PACKAGE_ROOT))
     fake_qt = _install_fake_qt(monkeypatch)
-    event_processor = _load("fake_qt_event_processor", "auroraview/integration/qt/event_processor.py")
+    event_processor = _load(
+        "fake_qt_event_processor", "auroraview/integration/qt/event_processor.py"
+    )
     embedding = _load("fake_qt_embedding", "auroraview/integration/qt/embedding.py")
     lifecycle = _load("fake_qt_lifecycle", "auroraview/integration/qt/lifecycle.py")
     return event_processor, embedding, lifecycle, fake_qt
