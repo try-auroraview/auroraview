@@ -61,8 +61,12 @@ type = "python"                                 # "python" | "go" | "rust" | "no
 [backend.python]
 version = "3.11"
 entry_point = "main:run_gallery"
-packages = ["pyyaml", "pydantic-ai-slim[openai,anthropic,google]", "httpx"]
-include_paths = [".", "../python", "../packages/auroraview-ai/src"]
+packages = [
+    "pyyaml",
+    "httpx",
+    "auroraview-ai @ https://github.com/try-auroraview/auroraview-ai/archive/7ddfac076d513b00eaca60cea26404cff7ad5c93.tar.gz#sha256=4fc7108c4ae9daba033380fe3c3153ed562e57147af12183f09f909d91b6f000&subdirectory=packages/auroraview-ai",
+]
+include_paths = [".", "../python"]
 exclude = ["*.pyc", "__pycache__", "*.egg-info", "tests", "node_modules", "dist", "pack-output"]
 optimize = 1
 strategy = "standalone"                         # "standalone" | "pyoxidizer" | "embedded" | "portable" | "system"

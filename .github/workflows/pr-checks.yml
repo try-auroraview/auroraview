@@ -1023,12 +1023,13 @@ jobs:
           key: ${{ runner.os }}-cargo-bench-${{ hashFiles('Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-bench-
 
+      - uses: loonghao/vx@vx-v0.9.33
+        with:
+          version: '0.9.33'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Build benchmarks (compile-only smoke)
-        # Only compile the registry bench; --no-run avoids running it. We do
-        # not yet have a baseline-comparison script, so this guard is enough to
-        # detect compile regressions in the bench targets without burning a
-        # full workspace bench compile (which exceeds 15 min on cold caches).
-        run: cargo bench --bench registry_bench --no-run
+        run: vx cargo bench --locked --bench ipc_bench --no-run
 
   # =============================================================================
   # CLI Build Test - Ensures CLI releases will work (parallel)

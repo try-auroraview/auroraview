@@ -1,97 +1,10 @@
 # AI Agent & CDP Integration
 
-> ⚠️ **The standalone `auroraview-mcp` Python package has been retired.**
-> AuroraView now exposes itself to agents as a first-class DCC adapter through
-> [`dcc-mcp-core`](https://github.com/loonghao/dcc-mcp-core)'s gateway + skills
-> pipeline — see the realignment epic [#364](https://github.com/try-auroraview/auroraview/issues/364)
-> for status. The `pip install auroraview-mcp` / `uvx auroraview-mcp` instructions
-> below refer to the old architecture and are kept only as reference while the
-> adapter crate (`crates/auroraview-mcp`) is still landing. For the new wiring,
-> track issues #365–#368.
-
-AuroraView provides comprehensive AI Agent capabilities and Chrome DevTools Protocol (CDP) support, enabling automated testing, debugging, and AI-powered interactions with WebView applications.
-
-## Overview
-
-AuroraView's AI integration consists of three main components:
-
-1. **AuroraView MCP Server** - Model Context Protocol server for AI assistants
-2. **CDP Support** - Chrome DevTools Protocol for debugging and automation
-3. **AI Agent Crate** - Rust-based AI agent with AGUI/A2UI protocols
-
-## Quick Start
-
-### Prerequisites
-
-```bash
-# Install AuroraView with MCP server
-pip install auroraview auroraview-mcp
-
-# Or install from source
-cd packages/auroraview-mcp
-pip install -e .
-```
-
-### Enable CDP in Your Application
-
-```python
-from auroraview import AuroraView
-
-class MyApp(AuroraView):
-    def __init__(self):
-        super().__init__(
-            url="https://example.com",
-            debug=True,  # Enables CDP on port 9222
-            devtools_port=9222,  # Custom CDP port
-        )
-```
-
-### Start MCP Server
-
-```bash
-# Using uvx (recommended)
-uvx auroraview-mcp
-
-# Or directly with Python
-python -m auroraview_mcp
-```
-
-## Using with AI Assistants
-
-### Configuration for Claude Desktop / Cursor
-
-Add to your MCP configuration (`claude_desktop_config.json` or Cursor settings):
-
-```json
-{
-  "mcpServers": {
-    "auroraview": {
-      "command": "uvx",
-      "args": ["auroraview-mcp"],
-      "env": {
-        "AURORAVIEW_DEFAULT_PORT": "9222"
-      }
-    }
-  }
-}
-```
-
-### Available MCP Tools
-
-| Tool | Description |
-|------|-------------|
-| `discover_instances` | Find running AuroraView instances |
-| `connect` | Connect to an instance via CDP |
-| `disconnect` | Disconnect from current instance |
-| `list_pages` | List all available pages |
-| `select_page` | Select a page to operate on |
-| `take_screenshot` | Capture page screenshot |
-| `click` | Click on an element |
-| `fill` | Fill input fields |
-| `evaluate` | Execute JavaScript |
-| `call_api` | Call Python backend APIs |
-| `get_console_logs` | Get console messages |
-| `get_network_requests` | Get network activity |
+The [MCP integration guide](../mcp/index.md) maps Python tools and CDP operations
+to the independent [MCP adapter](https://github.com/try-auroraview/auroraview-mcp).
+Use [auroraview-ai](https://github.com/try-auroraview/auroraview-ai) for AI providers.
+See the [former server guide](https://github.com/try-auroraview/auroraview/blob/c3f4ba27/docs/guide/ai-agent-cdp.md)
+for historical configurations. The examples below concern an existing CDP endpoint.
 
 ## Using with browser-use
 
@@ -319,44 +232,6 @@ AI: I'll use Playwright to navigate and interact with the page.
 4. browser_click - Click on Cookie Demo
 ```
 
-## Combined MCP Configuration
-
-For maximum flexibility, you can use multiple MCP servers together:
-
-```json
-{
-  "mcpServers": {
-    "auroraview": {
-      "command": "uvx",
-      "args": ["auroraview-mcp"],
-      "env": {
-        "AURORAVIEW_DEFAULT_PORT": "9222"
-      }
-    },
-    "playwright": {
-      "command": "npx",
-      "args": [
-        "@playwright/mcp@latest",
-        "--cdp-endpoint=http://127.0.0.1:9222"
-      ]
-    },
-    "chrome-devtools": {
-      "command": "vx",
-      "args": [
-        "npx@20",
-        "chrome-devtools-mcp@latest",
-        "--browser-url=http://127.0.0.1:9222"
-      ]
-    }
-  }
-}
-```
-
-This allows AI assistants to:
-- Use `auroraview` tools for Python API calls and instance management
-- Use `playwright` tools for accessibility-based browser automation
-- Use `chrome-devtools` tools for low-level CDP operations
-
 ## CDP API Reference
 
 ### Discovery Endpoints
@@ -404,147 +279,11 @@ ws.onmessage = (event) => {
 | **Input** | Input event simulation | `dispatchMouseEvent`, `dispatchKeyEvent` |
 | **Accessibility** | Accessibility tree | `getFullAXTree`, `queryAXTree` |
 
-## Python SDK for CDP
+## Host integration
 
-AuroraView provides a Python SDK for CDP interactions:
-
-```python
-from auroraview_mcp.connection import CDPConnection, PageConnection
-
-async def automate_webview():
-    # Connect to CDP
-    conn = CDPConnection(port=9222)
-    await conn.connect()
-    
-    # Get page connection
-    page = await conn.get_page()
-    
-    # Navigate
-    await page.send("Page.navigate", {"url": "https://example.com"})
-    
-    # Execute JavaScript
-    result = await page.evaluate("document.title")
-    print(f"Page title: {result}")
-    
-    # Take screenshot
-    screenshot = await page.send("Page.captureScreenshot", {"format": "png"})
-    
-    # Click element
-    await page.evaluate("""
-        document.querySelector('button.submit').click()
-    """)
-    
-    await conn.disconnect()
-```
-
-## AI Agent Architecture
-
-### AGUI Protocol Events
-
-The AI Agent uses the AGUI (Agent-GUI) protocol for streaming communication:
-
-```typescript
-// Event types
-type AGUIEvent = 
-    | { type: "RunStarted", runId: string }
-    | { type: "TextMessageStart", messageId: string }
-    | { type: "TextMessageContent", delta: string }
-    | { type: "TextMessageEnd" }
-    | { type: "ToolCallStart", toolCallId: string, name: string }
-    | { type: "ToolCallArgs", delta: string }
-    | { type: "ToolCallEnd" }
-    | { type: "ToolCallResult", result: any }
-    | { type: "RunFinished" }
-    | { type: "RunError", error: string };
-```
-
-### A2UI Protocol Components
-
-The A2UI (Agent-to-UI) protocol defines UI components for AI responses:
-
-```typescript
-// Component types
-type A2UIComponent = 
-    | { type: "Container", children: A2UIComponent[] }
-    | { type: "Text", content: string }
-    | { type: "Code", language: string, code: string }
-    | { type: "Button", label: string, action: string }
-    | { type: "Input", placeholder: string, name: string }
-    | { type: "Table", headers: string[], rows: string[][] }
-    | { type: "Chart", chartType: string, data: ChartData }
-    | { type: "Image", src: string, alt: string };
-```
-
-### Provider Configuration
-
-```python
-from auroraview.ai import AIAgent, AIConfig
-
-# Configure AI provider
-config = AIConfig(
-    provider="openai",  # or "anthropic", "gemini", "ollama"
-    model="gpt-4o",
-    api_key="sk-...",  # or use OPENAI_API_KEY env var
-)
-
-# Create agent
-agent = AIAgent(config)
-
-# Start conversation
-response = await agent.chat("Help me debug this WebView")
-```
-
-## DCC Integration
-
-### Maya
-
-```python
-import maya.cmds as cmds
-from auroraview.dcc.maya import MayaWebView
-
-class MayaAIAssistant(MayaWebView):
-    def __init__(self):
-        super().__init__(
-            title="AI Assistant",
-            debug=True,
-            devtools_port=9222,
-        )
-        
-    def get_scene_info(self):
-        """API exposed to AI for scene analysis."""
-        return {
-            "objects": cmds.ls(type="mesh"),
-            "selection": cmds.ls(sl=True),
-            "frame": cmds.currentTime(q=True),
-        }
-
-# Register for AI access
-assistant = MayaAIAssistant()
-assistant.bind_call("scene.info", assistant.get_scene_info)
-```
-
-### Blender
-
-```python
-import bpy
-from auroraview.dcc.blender import BlenderWebView
-
-class BlenderAIAssistant(BlenderWebView):
-    def __init__(self):
-        super().__init__(
-            title="AI Assistant",
-            debug=True,
-            devtools_port=9223,  # Different port for Blender
-        )
-        
-    def get_scene_info(self):
-        """API exposed to AI for scene analysis."""
-        return {
-            "objects": [obj.name for obj in bpy.data.objects],
-            "selection": [obj.name for obj in bpy.context.selected_objects],
-            "frame": bpy.context.scene.frame_current,
-        }
-```
+The [shared tool contract](./dcc-mcp.md) keeps scheduling and scene access
+in the host adapter. Review [host ownership](../design/ecosystem-migration.md)
+before selecting a renderer or a dispatcher.
 
 ## Debugging Tips
 

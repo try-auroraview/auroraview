@@ -118,30 +118,6 @@ lint-dcc-mcp-routing:
 test-dcc-mcp:
     vx uv run --extra dcc-mcp pytest tests/python/unit/test_dcc_mcp_view_routing.py tests/python/unit/test_dcc_mcp_adapter.py tests/python/unit/test_dcc_mcp_host.py tests/python/integration/test_dcc_mcp_registration.py tests/python/integration/test_dcc_mcp_coexistence.py tests/python/integration/test_dcc_mcp_skill_isolation.py tests/python/integration/test_dcc_mcp_tool_invocation.py -v
 
-dcc-mcp-package-check:
-    cd packages/auroraview-dcc-mcp; vx just check
-
-# Prepare pinned GitHub release artifacts using SOURCE_RUN_ID and RELEASE_TAG.
-dcc-mcp-release-prepare:
-    vx uv run --no-project --python 3.11 scripts/ci/dcc_mcp_release.py
-
-# Resume partial PyPI uploads only when existing public files match the receipt.
-dcc-mcp-release-pypi-precheck:
-    vx uv run --no-project --python 3.11 scripts/ci/dcc_mcp_release.py --check-pypi before
-
-# Publication succeeds only after official PyPI serves both selected digests.
-dcc-mcp-release-pypi-readback:
-    vx uv run --no-project --python 3.11 scripts/ci/dcc_mcp_release.py --check-pypi after
-
-# Check the release helper without publishing artifacts.
-dcc-mcp-release-check:
-    vx uvx ruff check --target-version py311 scripts/ci/dcc_mcp_release.py scripts/ci/test_dcc_mcp_release.py
-    vx uvx ruff format --check --target-version py311 scripts/ci/dcc_mcp_release.py scripts/ci/test_dcc_mcp_release.py
-    vx uv run --no-project --python 3.11 -m unittest discover -s scripts/ci -p test_dcc_mcp_release.py -v
-
-dcc-mcp-release-format:
-    vx uvx ruff format --target-version py311 scripts/ci/dcc_mcp_release.py scripts/ci/test_dcc_mcp_release.py
-
 # Validate Gallery release boundaries and failure diagnostics without launching UI.
 gallery-ci-check:
     vx uvx ruff check --target-version py311 scripts/ci/test_gallery_ci.py scripts/ci/stage_gallery_wheel.py tests/test_gallery_cdp.py
@@ -882,8 +858,6 @@ ci-test-rust:
 ci-rust-coverage-lcov: llvm-cov-install nextest-install
     @echo "Running Rust integration coverage with cargo-llvm-cov + cargo-nextest..."
     vx cargo llvm-cov nextest --no-report --features "test-helpers" --config-file .config/nextest.toml --profile ci --tests
-    @echo "Running AI agent crate tests (targeted package selection)..."
-    vx cargo test -p auroraview-ai-agent --test providers_tests --test actions_tests
     vx cargo llvm-cov report --lcov --output-path rust-coverage.lcov
     @echo "[OK] Rust coverage report: rust-coverage.lcov"
 
@@ -2072,13 +2046,6 @@ docs-clean:
     rm -rf docs/.vitepress/dist docs/.vitepress/cache docs/node_modules docs/api/python-gen .docs-venv
     @echo "[OK] Documentation artifacts cleaned!"
 
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# (Removed) MCP Server Commands
-#
-# The standalone Python `auroraview-mcp` package was retired in favour of the
-# Rust `crates/auroraview-mcp` adapter + `dcc-mcp-core`'s gateway. See #364.
-# ═══════════════════════════════════════════════════════════════════════════════
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Assets Commands (Frontend Assets for Rust Crates)
