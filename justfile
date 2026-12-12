@@ -2406,7 +2406,7 @@ pack-tool *ARGS:
 
 # Registration contract uses no DCC SDK or native WebView.
 test-host-registration:
-    vx uv run --no-project --with pytest --with pytest-timeout --with pytest-asyncio python -m pytest tests/python/unit/test_dispatcher_registration.py tests/test_thread_dispatcher.py -o addopts="" -q
+    vx uv run --no-project --with pytest --with pytest-timeout --with pytest-asyncio python -m pytest tests/python/unit/test_dispatcher_registration.py tests/python/unit/test_adapter_contract.py tests/python/unit/test_host_discovery.py tests/test_thread_dispatcher.py -o addopts="" -q
 
 verify-standalone-client EXE:
     vx python scripts/check_standalone_client.py "{{EXE}}"
