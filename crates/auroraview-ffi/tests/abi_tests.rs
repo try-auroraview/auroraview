@@ -7,6 +7,10 @@ use rstest::rstest;
 #[rstest]
 fn unknown_tokens_never_dereference_foreign_memory() {
     assert_eq!(av_abi_version(), 1);
+    assert_eq!(
+        av_client_features(),
+        u32::from(cfg!(all(windows, feature = "native")))
+    );
     assert_eq!(av_client_release(u64::MAX), AvStatus::InvalidHandle);
     assert_eq!(av_operation_wait(u64::MAX, 0), AvStatus::InvalidHandle);
     assert_eq!(av_operation_cancel(u64::MAX), AvStatus::InvalidHandle);
