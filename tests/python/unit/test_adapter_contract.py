@@ -542,6 +542,24 @@ class TestBackendRegistry:
 
 
 class TestHostRegistryClass:
+    def test_get_entry_never_builds_a_candidate_and_preserves_replacement_identity(self):
+        registry = HostRegistry()
+
+        def must_not_run():
+            raise AssertionError("registration lookup must not probe a host")
+
+        assert registry.get_entry("max") is None
+        registry.register(must_not_run, priority=45, name="max")
+        registry.register("missing_module:Unresolved", priority=99, name="other")
+        original = registry.get_entry("max")
+        assert original == (45, must_not_run, "max")
+        assert registry.get_entry("other") == (99, "missing_module:Unresolved", "other")
+        registry.register(_FakeHost, priority=46, name="max")
+        assert registry.get_entry("max") == (46, _FakeHost, "max")
+        assert original[1] is must_not_run
+        registry.unregister("max")
+        assert registry.get_entry("max") is None
+
     def test_every_dunder_all_entry_resolves(self):
         """`from auroraview.adapter import *` must not raise."""
         import auroraview.adapter as adapter_mod
