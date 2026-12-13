@@ -61,7 +61,7 @@ AuroraView delivers a modern web-based UI layer for both **standalone Python des
 - **Desktop & DCC Ready**: First-class standalone desktop apps (`run_desktop`), Qt widget embedding (`QtWebView`), and HWND integration (`AuroraView`)
 - **Modern Web Stack**: Use React, Vue, Svelte, Tailwind, or vanilla HTML/CSS/JS with a TypeScript SDK (`@auroraview/sdk`)
 - **Bidirectional IPC**: High-performance Python ↔ JavaScript RPC (`auroraview.api.*` / `auroraview.call`), push events, shared state, and streaming channels
-- **MCP Server Built-In**: Expose WebView automation and AG-UI event streaming directly to AI agents via `auroraview-mcp`
+- **MCP and AI** Share explicitly registered host tools through the independent [MCP adapter](https://github.com/try-auroraview/auroraview-mcp).
 - **Standalone Packaging**: Bundle frontend + Python backend into a single offline executable via `auroraview-cli pack`
 
 See the **[DCC Integration Guide](./docs/dcc/index.md)** and **[Getting Started Guide](./docs/guide/getting-started.md)** for full walkthroughs.
@@ -122,21 +122,11 @@ Rust 1.95 is the minimum toolchain for this workspace. Its locked `dcc-mcp-proto
 - **25+ Chrome Extension APIs**: Polyfill layer covering `chrome.storage` (`local`/`sync`/`session`), `bookmarks`, `history`, `downloads`, `cookies`, `notifications`, `tts`, `idle`, `power`, and WXT compatibility
 - **Security**: CSP configuration, CORS control, and fine-grained permission rules
 
-### MCP Server & AI Agent Integration
-- **MCP Server (`auroraview-mcp`)**: Exposes `screenshot`, `load_url`, `load_html`, `eval_js`, `send_event`, `get_hwnd`, `list_webviews`, `create_webview`, and `close_webview` tools to AI agents
-- **mDNS Discovery**: Auto-discoverable by MCP clients
-- **AG-UI Protocol**: SSE endpoint at `/agui/events` for real-time agent event streaming
+### MCP and AI integration
 
-```python
-from auroraview import McpServer
-
-server = McpServer(port=7890)
-server.start()  # non-blocking
-server.emit_run_started("run-1", "thread-1")
-server.stop()
-```
-
-See the **[MCP Server Guide](./docs/mcp/index.md)** for full details.
+[auroraview-mcp](https://github.com/try-auroraview/auroraview-mcp) owns the Rust CDP adapter and Python tool contracts.
+[auroraview-ai](https://github.com/try-auroraview/auroraview-ai) owns the AI runtime.
+See [shared tools](./docs/guide/dcc-mcp.md) for integration with an existing service.
 
 ---
 
@@ -717,7 +707,7 @@ See **[Packing Guide](./docs/guide/packing.md)** and [examples/pack-example.toml
 - [Communication Guide](./docs/guide/communication.md) — IPC, events, RPC, and state sync
 - [Qt Integration](./docs/guide/qt-integration.md) — Docking & `QtWebView` lifecycle
 - [DCC Integration Guides](./docs/dcc/index.md) — Per-DCC setup & best practices
-- [MCP Server Guide](./docs/mcp/index.md) — AI agent tools & AG-UI streaming
+- [MCP integration](./docs/mcp/index.md)
 - [CLI & Packaging](./docs/guide/packing.md) — Standalone executable bundling
 - [TypeScript SDK](./docs/guide/typescript-sdk.md) — `@auroraview/sdk` frontend API
 - [Headless Testing](./docs/guide/headless-testing.md) — Automated WebView testing
@@ -764,18 +754,15 @@ auroraview/
 │   ├── auroraview-cli/         # CLI binary, packager entrypoint & embedded skills
 │   ├── auroraview-desktop/     # Standalone desktop runtime, tray & window builder
 │   ├── auroraview-dcc/         # DCC host integration layer
-│   ├── auroraview-mcp/         # MCP server & AG-UI SSE streaming
 │   ├── auroraview-pack/        # Standalone executable bundler
 │   ├── auroraview-plugins/     # Native plugin architecture (fs, process, dialog, shell, clipboard)
 │   ├── auroraview-extensions/  # Chrome Extension API compatibility layer
 │   ├── auroraview-browser/     # Multi-tab browser & devtools/tabs/bookmarks/history crates
-│   ├── auroraview-ai-agent/    # AI agent sidebar & CDP helpers
 │   ├── auroraview-ue/          # Unreal Engine integration crate
 │   └── auroraview-testing/     # Rust testing utilities
 ├── python/auroraview/          # Python package (AuroraView, QtWebView, run_desktop, testing)
 ├── packages/
-│   ├── auroraview-sdk/         # TypeScript frontend SDK
-│   └── auroraview-ai/          # Frontend AI chat/agent components
+│   └── auroraview-sdk/         # TypeScript frontend SDK
 ├── gallery/                    # Interactive React showcase & E2E baseline
 ├── examples/                   # Runnable Python & DCC examples
 ├── assets/brand/               # Lossless SVG brand masters & export pipeline

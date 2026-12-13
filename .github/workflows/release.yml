@@ -411,10 +411,6 @@ jobs:
       artifact-prefix: 'release-'
     secrets: inherit
 
-  # (Removed) `build-mcp` / MCP CI reusable workflow.
-  # The Python `auroraview-mcp` package was retired in favour of the Rust
-  # `crates/auroraview-mcp` adapter + `dcc-mcp-core`'s gateway — see #364.
-
   # RFC 0020: npm publishing belongs to auroraview-web-sdk. Core verifies the
   # pinned public release without taking ownership of that package's credentials.
   verify-sdk-release:
@@ -428,9 +424,6 @@ jobs:
     uses: ./.github/workflows/verify-sdk-release.yml
     permissions:
       contents: read
-
-  # (Removed) `mcp-pypi-publish` — the standalone `auroraview-mcp` PyPI package
-  # is superseded by the Rust adapter crate shipped inside this repo (see #364).
 
   # Publish to PyPI - waits for either reused or built wheels
   pypi-publish:

@@ -1,7 +1,7 @@
 # Shared UI and agent tools
 
 An AuroraView panel and an agent can call the same explicitly registered host
-capability. The independent `auroraview-dcc-mcp` Python package owns that contract;
+capability. The independent `auroraview-mcp` Python package owns that contract;
 it does not own rendering, a DCC scene or a second MCP server.
 
 ## Package boundaries
@@ -10,7 +10,7 @@ it does not own rendering, a DCC scene or a second MCP server.
 | --- | --- |
 | `auroraview` | Native WebView, page communication and Python integration |
 | `@auroraview/sdk` | Frontend calls and event subscriptions |
-| `auroraview-dcc-mcp` | Explicit tools, schemas, shared callables and registration cleanup |
+| `auroraview-mcp` | Explicit tools, schemas, shared callables and registration cleanup |
 | `dcc-mcp-core` | MCP/REST, Skills, discovery and the host execution bridge |
 | Host adapter | Scene API, host main-thread pump, native region and application lifecycle |
 
@@ -26,6 +26,7 @@ remain supported.
 ## Declare capabilities
 
 ```python
+# Compatibility import for the pinned preview wheel. New source uses auroraview_mcp.
 from auroraview_dcc_mcp import Tool, ToolSet
 
 # host is supplied by the application adapter. Its scene methods execute on
@@ -204,7 +205,7 @@ Install the new contract package in the actual host's Python environment; do
 not copy its source or use a developer path as a production dependency.
 
 The [communication guide](./communication) explains RPC and event directions.
-See [the package source and tests](https://github.com/try-auroraview/auroraview/tree/main/packages/auroraview-dcc-mcp)
+See [the package source and tests](https://github.com/try-auroraview/auroraview-mcp)
 for registration, invalidation and borrowed-service behavior. Package and Core
 transport checks do not replace a Blender or Unreal plugin's real native host
 acceptance. Each consumer must pin the published artifact and verify scene

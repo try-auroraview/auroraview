@@ -4,8 +4,9 @@ This document summarizes the performance benchmark results for AuroraView compon
 
 ## WebViewRegistry Benchmarks#
 
-Benchmark file: `benches/registry_bench.rs`
-Run with: `cargo bench --bench registry_bench`
+Historical results for the original registry are shown below.
+The [independent MCP repository](https://github.com/try-auroraview/auroraview-mcp)
+owns `benches/registry_bench.rs`.
 
 ### Register Operation#
 
@@ -109,19 +110,10 @@ Run with: `cargo bench --bench ipc_bench`
 3. Optimize JS string escaping (use single-pass)
 4. Consider lazy loading for `list()` if performance becomes an issue
 
-## Running Benchmarks#
+## Running benchmarks
 
-```bash
-# Run all benchmarks
-cargo bench
-
-# Run specific benchmark
-cargo bench --bench registry_bench
-cargo bench --bench ipc_bench
-
-# Run without plotting (faster)
-cargo bench --no-plot
-```
+In the Core checkout run `vx cargo bench --locked --bench ipc_bench`.
+In the MCP checkout run `vx cargo bench --locked --bench registry_bench`.
 
 ## Profiling#
 

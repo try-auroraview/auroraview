@@ -12,18 +12,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-import sys
 import threading
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
-# Add auroraview-ai package to path
-PROJECT_ROOT = Path(__file__).parent.parent.parent
-PACKAGES_DIR = PROJECT_ROOT / "packages"
-if str(PACKAGES_DIR / "auroraview-ai" / "src") not in sys.path:
-    sys.path.insert(0, str(PACKAGES_DIR / "auroraview-ai" / "src"))
-
-from auroraview_ai import (  # noqa: E402
+from auroraview_ai import (
     AVAILABLE_MODELS,
     AgentConfig,
     AuroraAgent,

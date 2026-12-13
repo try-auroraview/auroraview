@@ -1,7 +1,7 @@
 # UI 与 Agent 共用工具能力
 
 AuroraView 面板与 Agent 可以调用同一个显式注册的宿主能力。独立的
-`auroraview-dcc-mcp` Python 包负责这份契约，不负责渲染、DCC 场景或第二套 MCP 服务。
+`auroraview-mcp` Python 包负责这份契约，不负责渲染、DCC 场景或第二套 MCP 服务。
 
 ## 包的职责
 
@@ -9,7 +9,7 @@ AuroraView 面板与 Agent 可以调用同一个显式注册的宿主能力。�
 | --- | --- |
 | `auroraview` | 原生 WebView、页面通信与 Python 集成 |
 | `@auroraview/sdk` | 前端调用与事件订阅 |
-| `auroraview-dcc-mcp` | 显式工具、参数契约、共享业务函数与注册清理 |
+| `auroraview-mcp` | 显式工具、参数契约、共享业务函数与注册清理 |
 | `dcc-mcp-core` | MCP/REST、Skills、发现与宿主执行桥 |
 | 宿主适配器 | 场景 API、宿主主线程调度、原生区域与应用生命周期 |
 
@@ -23,6 +23,7 @@ Schema 使用 JSON Schema Draft 7、2019-09 或 2020-12 的对象形式；省略
 ## 声明能力
 
 ```python
+# 固定的预览版使用旧导入路径，新版源码使用 auroraview_mcp。
 from auroraview_dcc_mcp import Tool, ToolSet
 
 # host 由应用适配器提供，场景操作留在宿主主线程。
@@ -177,7 +178,7 @@ GitHub 预览交付与 PyPI 发行是独立渠道；本指南不表示已经上�
 把新契约包安装到实际宿主的 Python 环境；开发路径依赖或复制源文件不能替代公开发行消费。
 
 [双向通信](./communication)说明 RPC 与事件方向。
-[包源码与测试](https://github.com/try-auroraview/auroraview/tree/main/packages/auroraview-dcc-mcp)
+[包源码与测试](https://github.com/try-auroraview/auroraview-mcp)
 提供注册、失效和借用服务行为的实现证据。包与 Core 传输测试不能替代 Blender/Unreal
 原生插件验收。每个消费者还需要固定公开产物，在支持的宿主版本中验证场景读回、
 可用的 Undo 和生命周期清理。

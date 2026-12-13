@@ -114,8 +114,9 @@ Ready event: `window.addEventListener('auroraviewready', () => { ... })`.
 
 ### Event Distribution (Python → JS)
 
-Explicit shared UI/agent tools: `auroraview_dcc_mcp.Tool` and `ToolSet` live in
-the independently packaged `packages/auroraview-dcc-mcp`. A borrowed session
+The independent [MCP adapter](https://github.com/try-auroraview/auroraview-mcp) owns
+`auroraview_mcp.Tool` and `ToolSet`. The legacy `auroraview_dcc_mcp` import remains available.
+A borrowed session
 provides `call(method, params)`, `list_tools()` and removable host subscriptions.
 Attach to an existing DCC-MCP service; do not stop it when a panel closes.
 See [shared tool contracts](https://try-auroraview.github.io/auroraview/guide/dcc-mcp).

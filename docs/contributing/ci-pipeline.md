@@ -197,14 +197,14 @@ The Python package is published to PyPI as `auroraview`. Key considerations:
 2. **Platform Tags**: Only Windows and macOS wheels are uploaded to PyPI. Linux wheels use non-standard tags and are excluded.
 3. **ABI3 Support**: Python 3.8+ uses abi3 (stable ABI) for a single wheel per platform. Python 3.7 requires separate non-abi3 builds; CI publishes dedicated `cp37` wheels for Linux/Windows, while macOS 3.7 users should build from source.
 
-### DCC-MCP Contract Publication
+### Independent package checks
 
-The independent `auroraview-dcc-mcp` package uses `dcc-mcp-contracts.yml`.
-GitHub preview publication and the optional PyPI trusted-publisher job are
-separate delivery gates. If PyPI fails after the preview succeeds, a maintainer
-must correct publisher configuration, then rerun the failed jobs on that same
-verified publication run. Do not recreate the preview/tag or start another
-dispatch just to retry PyPI.
+[auroraview-mcp](https://github.com/try-auroraview/auroraview-mcp) owns Rust
+adapter benchmarks and the Python tool contracts. Its offline schema suite
+and Core integration suite run separately. Previous Core preview wheels remain
+pinned in the [migration guide](../guide/dcc-mcp.md).
+[Offscreen](https://github.com/try-auroraview/auroraview-offscreen) owns the
+renderer transport and its portable bundle checks. Core builds the IPC benchmark.
 
 ## Troubleshooting
 

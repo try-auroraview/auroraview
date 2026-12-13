@@ -205,7 +205,7 @@ Agents see tools exposed through `dcc-mcp-core`'s progressive discovery —
 | `auroraview-devtools`     | `evaluate_js`, `reload`, `capture_screenshot` (explicit `load_skill`)     |
 
 See [Epic #364](https://github.com/try-auroraview/auroraview/issues/364) for the
-rollout status — the Rust adapter crate (`crates/auroraview-mcp`) and the
+rollout status — the Rust adapter crate ([auroraview-mcp](https://github.com/try-auroraview/auroraview-mcp)) and the
 skills listed above are tracked under issues #365–#368.
 
 To expose custom Python methods to agents, decorate them and bind via
@@ -250,7 +250,7 @@ Use this checklist when applying the skill to a repo. Tick every item.
 - `examples/qt_browser.py` — canonical BEFORE example (pure Qt WebEngine)
 - `examples/maya_qt_echo_demo.py` — canonical AFTER example (Qt host + AuroraView + API bridge)
 - `packages/auroraview-sdk/` — JS-side bridge (`@auroraview/sdk`)
-- `crates/auroraview-mcp/` — Rust adapter crate that plugs AuroraView into
+- [auroraview-mcp](https://github.com/try-auroraview/auroraview-mcp) — Rust adapter crate that plugs AuroraView into
   `dcc-mcp-core`'s gateway (tracks Epic #364; part of the new MCP story)
 - [`dcc-mcp-core` upstream](https://github.com/loonghao/dcc-mcp-core) — gateway,
   skill runtime, and progressive tool discovery; MCP tools ship as `SKILL.md`

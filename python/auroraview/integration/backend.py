@@ -2,6 +2,10 @@
 # Licensed under the MIT License
 """Explicit ownership of an existing backend's public tools and subscriptions.
 
+The canonical distribution for ``BackendSession`` and ``ToolSet`` contracts is
+now the standalone ``auroraview-mcp`` repository/package; this Core module is
+retained for backward compatibility during Wave 1.
+
 Construct and use a session on its backend owner thread. This module creates no
 server, listener, thread, event loop, dispatcher or event bus. An adapter must
 deliver notifications on that same thread using its existing host dispatcher.

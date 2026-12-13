@@ -38,6 +38,7 @@ workspace-members = [
     "auroraview-contract",
     "auroraview-core",
     "auroraview-ffi",
+    "auroraview-runtime",
     "auroraview-assets",
     "auroraview-signals",
     "auroraview-extensions",
