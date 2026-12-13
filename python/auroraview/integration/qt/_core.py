@@ -63,7 +63,7 @@ from auroraview.integration.qt._compat import (
 from auroraview.integration.qt.dialogs import FileDialogMixin
 from auroraview.integration.qt.embedding import EmbeddingMixin
 from auroraview.integration.qt.event_processor import QtEventProcessor
-from auroraview.integration.qt.lifecycle import LifecycleMixin
+from auroraview.integration.qt.lifecycle import LifecycleMixin, _set_ipc_visibility
 
 logger = logging.getLogger(__name__)
 
@@ -1104,6 +1104,11 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
             # event dispatch for any remaining receivers.
             return False
 
+    def hideEvent(self, event) -> None:
+        """Back off only the IPC timer when a DCC hides or minimizes its tab."""
+        super().hideEvent(event)
+        _set_ipc_visibility(self, False)
+
     def showEvent(self, event) -> None:
         """Handle Qt show event.
 
@@ -1111,6 +1116,7 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
         closing flag so that the widget is fully functional again.
         """
         super().showEvent(event)
+        _set_ipc_visibility(self, True)
 
         # Reset closing flag on re-show (DCC reuse: close -> show again)
         if self._is_closing:
@@ -1134,6 +1140,10 @@ class QtWebView(LifecycleMixin, EmbeddingMixin, FileDialogMixin, QWidget):
         if not self._webview_initialized:
             self._webview_initialized = True
             self._initialize_webview()
+        elif getattr(self, "_deferred_child_fix", None) or getattr(
+            self, "_deferred_geometry_sync", False
+        ):
+            QTimer.singleShot(0, self._resume_visible_geometry)
 
     def show(self) -> None:
         """Show the Qt widget."""

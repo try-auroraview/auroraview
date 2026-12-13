@@ -250,6 +250,11 @@ class EmbeddingMixin:
         """
         from auroraview.integration.qt.platforms import get_backend
 
+        # Replaced and closed controllers must not receive stale native writes.
+        generation = object()
+        self._child_fix_generation = generation
+        self._deferred_child_fix = None
+
         def fix_children():
             """Fix all child windows.
 
@@ -258,8 +263,18 @@ class EmbeddingMixin:
             through the same guard so they cannot run concurrently with
             each other or with the delayed geometry sync.
             """
-            if getattr(self, "_is_closing", False):
+            if getattr(self, "_is_closing", False) or self._child_fix_generation is not generation:
                 return
+            probe = getattr(self, "isVisible", None)
+            if callable(probe):
+                try:
+                    if not bool(probe()):
+                        # Coalesce all startup attempts. showEvent resumes them
+                        # once, even when a workspace tab remained hidden for hours.
+                        self._deferred_child_fix = webview_hwnd
+                        return
+                except RuntimeError:
+                    return
             # Mutually exclusive with the delayed geometry sync: both
             # tasks issue SetWindowPos / put_Bounds on the STA thread,
             # and interleaving them has been observed to deadlock DCC
