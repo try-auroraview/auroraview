@@ -129,6 +129,7 @@ WS_CLIPCHILDREN = 0x02000000
 WS_CLIPSIBLINGS = 0x04000000
 
 # SetWindowPos flags
+HWND_TOP = 0
 SWP_FRAMECHANGED = 0x0020
 SWP_NOMOVE = 0x0002
 SWP_NOSIZE = 0x0001
@@ -230,7 +231,7 @@ class WindowsPlatformBackend(PlatformBackend):
             SWP_SHOWWINDOW = 0x0040
             result = user32.SetWindowPos(
                 child_hwnd,
-                None,
+                HWND_TOP,
                 0,  # X position - top-left of parent
                 0,  # Y position - top-left of parent
                 width,
@@ -336,7 +337,7 @@ class WindowsPlatformBackend(PlatformBackend):
                         # Apply changes
                         user32.SetWindowPos(
                             child_hwnd,
-                            None,
+                            HWND_TOP,
                             0,
                             0,
                             0,
@@ -377,7 +378,7 @@ class WindowsPlatformBackend(PlatformBackend):
         try:
             result = user32.SetWindowPos(
                 child_hwnd,
-                None,
+                HWND_TOP,
                 x,
                 y,
                 width,
@@ -422,7 +423,7 @@ class WindowsPlatformBackend(PlatformBackend):
                     SWP_SHOWWINDOW = 0x0040
                     user32.SetWindowPos(
                         hwnd,
-                        None,
+                        HWND_TOP,
                         0,
                         0,
                         target_w,
@@ -498,7 +499,7 @@ class WindowsPlatformBackend(PlatformBackend):
         SWP_SHOWWINDOW = 0x0040
         user32.SetWindowPos(
             hwnd,
-            None,
+            HWND_TOP,
             0,
             0,
             target_w,
@@ -518,7 +519,7 @@ class WindowsPlatformBackend(PlatformBackend):
                 SetWindowLong(parent_hwnd, GWL_STYLE, new_style)
                 user32.SetWindowPos(
                     parent_hwnd,
-                    None,
+                    HWND_TOP,
                     0,
                     0,
                     0,
@@ -581,7 +582,7 @@ class WindowsPlatformBackend(PlatformBackend):
             # This prevents the WebView from being dragged/offset within the Qt container
             user32.SetWindowPos(
                 hwnd,
-                None,
+                HWND_TOP,
                 0,  # X position - top-left of parent
                 0,  # Y position - top-left of parent
                 0,
@@ -637,7 +638,7 @@ class WindowsPlatformBackend(PlatformBackend):
             # Apply changes
             user32.SetWindowPos(
                 hwnd,
-                None,
+                HWND_TOP,
                 0,
                 0,
                 0,
@@ -682,7 +683,7 @@ class WindowsPlatformBackend(PlatformBackend):
                 # CRITICAL: Do NOT use SWP_NOMOVE - we need to force position to (0, 0)
                 user32.SetWindowPos(
                     hwnd,
-                    None,
+                    HWND_TOP,
                     0,  # X position - top-left of parent
                     0,  # Y position - top-left of parent
                     0,
