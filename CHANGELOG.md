@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.18](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.17...auroraview-v0.5.18) (2026-12-15)
+
+
+### Bug Fixes
+
+* create Qt children without recursive event pumping in DCC hosts ([#580](https://github.com/try-auroraview/auroraview/issues/580)) ([efb5d26](https://github.com/try-auroraview/auroraview/commit/efb5d2656b2de75a143a2c1ff78474bcffd7b2c5))
+
+
+### Code Refactoring
+
+* move AI, MCP and offscreen ownership out of Core ([#579](https://github.com/try-auroraview/auroraview/issues/579)) ([b085adc](https://github.com/try-auroraview/auroraview/commit/b085adc2568701b27d9af45c7d6411ba7f893eae))
+
 ## [0.5.17](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.16...auroraview-v0.5.17) (2026-12-10)
 
 
