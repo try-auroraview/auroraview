@@ -1,0 +1,13 @@
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
+
+install:
+    npm install
+
+typecheck: install
+    npm run typecheck
+
+build: install
+    npm run build
+
+test: install
+    npm test

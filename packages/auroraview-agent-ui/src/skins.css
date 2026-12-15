@@ -1,0 +1,55 @@
+/* Appearance changes are scoped to one conversation and independent of color theme. */
+.av-agent-thread[data-agent-skin="minimal"] {
+  --av-agent-composer-radius: 1.15rem;
+  --av-agent-user-radius: .7rem;
+}
+.av-agent-thread[data-agent-skin="studio"] {
+  --av-agent-composer-radius: 1.4rem;
+  --av-agent-user-radius: 1rem 1rem .3rem 1rem;
+}
+.av-agent-thread[data-agent-skin="graphite"] {
+  --av-agent-composer-radius: .6rem;
+  --av-agent-user-radius: .5rem;
+}
+.av-agent-composer-shell { position: relative; min-width: 0; }
+.av-agent-composer-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  padding: .45rem .7rem;
+  color: var(--av-agent-muted, #b0b0b8);
+  font-size: .75rem;
+}
+.av-agent-composer-actions { display: flex; flex: none; align-items: center; gap: .45rem; }
+.av-agent-thread[data-agent-skin="studio"] .av-agent-composer-shell {
+  padding: .3rem;
+  border: 1px solid var(--av-agent-border-strong, rgb(255 255 255 / 14%));
+  border-radius: calc(var(--av-agent-composer-radius) + .35rem);
+  background: var(--av-agent-pane, #151518);
+}
+.av-agent-thread[data-agent-skin="studio"] .av-agent-composer-context { padding: .55rem .75rem .7rem; }
+.av-agent-thread[data-agent-skin="studio"] .av-agent-send { border-radius: 50%; }
+.av-agent-thread[data-agent-skin="graphite"] .av-agent-composer { padding: .5rem; }
+.av-agent-thread[data-agent-decoration="constellation"] .av-agent-composer::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: radial-gradient(circle at 96% 16%, var(--av-agent-muted, #b0b0b8) .6px, transparent 1px),
+    radial-gradient(circle at 6% 85%, var(--av-agent-muted, #b0b0b8) .5px, transparent 1px);
+  background-size: 19px 23px, 27px 31px;
+  mask-image: linear-gradient(100deg, #000, transparent 22%, transparent 73%, #000);
+  opacity: .2;
+  content: "";
+  pointer-events: none;
+}
+.av-agent-thread[data-agent-decoration="constellation"] .av-agent-composer-shell::before {
+  position: absolute;
+  inset: -3px 1rem auto;
+  height: 4px;
+  background: var(--av-agent-muted, #b0b0b8);
+  clip-path: polygon(0 100%, 2% 30%, 4% 50%, 6% 0, 8% 65%, 13% 30%, 17% 60%, 22% 10%, 28% 75%, 36% 25%, 42% 55%, 51% 0, 57% 55%, 65% 30%, 74% 70%, 83% 15%, 90% 60%, 96% 25%, 100% 100%);
+  opacity: .4;
+  content: "";
+  pointer-events: none;
+}

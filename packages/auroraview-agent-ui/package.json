@@ -1,0 +1,72 @@
+{
+  "name": "@auroraview/agent-ui",
+  "version": "0.2.0",
+  "description": "Shared AuroraView Agent UI core for AuroraView WebView and DCC-MCP clients",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./composer-controls": "./src/composer-controls.tsx",
+    "./mcp-app": "./src/mcp-app.tsx",
+    "./styles.css": "./src/styles.css"
+  },
+  "files": [
+    "src",
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "@assistant-ui/react": "0.15.38",
+    "@lobehub/streamdown": "1.4.7",
+    "open-bot-avatar": "0.5.2",
+    "react-resizable-panels": "4.27.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "5.7.3"
+  },
+  "keywords": [
+    "auroraview",
+    "agent-ui",
+    "webview",
+    "dcc",
+    "dcc-mcp",
+    "react",
+    "ai-agent",
+    "mcp"
+  ],
+  "author": "Hal Long <hal.long@outlook.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/try-auroraview/auroraview/tree/main/packages/auroraview-agent-ui#readme",
+  "bugs": {
+    "url": "https://github.com/try-auroraview/auroraview/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/try-auroraview/auroraview.git",
+    "directory": "packages/auroraview-agent-ui"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

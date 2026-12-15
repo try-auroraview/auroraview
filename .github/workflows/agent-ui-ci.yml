@@ -1,0 +1,56 @@
+name: Agent UI CI
+
+on:
+  pull_request:
+    paths:
+      - 'packages/auroraview-agent-ui/**'
+      - '.github/workflows/agent-ui-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/auroraview-agent-ui/**'
+      - '.github/workflows/agent-ui-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-ui-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build & Test (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['22', '24']
+    defaults:
+      run:
+        working-directory: packages/auroraview-agent-ui
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Dry-run package archive
+        if: matrix.node-version == '22'
+        run: npm pack --dry-run
