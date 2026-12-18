@@ -14,10 +14,16 @@ WebView 会注入桥接脚本，提供一个全局唯一入口：
 - `window.auroraview.send_event(event, detail?) -> void`
   - **JS → Python（即发即忘）**
 - `window.auroraview.on(event, handler) -> () => void`
-  - **Python → JS（订阅）**
+  - **Python → JS（订阅）** — 支持精确事件名与 `window:*` 通配订阅
+- `window.auroraview.once(event, handler) -> () => void`
+  - **Python → JS（单次订阅）** — 首次触发前自动退订
 - `window.auroraview.off(event, handler?) -> void`
+- `window.auroraview.command(command, payload?) -> void`
+  - **JS → 原生宿主（零往返窗口指令）** — 直接向原生事件循环发送 `start_drag`、`start_resize`、`minimize`、`maximize`、`close` 等指令
+- `window.auroraview.startDrag() -> void` / `window.auroraview.startResize(direction) -> void`
+  - **无边框窗口辅助** — 发起原生移动或八向边缘缩放（`n` / `s` / `e` / `w` / `ne` / `nw` / `se` / `sw`），支持无 `WS_THICKFRAME` 的纯 `WS_POPUP` 窗口
 - `window.auroraview.trigger(event, detail?) -> void`
-  - **内部接口**：后端用于投递 Python 事件，以及解析 `call()` 的 Promise。
+  - **内部接口**：后端（单条或 `_dispatchBatch` 批量）用于投递 Python 事件，以及解析 `call()` 的 Promise。
   - 在 JS 里主动调用 `trigger()` 并不会把消息发送到 Python。
 
 > 建议：前端工程优先使用 TypeScript SDK（`@auroraview/sdk`），通过 `createAuroraView()` / `getAuroraView()` 获取客户端。
@@ -25,9 +31,11 @@ WebView 会注入桥接脚本，提供一个全局唯一入口：
 ## Python API 概览
 
 - `webview.emit(event_name, payload)`
-  - **Python → JS**（由 `auroraview.on(event, ...)` 接收）
-- `@webview.on(event_name)`
-  - **JS → Python**（对应 `auroraview.send_event(event, ...)`）
+  - **Python → JS**（由 `auroraview.on(event, ...)` 接收；队列事件会在单次派发中自动合并批处理）
+- `@webview.on(event_name)` / `conn_id = webview.on(event_name, handler)`
+  - **JS → Python**（对应 `auroraview.send_event(event, ...)`）；`webview.disconnect(conn_id)`（或 `disconnect(event_name, conn_id)`）会在最后一个监听器移除时同步注销 Rust 桥接分发器
+- `@webview.on_closing`
+  - 同步关闭拦截钩子（返回 `False` 可否决关闭）；非否决类宿主事件可通过 `webview.set_event_dispatcher(...)` 调度至宿主队列
 - `@webview.bind_call(method)`
   - **JS → Python**（对应 `auroraview.call(method, params)`）
 - `webview.bind_api(api_obj, namespace="api")`

@@ -15,6 +15,12 @@ pub enum UserEvent {
     /// Start window drag
     DragWindow,
 
+    /// Start window edge/corner resize
+    DragResizeWindow(auroraview_core::builder::ResizeDirection),
+
+    /// Unified native window command
+    WindowCommand(auroraview_core::events::WindowCommand),
+
     /// Plugin event from background thread
     PluginEvent { event: String, data: String },
 

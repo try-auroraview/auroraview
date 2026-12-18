@@ -25,7 +25,11 @@
     const config = {
       callTimeoutMs: DEFAULT_CALL_TIMEOUT_MS,
       backendFailFast: true,
-      heartbeatTimeoutMs: 0
+      heartbeatTimeoutMs: 0,
+      framelessResize: Boolean(
+        window.__AURORAVIEW_FRAMELESS_RESIZE__
+      ),
+      resizeBorderPx: 6
     };
     function applyConfig(partial) {
       if (!partial) return;
@@ -37,6 +41,12 @@
       }
       if (typeof partial.heartbeatTimeoutMs === "number") {
         config.heartbeatTimeoutMs = partial.heartbeatTimeoutMs;
+      }
+      if (typeof partial.framelessResize === "boolean") {
+        config.framelessResize = partial.framelessResize;
+      }
+      if (typeof partial.resizeBorderPx === "number" && partial.resizeBorderPx > 0) {
+        config.resizeBorderPx = partial.resizeBorderPx;
       }
     }
     applyConfig(window.__AURORAVIEW_CONFIG__);
@@ -258,17 +268,48 @@
         };
       },
       /**
+       * Register one-time event handler (Python -> JS)
+       * @returns Unsubscribe function
+       */
+      once: function(event, handler) {
+        if (typeof handler !== "function") {
+          console.error("[AuroraView] Handler must be a function");
+          return () => {
+          };
+        }
+        let unsub = () => {
+        };
+        const wrapper = function(data) {
+          unsub();
+          handler(data);
+        };
+        wrapper.__avOriginal = handler;
+        unsub = window.auroraview.on(event, wrapper);
+        return unsub;
+      },
+      /**
        * Remove event handler
        */
       off: function(event, handler) {
         if (handler) {
-          eventHandlers.get(event)?.delete(handler);
+          const handlers = eventHandlers.get(event);
+          if (handlers) {
+            handlers.delete(handler);
+            Array.from(handlers).forEach(function(fn) {
+              if (fn.__avOriginal === handler) {
+                handlers.delete(fn);
+              }
+            });
+            if (handlers.size === 0) {
+              eventHandlers.delete(event);
+            }
+          }
         } else {
           eventHandlers.delete(event);
         }
       },
       /**
-       * Trigger event handlers (called by Python)
+       * Trigger event handlers (called by Python/Rust)
        */
       trigger: function(event, detail) {
         if (event === "__auroraview_call_result") {
@@ -281,34 +322,52 @@
         }
         if (event === "backend_error") {
           markBackendUnhealthy(detail);
-          const handlers2 = eventHandlers.get(event);
-          if (!handlers2 || handlers2.size === 0) {
-            return;
-          }
         } else if (event === "backend_ready" || event === "backend_health") {
           if (event === "backend_health") {
             hasHealthSignal = true;
           }
           markBackendHealthy();
-          const handlers2 = eventHandlers.get(event);
-          if (!handlers2 || handlers2.size === 0) {
-            return;
+        }
+        const dispatchSet = (set, arg) => {
+          if (!set || set.size === 0) return 0;
+          let count = 0;
+          Array.from(set).forEach(function(handler) {
+            try {
+              handler(arg);
+              count++;
+            } catch (e) {
+              console.error("[AuroraView] Error in event handler:", e);
+            }
+          });
+          return count;
+        };
+        let invoked = dispatchSet(eventHandlers.get(event), detail);
+        const colonIdx = event.indexOf(":");
+        if (colonIdx > 0) {
+          const nsPattern = event.slice(0, colonIdx) + ":*";
+          if (nsPattern !== event) {
+            invoked += dispatchSet(eventHandlers.get(nsPattern), detail);
           }
         }
-        const handlers = eventHandlers.get(event);
-        if (!handlers || handlers.size === 0) {
-          if (DEBUG) {
-            console.debug("[AuroraView] No handlers for event:", event);
-          }
-          return;
+        if (invoked === 0 && DEBUG && event !== "backend_ready" && event !== "backend_health") {
+          console.debug("[AuroraView] No handlers for event:", event);
         }
-        handlers.forEach(function(handler) {
-          try {
-            handler(detail);
-          } catch (e) {
-            console.error("[AuroraView] Error in event handler:", e);
+      },
+      /**
+       * Dispatch a batch of [event, detail] entries in a single host->JS hop
+       */
+      _dispatchBatch: function(events) {
+        if (!Array.isArray(events)) return;
+        for (let i = 0; i < events.length; i++) {
+          const entry = events[i];
+          if (Array.isArray(entry) && typeof entry[0] === "string") {
+            try {
+              window.auroraview.trigger(entry[0], entry[1]);
+            } catch (e) {
+              console.error("[AuroraView] Error in batch event dispatch:", e);
+            }
           }
-        });
+        }
       },
       /**
        * Namespace for API methods (populated by Python)
@@ -396,18 +455,159 @@
         return Object.keys(window.auroraview._boundMethods);
       },
       /**
+       * Send a zero-roundtrip native host command (e.g., window.start_drag, window.start_resize)
+       */
+      command: function(cmd, payload) {
+        try {
+          const msg = {
+            type: "command",
+            cmd,
+            payload: payload || {}
+          };
+          window.ipc.postMessage(JSON.stringify(msg));
+        } catch (e) {
+          console.warn("[AuroraView] Failed to send host command:", cmd, e);
+        }
+      },
+      /**
        * Start native window drag (for frameless windows)
        * Call this on mousedown event in drag regions
        */
       startDrag: function() {
+        window.auroraview.command("window.start_drag");
+      },
+      /**
+       * Start native window resize from an edge or corner (for frameless windows)
+       */
+      startResize: function(direction) {
+        const normalized = String(direction || "").trim().toLowerCase().replace(/[-_]/g, "");
+        const aliasMap = {
+          n: "n",
+          north: "n",
+          top: "n",
+          s: "s",
+          south: "s",
+          bottom: "s",
+          e: "e",
+          east: "e",
+          right: "e",
+          w: "w",
+          west: "w",
+          left: "w",
+          ne: "ne",
+          northeast: "ne",
+          topright: "ne",
+          nw: "nw",
+          northwest: "nw",
+          topleft: "nw",
+          se: "se",
+          southeast: "se",
+          bottomright: "se",
+          sw: "sw",
+          southwest: "sw",
+          bottomleft: "sw"
+        };
+        const dir = aliasMap[normalized];
+        if (!dir) {
+          console.warn("[AuroraView] Invalid resize direction:", direction);
+          return;
+        }
+        window.auroraview.command("window.start_resize", { direction: dir });
+      },
+      /**
+       * Enable automatic frameless window edge resize detection.
+       *
+       * Uses pure numeric viewport coordinate comparisons on `mousemove` (zero reflow,
+       * no `getComputedStyle` calls) and only updates cursor when the active edge changes.
+       */
+      _installAutoResizeEdges: function() {
         try {
-          const payload = {
-            type: "__internal",
-            action: "drag_window"
+          let hitTestEdge = function(x, y) {
+            const border = config.resizeBorderPx;
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            if (width <= 0 || height <= 0) return null;
+            const left = x < border;
+            const right = x >= width - border;
+            const top = y < border;
+            const bottom = y >= height - border;
+            if (top && left) return "nw";
+            if (top && right) return "ne";
+            if (bottom && left) return "sw";
+            if (bottom && right) return "se";
+            if (top) return "n";
+            if (bottom) return "s";
+            if (left) return "w";
+            if (right) return "e";
+            return null;
+          }, setEdgeCursor = function(dir) {
+            if (dir === activeDir) return;
+            const rootStyle = document.documentElement?.style;
+            if (rootStyle) {
+              if (dir) {
+                if (activeDir === null) {
+                  savedCursor = rootStyle.cursor;
+                }
+                rootStyle.cursor = CURSOR_MAP[dir];
+              } else if (activeDir !== null) {
+                rootStyle.cursor = savedCursor ?? "";
+                savedCursor = null;
+              }
+            }
+            activeDir = dir;
+            w.__auroraview_active_resize_edge = dir;
+          }, isNoResize = function(target) {
+            return target instanceof Element && target.closest(".no-resize") !== null;
           };
-          window.ipc.postMessage(JSON.stringify(payload));
+          const w = window;
+          if (w.__auroraview_auto_resize_edges_installed) return;
+          w.__auroraview_auto_resize_edges_installed = true;
+          const CURSOR_MAP = {
+            n: "ns-resize",
+            s: "ns-resize",
+            e: "ew-resize",
+            w: "ew-resize",
+            ne: "nesw-resize",
+            sw: "nesw-resize",
+            nw: "nwse-resize",
+            se: "nwse-resize"
+          };
+          let activeDir = null;
+          let savedCursor = null;
+          document.addEventListener(
+            "mousemove",
+            (e) => {
+              if (!config.framelessResize) {
+                if (activeDir !== null) setEdgeCursor(null);
+                return;
+              }
+              if ((e.buttons & 1) !== 0) return;
+              if (isNoResize(e.target)) {
+                setEdgeCursor(null);
+                return;
+              }
+              setEdgeCursor(hitTestEdge(e.clientX, e.clientY));
+            },
+            true
+          );
+          document.addEventListener(
+            "mousedown",
+            (e) => {
+              if (!config.framelessResize || e.button !== 0) return;
+              if (isNoResize(e.target)) return;
+              const dir = hitTestEdge(e.clientX, e.clientY);
+              if (!dir) return;
+              setEdgeCursor(dir);
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              window.auroraview.startResize(dir);
+            },
+            true
+          );
+          document.addEventListener("mouseleave", () => setEdgeCursor(null), true);
+          window.addEventListener("blur", () => setEdgeCursor(null), true);
         } catch (e) {
-          console.warn("[AuroraView] Failed to start native drag:", e);
+          console.warn("[AuroraView] Failed to install auto resize edges:", e);
         }
       },
       /**
@@ -454,6 +654,7 @@
             (e) => {
               try {
                 if (e.button !== 0) return;
+                if (w.__auroraview_active_resize_edge) return;
                 const t = e.target;
                 if (!t || !(t instanceof Element)) return;
                 const dragEl = findDragRegion(t);
@@ -545,6 +746,7 @@
       }
     };
     window.auroraview._ready = true;
+    window.auroraview._installAutoResizeEdges?.();
     window.auroraview._installAutoDragRegions();
     if (pendingFromStub.length > 0) {
       debugLog("Processing", pendingFromStub.length, "pending calls from stub");

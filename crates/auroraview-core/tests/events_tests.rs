@@ -3,7 +3,10 @@
 //! Covers CoreUserEvent and ExtendedUserEvent enums with all variants,
 //! Clone/Debug trait behavior, and edge cases.
 
-use auroraview_core::events::{CoreUserEvent, ExtendedUserEvent};
+use auroraview_core::builder::ResizeDirection;
+use auroraview_core::events::{
+    parse_window_command, CoreUserEvent, ExtendedUserEvent, WindowCommand,
+};
 use rstest::rstest;
 
 // ============================================================================
@@ -680,4 +683,44 @@ fn core_plugin_event_common_names(#[case] event_name: &str) {
     if let CoreUserEvent::PluginEvent { event, .. } = ev {
         assert_eq!(event, event_name);
     }
+}
+
+#[rstest]
+#[case("drag_window", serde_json::json!({}), Some(WindowCommand::StartDrag))]
+#[case("window.start_drag", serde_json::json!({}), Some(WindowCommand::StartDrag))]
+#[case("window.start_resize", serde_json::json!({"direction": "se"}), Some(WindowCommand::StartResize(ResizeDirection::SouthEast)))]
+#[case("drag_resize_window", serde_json::json!({"dir": "nw"}), Some(WindowCommand::StartResize(ResizeDirection::NorthWest)))]
+#[case("window.close", serde_json::json!({}), Some(WindowCommand::Close))]
+#[case("close", serde_json::json!({}), Some(WindowCommand::Close))]
+#[case("window.show", serde_json::json!({}), Some(WindowCommand::Show))]
+#[case("window.hide", serde_json::json!({}), Some(WindowCommand::Hide))]
+#[case("minimize", serde_json::json!({}), Some(WindowCommand::Minimize))]
+#[case("window.minimize", serde_json::json!({}), Some(WindowCommand::Minimize))]
+#[case("maximize", serde_json::json!({}), Some(WindowCommand::Maximize))]
+#[case("window.maximize", serde_json::json!({}), Some(WindowCommand::Maximize))]
+#[case("unmaximize", serde_json::json!({}), Some(WindowCommand::Unmaximize))]
+#[case("toggle_maximize", serde_json::json!({}), Some(WindowCommand::ToggleMaximize))]
+#[case("unknown_cmd", serde_json::json!({}), None)]
+fn parse_window_command_variants(
+    #[case] action: &str,
+    #[case] payload: serde_json::Value,
+    #[case] expected: Option<WindowCommand>,
+) {
+    assert_eq!(parse_window_command(action, &payload), expected);
+}
+
+#[test]
+fn core_window_command_and_drag_resize_variants() {
+    let ev_resize = CoreUserEvent::DragResizeWindow(ResizeDirection::East);
+    assert!(matches!(
+        ev_resize,
+        CoreUserEvent::DragResizeWindow(ResizeDirection::East)
+    ));
+
+    let ev_cmd =
+        CoreUserEvent::WindowCommand(WindowCommand::StartResize(ResizeDirection::SouthWest));
+    assert!(matches!(
+        ev_cmd,
+        CoreUserEvent::WindowCommand(WindowCommand::StartResize(ResizeDirection::SouthWest))
+    ));
 }
