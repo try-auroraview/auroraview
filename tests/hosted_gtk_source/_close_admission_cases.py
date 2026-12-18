@@ -90,12 +90,10 @@ class FakeCore:
 
     def on(self, name, callback):
         self.handlers[name] = callback
+
     def register_api_methods(self, namespace, names):
         # Source-only boundary: record registration without native dispatch.
-        self.handlers.setdefault("api_methods", []).extend(
-            (namespace, name) for name in names
-        )
-
+        self.handlers.setdefault("api_methods", []).extend((namespace, name) for name in names)
 
 
 class View(

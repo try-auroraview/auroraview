@@ -148,7 +148,10 @@ def main():
         mutations = []
         observations = []
         view.set_call_dispatcher(held.append)
-        mutate = lambda: mutations.append("stale queued mutation")
+
+        def mutate():
+            mutations.append("stale queued mutation")
+
         # Register directly: this source-only probe intentionally has no native
         # Core, and main's bind_call now requires one for owner-thread bounds.
         view._bound_functions["api.mutate"] = mutate
