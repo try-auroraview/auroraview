@@ -25,6 +25,14 @@ class QueuedHost:
     def pump(self):
         self.queue.get(timeout=2)()
 
+    def drain(self):
+        """Execute any admitted callback; a request may expire before admission."""
+        try:
+            callback = self.queue.get_nowait()
+        except queue.Empty:
+            return
+        callback()
+
 
 class HostRuntimeTests(unittest.TestCase):
     def test_owner_calls_inline_and_worker_executes_on_owner(self):
