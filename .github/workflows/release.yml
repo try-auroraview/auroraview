@@ -135,9 +135,6 @@ jobs:
       artifacts-available: ${{ steps.check.outputs.available }}
       pr-run-id: ${{ steps.check.outputs.run_id }}
       source-sha: ${{ steps.check.outputs.source_sha }}
-      sdk-available: ${{ steps.check.outputs.sdk_available }}
-      sdk-run-id: ${{ steps.check.outputs.sdk_run_id }}
-      sdk-source-sha: ${{ steps.check.outputs.sdk_source_sha }}
     steps:
       - uses: actions/checkout@v7
 
@@ -165,17 +162,10 @@ jobs:
             }
 
             core.setOutput('available', 'false');
-            core.setOutput('sdk_available', 'false');
             let wheelsAvailable = false;
-            let sdkAvailable = false;
             const wheelNames = [
               'wheels-linux-x86_64', 'wheels-windows-x64', 'wheels-macos-universal2-apple-darwin',
               'wheels-linux-x86_64-py37', 'wheels-windows-x64-py37',
-            ];
-            const sdkJobs = [
-              'SDK CI / Type Check', 'SDK CI / Unit Tests (Node 20)', 'SDK CI / Unit Tests (Node 22)',
-              'SDK CI / Coverage Report', 'SDK CI / Build Package', 'SDK CI / Build Assets',
-              'SDK CI / E2E Tests', 'SDK CI / Gallery Integration', 'SDK CI / SDK Ready',
             ];
 
             for (const candidate of candidates) {
@@ -197,21 +187,10 @@ jobs:
                   core.setOutput('run_id', String(run.id));
                   core.setOutput('source_sha', candidate.sha);
                 }
-                if (!sdkAvailable && hasArtifact('pr-sdk-npm-consumer')) {
-                  const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-                    ...context.repo, run_id: run.id, filter: 'latest', per_page: 100,
-                  });
-                  if (sdkJobs.every(name => jobs.some(job => job.name === name && job.status === 'completed' && job.conclusion === 'success'))) {
-                    sdkAvailable = true;
-                    core.setOutput('sdk_available', 'true');
-                    core.setOutput('sdk_run_id', String(run.id));
-                    core.setOutput('sdk_source_sha', candidate.sha);
-                  }
-                }
-                if (wheelsAvailable && sdkAvailable) return;
+                if (wheelsAvailable) return;
               }
             }
-            console.log(`Verified reuse: wheels=${wheelsAvailable}, sdk=${sdkAvailable}; unavailable stages will build`);
+            console.log(`Verified reuse: wheels=${wheelsAvailable}; unavailable stages will build`);
 
   # Download and re-upload artifacts from PR workflow (if available)
   reuse-pr-wheels:
@@ -367,49 +346,6 @@ jobs:
             git push
             echo "Screenshots updated and pushed"
           fi
-
-  # Promote the exact npm archive already checked on an identical source tree.
-  reuse-pr-sdk:
-    name: Reuse PR SDK Archive
-    runs-on: ubuntu-latest
-    needs: [check-pr-artifacts]
-    if: |
-      !inputs.verify-pypi-identity &&
-      always() &&
-      needs.check-pr-artifacts.result == 'success' &&
-      needs.check-pr-artifacts.outputs.sdk-available == 'true' &&
-      !inputs.force-rebuild
-    steps:
-      - name: Download verified PR npm archive
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-npm-consumer
-          path: npm-artifacts/
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ needs.check-pr-artifacts.outputs.sdk-run-id }}
-
-      - name: Promote npm archive for release verification
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-sdk-npm-consumer
-          path: npm-artifacts/
-          if-no-files-found: error
-          retention-days: 7
-
-  # Build SDK only when a verified archive from the same tree is unavailable.
-  build-sdk:
-    name: SDK CI
-    needs: [release-please, check-tag, check-pr-artifacts]
-    if: |
-      !inputs.verify-pypi-identity &&
-      always() &&
-      ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
-       (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true')) &&
-      (needs.check-pr-artifacts.result != 'success' || needs.check-pr-artifacts.outputs.sdk-available != 'true' || inputs.force-rebuild)
-    uses: ./.github/workflows/sdk-ci.yml
-    with:
-      artifact-prefix: 'release-'
-    secrets: inherit
 
   # RFC 0020: npm publishing belongs to auroraview-web-sdk. Core verifies the
   # pinned public release without taking ownership of that package's credentials.
