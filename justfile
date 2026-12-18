@@ -2383,7 +2383,7 @@ test-qt-owner QT_PACKAGE="PySide6":
     vx uv run --no-project --with pytest --with pytest-timeout --with pytest-asyncio --with qtpy --with "{{QT_PACKAGE}}" python scripts/run_qt_owner_tests.py
 
 
-# ===== Opt-in hosted GTK prototype recipes (PR-specific) =====
+# ===== Opt-in hosted GTK prototype recipes =====
 
 [linux]
 build-hosted-gtk: assets-build sdk-build-assets
