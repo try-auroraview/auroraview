@@ -13,6 +13,12 @@ pub enum Content {
     Html(String),
     /// A built frontend directory or an HTML file.
     Assets(String),
+    /// Single top-level HTML entry plus an immutable list of relative files.
+    /// The host is responsible for verifying their provenance before launch.
+    FixedAssets {
+        entry: String,
+        resources: Vec<String>,
+    },
 }
 
 fn title() -> String {
@@ -74,6 +80,11 @@ impl Config {
         }
         if self.bindings.len() > 256 || self.events.len() > 256 {
             return Err(Error::Busy);
+        }
+        if let Content::FixedAssets { entry, resources } = &self.content {
+            if self.dev_tools || entry.is_empty() || resources.len() > 512 {
+                return Err(Error::InvalidArgument("invalid fixed asset window".into()));
+            }
         }
         for name in self.bindings.iter().chain(&self.events) {
             validate_name(name)?;

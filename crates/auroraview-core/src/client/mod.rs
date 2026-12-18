@@ -8,6 +8,8 @@
 
 #[cfg(feature = "wry-builder")]
 mod assets;
+#[cfg(feature = "wry-builder")]
+mod fixed;
 mod handle;
 #[cfg(feature = "wry-builder")]
 mod native;
@@ -30,6 +32,8 @@ use operation::Completion;
 
 #[cfg(feature = "wry-builder")]
 pub use assets::FrontendAssets;
+#[cfg(feature = "wry-builder")]
+pub use fixed::FixedAssets;
 pub use handle::{ClientHandle, Reply};
 #[cfg(feature = "wry-builder")]
 pub use native::{ContentSource, ViewOptions};
