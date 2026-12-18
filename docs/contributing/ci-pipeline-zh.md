@@ -94,7 +94,6 @@ just test-python-integration  # Python 集成测试
 # SDK 和 Gallery
 just sdk-test              # SDK 单元测试
 just sdk-ci                # 完整 SDK CI
-just gallery-test          # Gallery E2E 测试
 
 # MCP
 just mcp-test              # MCP 测试
