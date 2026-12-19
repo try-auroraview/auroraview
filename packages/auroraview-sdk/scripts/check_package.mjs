@@ -136,6 +136,17 @@ async function consume() {
     assert.equal(client.isReady(), true);
     assert.equal(window.auroraview.isReady(), true);
     checks.push('packaged-injection-ready');
+    assert.equal(esm.createAuroraView(), client, 'ESM and CJS must share the client');
+    assert.equal(esm.getGlobalEmitter(), cjs.getGlobalEmitter());
+    assert.equal(await client.whenReady(), client);
+    const signal = esm.createAuroraView().signal('package.signal');
+    const payloads = [];
+    signal.connect(value => payloads.push(value), { once: true });
+    window.auroraview.trigger('package.signal', false);
+    window.auroraview.trigger('package.signal', 0);
+    assert.deepEqual(payloads, [false]);
+    assert.equal(cjs.getGlobalEmitter().handlerCount('package.signal'), 0);
+    checks.push('esm-cjs-shared-client', 'signal-once-cleanup');
     const renamed = await client.call('tools.rename', { name: 'PackageVerified' });
     assert.deepEqual(renamed, { name: 'PackageVerified' });
     assert.deepEqual(await client.call('tools.read'), renamed);

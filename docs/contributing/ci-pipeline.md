@@ -175,12 +175,29 @@ specified in RFC 0020. Its npm trusted publisher belongs to that repository's
 `release.yml` workflow and `npm` environment. SDK and Core versions are independent;
 Core's release-please configuration does not update the SDK package version.
 
-Core pins the published SDK version in `.auroraview-sdk-version`. Before uploading
-Release assets, `verify-sdk-release.yml` installs that exact public package with
-lifecycle scripts disabled, verifies npm registry signatures and provenance, and
-checks its package name, version, and publisher repository. It uses no npm write
-credentials. Run the same verification locally with `vx just check-sdk-release`.
-The in-tree SDK build and consumer tests remain in place during the repository cutover.
+Core pins the SDK version in `.auroraview-sdk-version` and the independent commit,
+npm SHA-512 and GitHub archive SHA-256 in `.auroraview-sdk-assets.json`. Update
+both files together. Before uploading Core release assets, `verify-sdk-release.yml`
+runs `vx just check-sdk-release`. It uses `gh` to download the injection archive,
+compares all eight scripts with the Rust inputs, installs the public npm package
+with lifecycle scripts disabled and verifies npm signatures and provenance.
+The isolated Node consumer exercises ESM/CJS, signals and the browser bundle.
+The check leaves the in-tree build and embedded scripts unchanged.
+
+For an offline replay, cache the tools and download both archives into the same
+directory. Substitute the pinned version for `VERSION` and an existing directory
+for `DIR`. Run the first two commands while online.
+
+```sh
+vx gh release download sdk-vVERSION --repo try-auroraview/auroraview-web-sdk --pattern sdk-assets-vVERSION.tar.gz --dir DIR
+vx npm@24.22.3 pack @auroraview/sdk@VERSION --ignore-scripts --registry=https://registry.npmjs.org/ --pack-destination DIR
+vx --cache-mode offline just check-sdk-artifacts DIR
+```
+
+Offline mode checks the pinned digests and runs the same consumer without
+rechecking npm signatures. After `vx just sdk-build-all`, append `--compare-dist`
+to compare every local SDK output with the installed release byte for byte.
+Node VM checks do not establish native CEF compatibility.
 
 ### macOS Intel Gallery
 

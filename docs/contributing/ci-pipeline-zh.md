@@ -174,11 +174,25 @@ Cargo 锁文件检查。
 npm Trusted Publisher 归属于该仓库的 `release.yml` 和 `npm` environment。
 SDK 与 Core 独立维护版本，Core 的 release-please 不再修改 SDK 包版本。
 
-Core 通过 `.auroraview-sdk-version` 固定已发布的 SDK 版本。上传 Release 附件前，
-`verify-sdk-release.yml` 会从公开 registry 安装该版本，禁用安装脚本，验证 npm 签名
-和构建来源，并核对包名、版本及发布仓库。整个过程不使用 npm 写入凭据。
-本地可运行 `vx just check-sdk-release` 执行相同验证。
-仓库切换期间，主仓现有的 SDK 构建和消费者测试继续保留。
+Core 在 `.auroraview-sdk-version` 固定版本，在 `.auroraview-sdk-assets.json`
+记录独立仓提交、npm 包 SHA-512 和 GitHub 归档 SHA-256。升级时同步更新两份文件。
+上传 Core Release 附件前，`verify-sdk-release.yml` 运行 `vx just check-sdk-release`。
+该命令通过 `gh` 下载归档，逐字节核对 Rust 嵌入的八份脚本，禁用安装脚本后从
+公开 registry 安装 npm 包，验证签名和构建来源，再用独立的 Node 环境测试
+ESM/CJS、信号和浏览器包。检查保留主仓构建流程和嵌入文件。
+
+离线复验前请先缓存工具，并在线运行前两条命令。将 `VERSION` 替换为固定版本，
+将 `DIR` 替换为同一个已有目录。
+
+```sh
+vx gh release download sdk-vVERSION --repo try-auroraview/auroraview-web-sdk --pattern sdk-assets-vVERSION.tar.gz --dir DIR
+vx npm@24.22.3 pack @auroraview/sdk@VERSION --ignore-scripts --registry=https://registry.npmjs.org/ --pack-destination DIR
+vx --cache-mode offline just check-sdk-artifacts DIR
+```
+
+离线模式校验固定摘要并执行相同的消费测试，跳过 npm 在线签名复核。
+运行 `vx just sdk-build-all` 后，可在第三条命令末尾加上 `--compare-dist`，
+逐字节对比本地 SDK 构建与已安装发布包的所有 dist 文件。Node VM 测试不覆盖原生 CEF。
 
 ### macOS Intel Gallery
 

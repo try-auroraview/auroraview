@@ -137,6 +137,10 @@ test-sdk-release:
 check-sdk-release:
     vx uv run --no-project --python 3.11 scripts/ci/verify_sdk_release.py
 
+# Check previously downloaded GitHub and npm archives without registry access.
+check-sdk-artifacts directory *flags:
+    vx --cache-mode offline uv run --offline --no-project --python 3.11 scripts/ci/verify_sdk_release.py --offline {{quote(directory)}} {{flags}}
+
 # Check workflow scripts and a small real build; requires cargo-mutants and nextest.
 test-mutation-workflow:
     vx uvx ruff check --target-version py311 scripts/ci/test_mutation_workflow.py scripts/ci/mutation_changed_files.py
