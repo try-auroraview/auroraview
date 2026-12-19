@@ -73,8 +73,12 @@ class AdapterTests(unittest.TestCase):
         native.win_webview2_runtime_diagnostic.side_effect = [json.dumps(diagnostic), None]
         with mock.patch.object(API, "import_module", return_value=native):
             self.assertEqual(API.startup_diagnostic(), diagnostic)
-            self.assertIsNone(API.startup_diagnostic())
+            self.assertIsNone(API.startup_diagnostic(retry=True))
         self.assertEqual(native.win_webview2_runtime_diagnostic.call_count, 2)
+        self.assertEqual(
+            native.win_webview2_runtime_diagnostic.call_args_list,
+            [mock.call(False), mock.call(True)],
+        )
 
     def test_startup_diagnostic_is_silent_outside_windows(self):
         with mock.patch.object(API.sys, "platform", "linux"), mock.patch.object(

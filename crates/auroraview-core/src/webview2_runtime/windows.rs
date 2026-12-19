@@ -39,6 +39,18 @@ pub(super) fn ensure_interactive() -> Result<(), RuntimeError> {
     )
 }
 
+pub(super) fn diagnose(retry: bool) -> Result<(), RuntimeError> {
+    let arch = Architecture::current()?;
+    let options = runtime_options(arch);
+    if retry {
+        return match &options.directory {
+            Some(directory) => validate_runtime_dir(directory, arch),
+            None => WindowsHost(arch).check(),
+        };
+    }
+    prepare(&options, arch, &WindowsHost(arch))
+}
+
 fn interactive_desktop() -> bool {
     use ::windows::Win32::Foundation::HANDLE;
     use ::windows::Win32::System::StationsAndDesktops::{
@@ -70,7 +82,12 @@ pub(super) fn ensure() -> Result<(), RuntimeError> {
         .lock()
         .map_err(|_| RuntimeError::Installation("runtime setup lock poisoned".into()))?;
     let arch = Architecture::current()?;
-    let options = RuntimeOptions {
+    let options = runtime_options(arch);
+    prepare(&options, arch, &WindowsHost(arch))
+}
+
+fn runtime_options(arch: Architecture) -> RuntimeOptions {
+    RuntimeOptions {
         directory: env_path(RUNTIME_DIR_ENV),
         installer: env_path(INSTALLER_ENV).or_else(|| {
             let name = format!(
@@ -83,8 +100,7 @@ pub(super) fn ensure() -> Result<(), RuntimeError> {
                 .map(|dir| dir.join(name))
                 .filter(|path| path.is_file())
         }),
-    };
-    prepare(&options, arch, &WindowsHost(arch))
+    }
 }
 
 fn env_path(name: &str) -> Option<PathBuf> {

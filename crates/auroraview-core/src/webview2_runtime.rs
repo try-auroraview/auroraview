@@ -227,3 +227,16 @@ pub fn ensure_interactive() -> Result<(), RuntimeError> {
         ensure()
     }
 }
+
+/// Run the startup probe, optionally skipping the local installer for a retry.
+pub fn diagnose(retry: bool) -> Result<(), RuntimeError> {
+    #[cfg(all(target_os = "windows", feature = "webview2-runtime"))]
+    {
+        windows::diagnose(retry)
+    }
+    #[cfg(not(all(target_os = "windows", feature = "webview2-runtime")))]
+    {
+        let _ = retry;
+        ensure()
+    }
+}

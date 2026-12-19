@@ -1,14 +1,18 @@
 //! Native recovery UI. No WebView or remote installer is needed to show it.
 
-use windows::core::{w, HRESULT, PCWSTR};
-use windows::Win32::Foundation::{GlobalFree, HANDLE, HWND, LPARAM, S_FALSE, S_OK, WPARAM};
+use windows::core::{s, w, BOOL, HRESULT, PCWSTR};
+use windows::Win32::Foundation::{
+    FreeLibrary, GlobalFree, HANDLE, HWND, LPARAM, S_FALSE, S_OK, WPARAM,
+};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
 };
+use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows::Win32::UI::Controls::{
-    TaskDialogIndirect, TASKDIALOGCONFIG, TASKDIALOG_BUTTON, TASKDIALOG_NOTIFICATIONS,
-    TDCBF_CANCEL_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION, TDF_SIZE_TO_CONTENT, TDN_BUTTON_CLICKED,
+    TASKDIALOGCONFIG, TASKDIALOG_BUTTON, TASKDIALOG_NOTIFICATIONS, TDCBF_CANCEL_BUTTON,
+    TDF_ALLOW_DIALOG_CANCELLATION, TDF_ENABLE_HYPERLINKS, TDF_SIZE_TO_CONTENT, TDN_BUTTON_CLICKED,
+    TDN_HYPERLINK_CLICKED,
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONWARNING, MB_OK, SW_SHOWNORMAL};
@@ -19,6 +23,9 @@ const OPEN: i32 = 100;
 const COPY: i32 = 101;
 const RETRY: i32 = 102;
 
+type TaskDialogIndirectFn =
+    unsafe extern "system" fn(*const TASKDIALOGCONFIG, *mut i32, *mut i32, *mut BOOL) -> HRESULT;
+
 pub(super) struct NativeRecovery;
 
 fn wide(value: &str) -> Vec<u16> {
@@ -28,7 +35,7 @@ fn wide(value: &str) -> Vec<u16> {
 impl RuntimeRecovery for NativeRecovery {
     fn present(&self, diagnostic: &RecoveryDiagnostic) -> RecoveryAction {
         let content = wide(&format!(
-            "{}\n\n{}\n\n{}",
+            "{}\n\n{}\n\n<a href=\"{2}\">{2}</a>",
             diagnostic.guidance, diagnostic.detail, diagnostic.download_url
         ));
         let buttons = [
@@ -47,7 +54,7 @@ impl RuntimeRecovery for NativeRecovery {
         ];
         let config = TASKDIALOGCONFIG {
             cbSize: std::mem::size_of::<TASKDIALOGCONFIG>() as u32,
-            dwFlags: TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT,
+            dwFlags: TDF_ALLOW_DIALOG_CANCELLATION | TDF_ENABLE_HYPERLINKS | TDF_SIZE_TO_CONTENT,
             dwCommonButtons: TDCBF_CANCEL_BUTTON,
             pszWindowTitle: w!("AuroraView - WebView2 Runtime"),
             pszMainInstruction: w!("The window could not start"),
@@ -61,9 +68,9 @@ impl RuntimeRecovery for NativeRecovery {
         let mut selected = 0;
         // SAFETY: config, UTF-16 content and button storage outlive this modal call.
         // The callback retains no pointers and cannot unwind across the ABI.
-        let result = unsafe { TaskDialogIndirect(&config, Some(&mut selected), None, None) };
-        if let Err(error) = result {
-            tracing::warn!(%error, "Cannot display WebView2 recovery dialog");
+        let result = unsafe { show_task_dialog(&config, &mut selected) };
+        if result.0 < 0 {
+            tracing::warn!(?result, "Cannot display WebView2 recovery dialog");
         }
         if selected == RETRY {
             RecoveryAction::Retry
@@ -73,6 +80,21 @@ impl RuntimeRecovery for NativeRecovery {
     }
 }
 
+unsafe fn show_task_dialog(config: &TASKDIALOGCONFIG, selected: &mut i32) -> HRESULT {
+    let library = match LoadLibraryW(w!("comctl32.dll")) {
+        Ok(library) => library,
+        Err(error) => return error.code(),
+    };
+    let Some(address) = GetProcAddress(library, s!("TaskDialogIndirect")) else {
+        let _ = FreeLibrary(library);
+        return HRESULT(0x8007_007f_u32 as i32);
+    };
+    let function: TaskDialogIndirectFn = std::mem::transmute(address);
+    let result = function(config, selected, std::ptr::null_mut(), std::ptr::null_mut());
+    let _ = FreeLibrary(library);
+    result
+}
+
 unsafe extern "system" fn callback(
     hwnd: HWND,
     message: TASKDIALOG_NOTIFICATIONS,
@@ -80,29 +102,16 @@ unsafe extern "system" fn callback(
     _: LPARAM,
     _: isize,
 ) -> HRESULT {
+    if message == TDN_HYPERLINK_CLICKED {
+        open_download_page(hwnd);
+        return S_FALSE;
+    }
     if message != TDN_BUTTON_CLICKED {
         return S_OK;
     }
     match button.0 as i32 {
         OPEN => {
-            let url = wide(DOWNLOAD_URL);
-            // SAFETY: only the constant official HTTPS URL is passed to the shell.
-            let result = unsafe {
-                ShellExecuteW(
-                    Some(hwnd),
-                    w!("open"),
-                    PCWSTR(url.as_ptr()),
-                    PCWSTR::null(),
-                    PCWSTR::null(),
-                    SW_SHOWNORMAL,
-                )
-            };
-            if result.0 as isize <= 32 {
-                show_action_error(
-                    hwnd,
-                    w!("Windows could not open the browser. Copy the link and open it manually."),
-                );
-            }
+            open_download_page(hwnd);
             S_FALSE
         }
         COPY => {
@@ -112,6 +121,27 @@ unsafe extern "system" fn callback(
             S_FALSE
         }
         _ => S_OK,
+    }
+}
+
+fn open_download_page(hwnd: HWND) {
+    let url = wide(DOWNLOAD_URL);
+    // SAFETY: only the constant official HTTPS URL is passed to the shell.
+    let result = unsafe {
+        ShellExecuteW(
+            Some(hwnd),
+            w!("open"),
+            PCWSTR(url.as_ptr()),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if result.0 as isize <= 32 {
+        show_action_error(
+            hwnd,
+            w!("Windows could not open the browser. Copy the link and open it manually."),
+        );
     }
 }
 

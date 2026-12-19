@@ -25,18 +25,19 @@ class SetupError(RuntimeError):
     """A bundle failed validation, repair, or environment configuration."""
 
 
-def startup_diagnostic() -> Optional[Dict[str, Any]]:
+def startup_diagnostic(retry: bool = False) -> Optional[Dict[str, Any]]:
     """Return the shared startup diagnostic for a host-owned recovery UI.
 
     Success returns ``None``. This never displays a dialog or downloads a new
     installer. Existing configured offline recovery is attempted by the core.
-    Retry by calling this function again after the user repairs the Runtime.
+    Retry by calling this function with ``retry=True`` after the user repairs
+    the Runtime; that path only probes and never runs the installer again.
     """
     if sys.platform != "win32":
         return None
     try:
         native = import_module("auroraview._core")
-        diagnostic = native.win_webview2_runtime_diagnostic()
+        diagnostic = native.win_webview2_runtime_diagnostic(retry)
     except (ImportError, AttributeError) as exc:
         raise SetupError(
             "The installed native module does not expose WebView2 diagnostics"

@@ -4,19 +4,24 @@
 //! as a child of a given parent HWND. Designed to be used from Python directly
 //! for DCC hosts running a Qt event loop.
 
-#![cfg(all(target_os = "windows", feature = "win-webview2"))]
+#![cfg(target_os = "windows")]
 
 use pyo3::prelude::*;
+#[cfg(feature = "win-webview2")]
 use pyo3::{Py, PyAny};
+#[cfg(feature = "win-webview2")]
 use std::cell::RefCell;
 
+#[cfg(feature = "win-webview2")]
 use crate::platform::windows::webview2::win::WinWebView;
 
 // Thread-local registry because WebView2 COM objects are !Send/!Sync.
 thread_local! {
+    #[cfg(feature = "win-webview2")]
     static REGISTRY: RefCell<Vec<Option<WinWebView>>> = const { RefCell::new(Vec::new()) };
 }
 
+#[cfg(feature = "win-webview2")]
 fn insert(view: WinWebView) -> u64 {
     REGISTRY.with(|reg| {
         let mut reg = reg.borrow_mut();
@@ -29,6 +34,7 @@ fn insert(view: WinWebView) -> u64 {
     })
 }
 
+#[cfg(feature = "win-webview2")]
 fn with_view<F, R>(handle: u64, f: F) -> PyResult<R>
 where
     F: FnOnce(&mut WinWebView) -> anyhow::Result<R>,
@@ -47,9 +53,10 @@ where
 
 /// Return the shared diagnostic without displaying UI in an embedded host.
 #[pyfunction]
-pub fn win_webview2_runtime_diagnostic() -> PyResult<Option<String>> {
-    use auroraview_core::webview2_runtime::{ensure, RecoveryDiagnostic, RUNTIME_DIR_ENV};
-    match ensure() {
+pub fn win_webview2_runtime_diagnostic(py: Python<'_>, retry: bool) -> PyResult<Option<String>> {
+    use auroraview_core::webview2_runtime::{diagnose, RecoveryDiagnostic, RUNTIME_DIR_ENV};
+    let result = py.detach(|| diagnose(retry));
+    match result {
         Ok(()) => Ok(None),
         Err(error) => {
             let fixed_version =
@@ -62,6 +69,7 @@ pub fn win_webview2_runtime_diagnostic() -> PyResult<Option<String>> {
 }
 
 #[pyfunction]
+#[cfg(feature = "win-webview2")]
 pub fn win_webview2_create_embedded(
     parent_hwnd: u64,
     x: i32,
@@ -84,6 +92,7 @@ pub fn win_webview2_create_embedded(
 }
 
 #[pyfunction]
+#[cfg(feature = "win-webview2")]
 pub fn win_webview2_set_bounds(handle: u64, x: i32, y: i32, w: i32, h: i32) -> PyResult<()> {
     with_view(handle, |v| {
         v.set_bounds(x, y, w, h);
@@ -92,21 +101,25 @@ pub fn win_webview2_set_bounds(handle: u64, x: i32, y: i32, w: i32, h: i32) -> P
 }
 
 #[pyfunction]
+#[cfg(feature = "win-webview2")]
 pub fn win_webview2_navigate(handle: u64, url: &str) -> PyResult<()> {
     with_view(handle, |v| v.navigate(url))
 }
 
 #[pyfunction]
+#[cfg(feature = "win-webview2")]
 pub fn win_webview2_eval(handle: u64, script: &str) -> PyResult<()> {
     with_view(handle, |v| v.eval(script))
 }
 
 #[pyfunction]
+#[cfg(feature = "win-webview2")]
 pub fn win_webview2_post_message(handle: u64, json: &str) -> PyResult<()> {
     with_view(handle, |v| v.post_message(json))
 }
 
 #[pyfunction]
+#[cfg(feature = "win-webview2")]
 pub fn win_webview2_dispose(handle: u64) -> PyResult<()> {
     REGISTRY.with(|reg| {
         let mut reg = reg.borrow_mut();
@@ -123,6 +136,7 @@ pub fn win_webview2_dispose(handle: u64) -> PyResult<()> {
 }
 
 #[pyfunction]
+#[cfg(feature = "win-webview2")]
 pub fn win_webview2_on_message(py: Python<'_>, handle: u64, callback: Py<PyAny>) -> PyResult<()> {
     // Retain a reference to the Python callback for use from WebView2 event
     let cb = callback.clone_ref(py);
@@ -140,13 +154,20 @@ pub fn win_webview2_on_message(py: Python<'_>, handle: u64, callback: Py<PyAny>)
 pub fn register_webview2_api(m: &Bound<'_, PyModule>) -> PyResult<()> {
     use pyo3::wrap_pyfunction;
 
-    m.add_function(wrap_pyfunction!(win_webview2_create_embedded, m)?)?;
     m.add_function(wrap_pyfunction!(win_webview2_runtime_diagnostic, m)?)?;
+    #[cfg(feature = "win-webview2")]
+    m.add_function(wrap_pyfunction!(win_webview2_create_embedded, m)?)?;
+    #[cfg(feature = "win-webview2")]
     m.add_function(wrap_pyfunction!(win_webview2_set_bounds, m)?)?;
+    #[cfg(feature = "win-webview2")]
     m.add_function(wrap_pyfunction!(win_webview2_navigate, m)?)?;
+    #[cfg(feature = "win-webview2")]
     m.add_function(wrap_pyfunction!(win_webview2_eval, m)?)?;
+    #[cfg(feature = "win-webview2")]
     m.add_function(wrap_pyfunction!(win_webview2_post_message, m)?)?;
+    #[cfg(feature = "win-webview2")]
     m.add_function(wrap_pyfunction!(win_webview2_dispose, m)?)?;
+    #[cfg(feature = "win-webview2")]
     m.add_function(wrap_pyfunction!(win_webview2_on_message, m)?)?;
 
     Ok(())
