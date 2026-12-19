@@ -12,12 +12,13 @@ use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
-    GetWindowLongPtrW, IsDialogMessageW, RegisterClassW, SendMessageW, SetWindowLongPtrW,
-    ShowWindow, TranslateMessage, BS_DEFPUSHBUTTON, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT,
-    ES_AUTOHSCROLL, ES_MULTILINE, ES_READONLY, GWLP_USERDATA, HMENU, IDC_ARROW, MSG, SW_SHOW,
-    WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND, WM_CREATE, WM_DESTROY, WM_KEYDOWN,
-    WM_NCDESTROY, WM_SETFONT, WNDCLASSW, WS_CAPTION, WS_CHILD, WS_EX_CLIENTEDGE,
-    WS_EX_DLGMODALFRAME, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    GetWindowLongPtrW, IsDialogMessageW, PostMessageW, RegisterClassW, SendMessageW,
+    SetWindowLongPtrW, ShowWindow, TranslateMessage, BS_DEFPUSHBUTTON, CS_HREDRAW, CS_VREDRAW,
+    CW_USEDEFAULT, ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, ES_READONLY, GWLP_USERDATA, HMENU,
+    IDC_ARROW, MSG, SW_SHOW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND, WM_CREATE,
+    WM_DESTROY, WM_KEYDOWN, WM_NCDESTROY, WM_NULL, WM_SETFONT, WNDCLASSW, WS_CAPTION, WS_CHILD,
+    WS_EX_CLIENTEDGE, WS_EX_DLGMODALFRAME, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE,
+    WS_VSCROLL,
 };
 use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONWARNING, MB_OK, SW_SHOWNORMAL};
 
@@ -26,7 +27,7 @@ use super::{RecoveryAction, RecoveryDiagnostic, RuntimeRecovery, DOWNLOAD_URL};
 const OPEN: usize = 100;
 const COPY: usize = 101;
 const RETRY: usize = 102;
-const CANCEL: usize = 103;
+const CANCEL: usize = 2;
 
 pub(super) struct NativeRecovery;
 
@@ -96,7 +97,8 @@ unsafe fn present_dialog(diagnostic: &RecoveryDiagnostic) -> RecoveryAction {
     let Some(window) = window else {
         return RecoveryAction::Cancel;
     };
-    let message = wide(&format!("{}\n\n{}", diagnostic.guidance, diagnostic.detail));
+    let message =
+        wide(&format!("{}\n\n{}", diagnostic.guidance, diagnostic.detail).replace('\n', "\r\n"));
     let url = wide(diagnostic.download_url);
     let font = GetStockObject(DEFAULT_GUI_FONT);
     let text = CreateWindowExW(
@@ -108,7 +110,7 @@ unsafe fn present_dialog(diagnostic: &RecoveryDiagnostic) -> RecoveryAction {
                 | WS_VISIBLE.0
                 | ES_MULTILINE as u32
                 | ES_READONLY as u32
-                | ES_AUTOHSCROLL as u32
+                | ES_AUTOVSCROLL as u32
                 | WS_VSCROLL.0,
         ),
         20,
@@ -142,11 +144,11 @@ unsafe fn present_dialog(diagnostic: &RecoveryDiagnostic) -> RecoveryAction {
     if let Ok(url_box) = url_box {
         set_font(url_box, font);
     }
-    for (id, label, x) in [
-        (OPEN, "Open Microsoft download page", 20),
-        (COPY, "Copy link", 165),
-        (RETRY, "Retry", 310),
-        (CANCEL, "Cancel", 455),
+    for (id, label, x, width) in [
+        (OPEN, "Open Microsoft download page", 20, 220),
+        (COPY, "Copy link", 252, 118),
+        (RETRY, "Retry", 382, 134),
+        (CANCEL, "Cancel", 528, 122),
     ] {
         let label = wide(label);
         let button_style = WS_CHILD.0
@@ -164,7 +166,7 @@ unsafe fn present_dialog(diagnostic: &RecoveryDiagnostic) -> RecoveryAction {
             WINDOW_STYLE(button_style),
             x,
             310,
-            145,
+            width,
             36,
             Some(window),
             Some(HMENU(id as *mut core::ffi::c_void)),
@@ -250,6 +252,7 @@ unsafe extern "system" fn window_proc(
             if !state.is_null() {
                 (*state).done = true;
             }
+            let _ = PostMessageW(None, WM_NULL, WPARAM(0), LPARAM(0));
             LRESULT(0)
         }
         WM_NCDESTROY => {
