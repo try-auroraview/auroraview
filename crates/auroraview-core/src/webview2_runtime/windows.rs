@@ -40,15 +40,15 @@ pub(super) fn ensure_interactive() -> Result<(), RuntimeError> {
 }
 
 pub(super) fn diagnose(retry: bool) -> Result<(), RuntimeError> {
+    if !retry {
+        return ensure();
+    }
     let arch = Architecture::current()?;
     let options = runtime_options(arch);
-    if retry {
-        return match &options.directory {
-            Some(directory) => validate_runtime_dir(directory, arch),
-            None => WindowsHost(arch).check(),
-        };
+    match &options.directory {
+        Some(directory) => validate_runtime_dir(directory, arch),
+        None => WindowsHost(arch).check(),
     }
-    prepare(&options, arch, &WindowsHost(arch))
 }
 
 fn interactive_desktop() -> bool {

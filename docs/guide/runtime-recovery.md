@@ -40,10 +40,11 @@ if diagnostic is not None:
     print(diagnostic["download_url"])
 ```
 
-Call `startup_diagnostic()` again when the user chooses Retry. It returns `None`
-when ready and never shows a default dialog. The native module must include the
-Windows WebView2 bindings. Existing configured local installer recovery may run;
-this API does not add a network download.
+Call `startup_diagnostic(retry=True)` when the user chooses Retry. It returns
+`None` when ready and never shows a default dialog. Windows builds expose this
+diagnostic API by default. The retry path only probes and does not run the
+installer again; the first call may use an existing configured local installer.
+This API does not add a network download.
 
 Rust hosts can use `RecoveryDiagnostic::new()` with the returned `RuntimeError`,
 or implement `RuntimeRecovery` and call `prepare_with_recovery()` with a shared
