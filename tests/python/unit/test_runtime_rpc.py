@@ -71,7 +71,7 @@ class RuntimeRpcTests(unittest.TestCase):
             self.client.call("mutate", timeout=0.02)
         self.assertEqual(error.exception.code, "deadline")
         self.assertFalse(error.exception.indeterminate)
-        self.host.pump()
+        self.host.drain()
         self.assertEqual(self.effects, [])
 
     def test_invalid_host_result_is_explicitly_indeterminate(self):

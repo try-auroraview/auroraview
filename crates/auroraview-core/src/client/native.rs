@@ -37,6 +37,63 @@ impl ViewOptions {
 }
 
 impl ClientBuilder {
+    /// Build a Windows WebView2 client for a single verified HTML document.
+    /// WebView2 supplies the source of each top-level web message to Wry.
+    /// Child frames, popups, downloads and later navigations are disallowed.
+    /// Use a fresh client rather than navigating this view to another page.
+    #[cfg(windows)]
+    pub fn build_fixed_assets_with<W: HasWindowHandle, S: Surface>(
+        self,
+        window: &W,
+        assets: super::FixedAssets,
+        wrap: impl FnOnce(wry::WebView) -> S,
+    ) -> Result<Client<S>> {
+        use std::rc::Rc;
+        use wry::WebViewBuilderExtWindows;
+        crate::webview2_runtime::ensure().map_err(|err| Error::Surface(err.to_string()))?;
+        let location = assets.entry_url();
+        let document = Rc::new(super::fixed::Document::new(assets.document_url()));
+        let nav = document.clone();
+        let source = document.clone();
+        let ipc = self.handle();
+        let lifetime = self.handle();
+        let script = format!(
+            "if (window.top === window && location.href === {}) {{\n{}\n}}",
+            serde_json::Value::String(assets.document_url()),
+            self.initialization_script()
+        );
+        let surface = wry::WebViewBuilder::new()
+            .with_https_scheme(true)
+            .with_incognito(true)
+            .with_devtools(false)
+            .with_default_context_menus(false)
+            .with_browser_accelerator_keys(false)
+            .with_general_autofill_enabled(false)
+            .with_download_started_handler(|_, _| false)
+            .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+            .with_initialization_script(script)
+            .with_navigation_handler(move |uri| nav.admit(&uri))
+            .with_on_page_load_handler(move |event, uri| {
+                if matches!(event, wry::PageLoadEvent::Started) && !document.started(&uri) {
+                    let _ = lifetime.close();
+                }
+            })
+            .with_ipc_handler(move |request| {
+                if request.body().len() <= 2 * 1024 * 1024
+                    && source.accepts(&request.uri().to_string())
+                {
+                    let _ = ipc.receive(request.body());
+                }
+            })
+            .with_custom_protocol("auroraview".into(), move |_, request| {
+                assets.response(request)
+            })
+            .with_url(location)
+            .build(window)
+            .map_err(native_error)?;
+        self.attach(wrap(surface))
+    }
+
     /// Build a real Wry view in an existing native window. The caller must
     /// continue driving that window's UI event loop and call `dispatch()`.
     pub fn build<W: HasWindowHandle>(

@@ -89,7 +89,11 @@ impl Events {
     }
 
     pub fn close(&self) {
-        self.state.lock().closed = true;
+        let mut state = self.state.lock();
+        state.closed = true;
+        state.queue.clear();
+        state.dropped = 0;
+        drop(state);
         self.ready.notify_all();
     }
 }

@@ -2,8 +2,17 @@
 test-client-bindings:
     vx cargo test --locked -p auroraview-ffi
 
+test-fixed-assets:
+    vx cargo test --locked -p auroraview-core --features wry-builder --lib client::fixed
+    vx cargo test --locked -p auroraview-core --features wry-builder --test client_assets_tests
+    vx cargo test --locked -p auroraview-ffi --test host_tests
+
 build-client-runtime:
     vx cargo build --locked -p auroraview-ffi --features native
+
+# Keep distributable binaries separate from renderer-free test builds.
+build-client-runtime-release:
+    vx cargo build --locked --release -p auroraview-ffi --features native
 
 test-client-cpp runtime_dir:
     vx cmake -S bindings/cpp -B .build/cpp -DAURORAVIEW_BUILD_TESTS=ON -DAURORAVIEW_RUNTIME_DIR="{{runtime_dir}}"
