@@ -5,6 +5,19 @@ use std::process::{Command, Stdio};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
+fn python_command() -> &'static str {
+    if Command::new("python3")
+        .arg("--version")
+        .output()
+        .map(|output| output.status.success())
+        .unwrap_or(false)
+    {
+        "python3"
+    } else {
+        "python"
+    }
+}
+
 #[rstest]
 #[case(r#"{"type":"ready","handlers":[]}"#, true)]
 #[case(r#"{"type":"ready","handlers":["echo"]}"#, true)]
@@ -88,15 +101,14 @@ fn startup_result_has_one_winner() {
 #[case(false)]
 #[case(true)]
 fn quiet_child_can_only_complete_pending_startup(#[case] deadline_expired: bool) {
-    let mut child = Command::new("vx")
+    let mut child = Command::new(python_command())
         .args([
-            "python",
             "-u",
             "-c",
             "import time; time.sleep(11); print('{\"type\":\"ready\",\"handlers\":[]}')",
         ])
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::inherit())
         .spawn()
         .unwrap();
     let stdout = child.stdout.take().unwrap();

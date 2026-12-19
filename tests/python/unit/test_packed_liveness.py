@@ -1,5 +1,6 @@
 """Exercise the real stdio server with a controlled child process."""
 
+import errno
 import importlib.util
 import json
 import queue
@@ -19,6 +20,24 @@ def child():
     spec.loader.exec_module(packed)
     packed.PACKED_MODE = True
 
+    if "--stdin-error" in sys.argv:
+        error_kind = sys.argv[-1]
+        if error_kind == "closed":
+            error = ValueError("I/O operation on closed file")
+        elif error_kind.startswith("win"):
+            error = OSError("The pipe has been ended")
+            error.winerror = int(error_kind[3:])
+        else:
+            error = OSError(getattr(errno, error_kind), "stdin unavailable")
+
+        class BrokenStdin:
+            def readline(self):
+                raise error
+
+        sys.stdin = BrokenStdin()
+        packed.run_api_server(SimpleNamespace(_bound_functions={}))
+        return
+
     def slow():
         packed.send_event("handler_started", {})
         time.sleep(10)
@@ -28,6 +47,37 @@ def child():
 
 
 class TestPackedLiveness(unittest.TestCase):
+    def test_stdin_errors_stop_without_thread_traceback(self):
+        for error_kind in ("EPIPE", "EINVAL", "EBADF", "win109", "win232", "closed", "EIO"):
+            with self.subTest(error=error_kind):
+                process = subprocess.Popen(
+                    [
+                        sys.executable,
+                        "-u",
+                        str(Path(__file__).resolve()),
+                        "--child",
+                        "--stdin-error",
+                        error_kind,
+                    ],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    universal_newlines=True,
+                )
+                try:
+                    stdout, stderr = process.communicate(timeout=5)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.communicate(timeout=3)
+                self.assertEqual(process.returncode, 0, stderr)
+                self.assertEqual(json.loads(stdout.splitlines()[0])["type"], "ready")
+                self.assertIn("API server stopped", stderr)
+                self.assertNotIn("Traceback", stderr)
+                if error_kind == "EIO":
+                    self.assertIn("OSError reading requests", stderr)
+                else:
+                    self.assertNotIn("OSError", stderr)
+
     def test_ping_responds_during_serial_handler(self):
         process = subprocess.Popen(
             [sys.executable, "-u", str(Path(__file__).resolve()), "--child"],
