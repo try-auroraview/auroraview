@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.20](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.19...auroraview-v0.5.20) (2026-12-19)
+
+
+### Bug Fixes
+
+* handle stdin closure and avoid nested test runtimes ([68fc97f](https://github.com/try-auroraview/auroraview/commit/68fc97f5992c39266ed6a127ae46be3343bffe37))
+* require a valid FullStack startup handshake ([0d6be63](https://github.com/try-auroraview/auroraview/commit/0d6be6377df0cc6a6e568d72517fac3c6dab5730))
+
 ## [0.5.19](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.18...auroraview-v0.5.19) (2026-12-19)
 
 
