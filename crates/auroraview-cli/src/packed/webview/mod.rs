@@ -168,24 +168,20 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
     // Track loading state for FullStack mode
     let loading_screen_ready = Arc::new(AtomicBool::new(false));
     let python_ready = Arc::new(AtomicBool::new(false));
+    let startup = Arc::new(super::startup::StartupState::default());
     let waiting_for_python = Arc::new(AtomicBool::new(needs_python_backend));
     let registered_handlers: Arc<RwLock<Vec<String>>> = Arc::new(RwLock::new(Vec::new()));
 
     // Ready timeout guard for packed FullStack
     if needs_python_backend {
-        let python_ready_for_timeout = python_ready.clone();
+        let python_ready_for_timeout = startup.clone();
         let proxy_for_timeout = proxy.clone();
         let backend_for_timeout = python_backend_state.clone();
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_secs(10));
-            let is_ready = python_ready_for_timeout.load(Ordering::Relaxed);
-            if !is_ready {
+            let is_starting = python_ready_for_timeout.is_starting();
+            if is_starting {
                 tracing::warn!("[Rust] Python backend not ready after 10s, showing warning...");
-                let _ = proxy_for_timeout.send_event(UserEvent::BackendError {
-                    message: "Python backend initialization taking longer than expected..."
-                        .to_string(),
-                    source: "startup".to_string(),
-                });
                 let _ = proxy_for_timeout.send_event(UserEvent::LoadingUpdate {
                     progress: None,
                     text: Some("Backend initialization slow, please wait...".to_string()),
@@ -195,8 +191,8 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
                 });
 
                 std::thread::sleep(std::time::Duration::from_secs(20));
-                let is_ready_final = python_ready_for_timeout.load(Ordering::Relaxed);
-                if !is_ready_final {
+                let is_ready_final = python_ready_for_timeout.is_ready();
+                if !is_ready_final && python_ready_for_timeout.fail() {
                     let stderr = backend_for_timeout
                         .read()
                         .ok()
@@ -213,9 +209,6 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
                         message: "The Python backend failed to initialize within the expected time.\n\nThis could be caused by:\n- Missing Python dependencies\n- Syntax errors in your application code\n- Import errors in your modules".to_string(),
                         details: Some(format!("The backend process may have crashed or is stuck.\nCheck the console output for more details.\n\n{stderr}")),
                         source: "python".to_string(),
-                    });
-                    let _ = proxy_for_timeout.send_event(UserEvent::PythonReady {
-                        handlers: Vec::new(),
                     });
                 }
             }
@@ -486,6 +479,7 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
         let python_config = python.clone();
         let proxy_for_backend = proxy.clone();
         let backend_state_for_start = python_backend_state.clone();
+        let startup = startup.clone();
 
         std::thread::spawn(move || {
             let mut backend_metrics = PackedMetrics::default();
@@ -494,6 +488,7 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
                 &python_config,
                 proxy_for_backend.clone(),
                 &mut backend_metrics,
+                startup.clone(),
             ) {
                 Ok(backend) => {
                     if let Ok(mut state) = backend_state_for_start.write() {
@@ -504,13 +499,15 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
                 }
                 Err(e) => {
                     tracing::error!("Failed to start Python backend: {}", e);
-                    let _ = proxy_for_backend.send_event(UserEvent::BackendError {
-                        message: format!("Failed to start Python backend: {}", e),
-                        source: "startup".to_string(),
-                    });
-                    let _ = proxy_for_backend.send_event(UserEvent::PythonReady {
-                        handlers: Vec::new(),
-                    });
+                    if startup.fail() {
+                        let _ = proxy_for_backend.send_event(UserEvent::ShowError {
+                            code: 503,
+                            title: "Backend Initialization Failed".to_string(),
+                            message: format!("Failed to start Python backend: {e}"),
+                            details: None,
+                            source: "python".to_string(),
+                        });
+                    }
                 }
             }
         });
@@ -642,6 +639,9 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
                         }
                         UserEvent::PythonReady { handlers } => {
                             tracing::info!("[Rust] Python backend ready with {} handlers", handlers.len());
+                            if !startup.is_ready() {
+                                return;
+                            }
                             python_ready.store(true, Ordering::Relaxed);
 
                             if let Ok(mut stored) = registered_handlers.write() {
@@ -665,6 +665,9 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
                             }
                         }
                         UserEvent::NavigateToApp => {
+                            if needs_python_backend && !python_ready.load(Ordering::Relaxed) {
+                                return;
+                            }
                             tracing::info!("[Rust] Frontend requested navigation to app");
                             waiting_for_python.store(false, Ordering::Relaxed);
                             let do_navigate = |wv: &wry::WebView| {

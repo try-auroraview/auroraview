@@ -29,6 +29,8 @@ mod extract;
 mod license;
 mod render;
 mod run;
+#[doc(hidden)]
+pub mod startup;
 mod utils;
 mod warmup;
 mod webview;

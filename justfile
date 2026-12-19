@@ -623,6 +623,25 @@ test-pack:
     vx cargo clippy --locked -p auroraview-pack --features cli -- -D warnings
 
 # Test auroraview-cli crate (depends on core, pack)
+test-packed-startup:
+    vx cargo test --locked -p auroraview-cli --test packed_startup_tests
+    vx just test-packed-python
+
+test-packed-python python_version="3.11":
+    vx uv run --no-project --python "{{python_version}}" -m unittest discover -s tests/python/unit -p test_packed_liveness.py -v
+
+lint-packed-startup:
+    vx cargo clippy --locked -p auroraview-cli --lib --test packed_startup_tests -- -D warnings
+    vx just lint-packed-python
+
+lint-packed-python:
+    vx uvx ruff check python/auroraview/core/packed.py tests/python/unit/test_packed_liveness.py
+    vx uvx ruff format --check python/auroraview/core/packed.py tests/python/unit/test_packed_liveness.py
+
+format-packed-startup:
+    vx rustfmt --edition 2021 --config skip_children=true crates/auroraview-cli/src/packed/startup.rs crates/auroraview-cli/src/packed/backend.rs crates/auroraview-cli/src/packed/webview/mod.rs crates/auroraview-cli/src/packed/mod.rs crates/auroraview-cli/tests/packed_startup_tests.rs
+    vx uvx ruff format python/auroraview/core/packed.py tests/python/unit/test_packed_liveness.py
+
 test-cli:
     @echo "Testing auroraview-cli..."
     vx cargo test -p auroraview-cli
