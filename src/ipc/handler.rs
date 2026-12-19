@@ -25,6 +25,20 @@ use super::js_callback::{JsCallbackManager, JsCallbackResult};
 /// IPC callback type (Rust closures)
 pub type IpcCallback = Arc<dyn Fn(IpcMessage) -> Result<serde_json::Value, String> + Send + Sync>;
 
+#[derive(Debug, thiserror::Error)]
+enum DispatchError {
+    #[error("No handler registered for event: {0}")]
+    MethodNotFound(String),
+    #[error("{0}")]
+    Callback(String),
+}
+
+impl From<String> for DispatchError {
+    fn from(message: String) -> Self {
+        Self::Callback(message)
+    }
+}
+
 /// Python callback wrapper - stores Python callable objects
 #[cfg(feature = "python-bindings")]
 pub struct PythonCallback {
@@ -209,13 +223,41 @@ impl IpcHandler {
     /// Handle incoming message from JavaScript
     #[allow(dead_code)]
     pub fn handle_message(&self, message: IpcMessage) -> Result<serde_json::Value, String> {
+        self.dispatch(message).map_err(|error| error.to_string())
+    }
+
+    /// Dispatch a call, returning failures through the live view's queue.
+    /// Accepted callbacks own their asynchronous response; never acknowledge them here.
+    pub fn handle_call(&self, message: IpcMessage, queue: &MessageQueue) {
+        let id = message.id.clone();
+        if let Err(error) = self.dispatch(message) {
+            tracing::warn!("IPC call dispatch failed: {}", error);
+            if let Some(id) = id {
+                let (name, code) = match &error {
+                    DispatchError::MethodNotFound(_) => ("MethodNotFound", "METHOD_NOT_FOUND"),
+                    DispatchError::Callback(_) => ("DispatchError", "IPC_DISPATCH_ERROR"),
+                };
+                queue.push(WebViewMessage::EmitEvent {
+                    event_name: "__auroraview_call_result".to_string(),
+                    data: serde_json::json!({
+                        "type": "call_result",
+                        "id": id,
+                        "ok": false,
+                        "error": {"name": name, "code": code, "message": error.to_string()}
+                    }),
+                });
+            }
+        }
+    }
+
+    fn dispatch(&self, message: IpcMessage) -> Result<serde_json::Value, DispatchError> {
         tracing::debug!("Handling IPC message: {}", message.event);
         if *self
             .admission_closed
             .lock()
             .unwrap_or_else(|error| error.into_inner())
         {
-            return Err("IPC handler is shut down".to_string());
+            return Err("IPC handler is shut down".to_string().into());
         }
 
         #[cfg(feature = "python-bindings")]
@@ -230,7 +272,9 @@ impl IpcHandler {
         // Handle internal JS callback result event
         #[cfg(feature = "python-bindings")]
         if message.event == "__js_callback_result__" {
-            return self.handle_js_callback_result(&message.data);
+            return self
+                .handle_js_callback_result(&message.data)
+                .map_err(Into::into);
         }
 
         // Handle internal ready event
@@ -260,7 +304,7 @@ impl IpcHandler {
                     .lock()
                     .unwrap_or_else(|error| error.into_inner());
                 if closed {
-                    return Err("IPC handler is shut down".to_string());
+                    return Err("IPC handler is shut down".to_string().into());
                 }
                 if self
                     .retained_control
@@ -268,13 +312,15 @@ impl IpcHandler {
                     .is_some_and(|control| control.intent().close)
                 {
                     return Err(
-                        "retained window is closing; business IPC is no longer accepted".into(),
+                        "retained window is closing; business IPC is no longer accepted"
+                            .to_string()
+                            .into(),
                     );
                 }
                 tracing::info!("Calling Python callback for event: {}", message.event);
                 if let Err(e) = callback.call(message.data.clone()) {
                     tracing::error!("Python callback error: {}", e);
-                    return Err(e);
+                    return Err(e.into());
                 }
                 tracing::info!("Python callback completed for event: {}", message.event);
             }
@@ -297,7 +343,7 @@ impl IpcHandler {
                 .lock()
                 .unwrap_or_else(|error| error.into_inner())
             {
-                return Err("IPC handler is shut down".to_string());
+                return Err("IPC handler is shut down".to_string().into());
             }
             #[cfg(feature = "python-bindings")]
             if self
@@ -306,23 +352,22 @@ impl IpcHandler {
                 .is_some_and(|control| control.intent().close)
             {
                 return Err(
-                    "retained window is closing; business IPC is no longer accepted".into(),
+                    "retained window is closing; business IPC is no longer accepted"
+                        .to_string()
+                        .into(),
                 );
             }
             match callback(message.clone()) {
                 Ok(result) => return Ok(result),
                 Err(e) => {
                     tracing::error!("IPC callback error: {}", e);
-                    return Err(e);
+                    return Err(e.into());
                 }
             }
         }
 
         // No callback found
-        Err(format!(
-            "No handler registered for event: {}",
-            message.event
-        ))
+        Err(DispatchError::MethodNotFound(message.event))
     }
 
     /// Handle JavaScript callback result from async execution

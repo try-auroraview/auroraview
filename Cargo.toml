@@ -323,6 +323,10 @@ name = "ipc_json_integration"
 path = "tests/rust/ipc_json_integration_tests.rs"
 
 [[test]]
+name = "ipc_call_integration"
+path = "tests/rust/ipc_call_integration_tests.rs"
+
+[[test]]
 name = "ipc_roundtrip_integration"
 path = "tests/rust/ipc_roundtrip_integration_tests.rs"
 required-features = ["python-bindings"]
