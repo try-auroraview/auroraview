@@ -390,6 +390,12 @@ def run_api_server(webview: "WebView") -> None:
                         break
                 else:
                     requests.put(request)
+        except OSError as error:
+            if not StdioWriter._is_pipe_error(error):
+                print(f"[AuroraView] OSError reading requests: {error}", file=sys.stderr)
+        except ValueError:
+            # Text streams raise ValueError when closed during a read or write.
+            pass
         finally:
             # EOF is queued behind accepted requests so they can finish normally.
             requests.put(None)
