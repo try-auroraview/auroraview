@@ -45,6 +45,22 @@ where
     })
 }
 
+/// Return the shared diagnostic without displaying UI in an embedded host.
+#[pyfunction]
+pub fn win_webview2_runtime_diagnostic() -> PyResult<Option<String>> {
+    use auroraview_core::webview2_runtime::{ensure, RecoveryDiagnostic, RUNTIME_DIR_ENV};
+    match ensure() {
+        Ok(()) => Ok(None),
+        Err(error) => {
+            let fixed_version =
+                std::env::var_os(RUNTIME_DIR_ENV).is_some_and(|value| !value.is_empty());
+            serde_json::to_string(&RecoveryDiagnostic::new(&error, fixed_version))
+                .map(Some)
+                .map_err(|error| pyo3::exceptions::PyRuntimeError::new_err(error.to_string()))
+        }
+    }
+}
+
 #[pyfunction]
 pub fn win_webview2_create_embedded(
     parent_hwnd: u64,
@@ -125,6 +141,7 @@ pub fn register_webview2_api(m: &Bound<'_, PyModule>) -> PyResult<()> {
     use pyo3::wrap_pyfunction;
 
     m.add_function(wrap_pyfunction!(win_webview2_create_embedded, m)?)?;
+    m.add_function(wrap_pyfunction!(win_webview2_runtime_diagnostic, m)?)?;
     m.add_function(wrap_pyfunction!(win_webview2_set_bounds, m)?)?;
     m.add_function(wrap_pyfunction!(win_webview2_navigate, m)?)?;
     m.add_function(wrap_pyfunction!(win_webview2_eval, m)?)?;
