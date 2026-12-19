@@ -6,6 +6,9 @@ on:
       - '.auroraview-sdk-version'
       - '.github/workflows/verify-sdk-release.yml'
       - '.github/workflows/release.yml'
+      - 'scripts/ci/sdk-assets.sha256'
+      - 'scripts/ci/fetch_sdk_assets.py'
+      - 'scripts/ci/fetch_sdk_assets.sh'
       - 'scripts/ci/verify_sdk_release.py'
       - 'scripts/ci/test_sdk_release.py'
       - 'justfile'
@@ -30,3 +33,5 @@ jobs:
         run: vx just test-sdk-release
       - name: Verify published npm package, signatures and provenance
         run: vx just check-sdk-release
+      - name: Verify vendored inject assets match pinned release checksum
+        run: vx just check-sdk-assets

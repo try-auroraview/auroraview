@@ -52,14 +52,14 @@ jobs:
             echo "SDK assets $current -> $target"
           fi
 
-      - name: Vendor assets
+      - name: Vendor assets and update checksum pin
         if: steps.resolve.outputs.unchanged == 'false'
         env:
           AURORAVIEW_SDK_ASSETS_VERSION: ${{ steps.resolve.outputs.target }}
         run: |
-          chmod +x scripts/ci/fetch_sdk_assets.sh
-          bash scripts/ci/fetch_sdk_assets.sh
-          printf '%s\n' "${AURORAVIEW_SDK_ASSETS_VERSION}" > .auroraview-sdk-version
+          python3 scripts/ci/fetch_sdk_assets.py \
+            --version "${AURORAVIEW_SDK_ASSETS_VERSION}" \
+            --write-pin
 
       - name: Open pull request
         if: steps.resolve.outputs.unchanged == 'false'
@@ -78,6 +78,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
           git add .auroraview-sdk-version \
+            scripts/ci/sdk-assets.sha256 \
             crates/auroraview-core/src/assets/js/core \
             crates/auroraview-core/src/assets/js/plugins \
             crates/auroraview-extensions/src/assets/js
@@ -86,11 +87,11 @@ jobs:
             exit 0
           fi
           git commit -m "chore: vendor SDK inject assets v${TARGET}" \
-                     -m "Vendored from try-auroraview/auroraview-web-sdk v${TARGET} (previously ${CURRENT:-none})."
+                     -m "Vendored from try-auroraview/auroraview-web-sdk sdk-v${TARGET} (previously ${CURRENT:-none})."
           git push origin "$branch"
           gh pr create \
             --title "chore: vendor SDK inject assets v${TARGET}" \
-            --body "Automated sync of the AuroraView web SDK inject scripts from [try-auroraview/auroraview-web-sdk@v${TARGET}](https://github.com/try-auroraview/auroraview-web-sdk/releases/tag/v${TARGET}).
+            --body "Automated sync of the AuroraView web SDK inject scripts from [try-auroraview/auroraview-web-sdk@sdk-v${TARGET}](https://github.com/try-auroraview/auroraview-web-sdk/releases/tag/sdk-v${TARGET}).
 
           Previous pin: ${CURRENT:-none}
 

@@ -56,7 +56,7 @@ jobs:
         with:
           version: '0.9.33'
           github-token: ${{ github.token }}
-          tools: 'just bun'
+          tools: 'just uv'
           cache: 'false'
 
       - name: Build SDK assets
@@ -67,10 +67,12 @@ jobs:
           echo "Checking generated assets..."
           ls -la crates/auroraview-core/src/assets/js/core/
           ls -la crates/auroraview-core/src/assets/js/plugins/
+          ls -la crates/auroraview-extensions/src/assets/js/
 
-          # Verify core files
+          # Verify core and extension files
           test -f crates/auroraview-core/src/assets/js/core/event_bridge.js || (echo "Missing event_bridge.js" && exit 1)
           test -f crates/auroraview-core/src/assets/js/core/state_bridge.js || (echo "Missing state_bridge.js" && exit 1)
+          test -f crates/auroraview-extensions/src/assets/js/chrome_polyfill.js || (echo "Missing chrome_polyfill.js" && exit 1)
 
           echo "All SDK assets verified!"
 
@@ -83,6 +85,13 @@ jobs:
           path: |
             crates/auroraview-core/src/assets/js/core/
             crates/auroraview-core/src/assets/js/plugins/
+          retention-days: 7
+
+      - name: Upload SDK extension assets artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-sdk-extension-assets
+          path: crates/auroraview-extensions/src/assets/js/chrome_polyfill.js
           retention-days: 7
 
   # ============================================================================
@@ -105,6 +114,12 @@ jobs:
         with:
           name: build-sdk-assets
           path: crates/auroraview-core/src/assets/js/
+
+      - name: Download SDK extension assets
+        uses: actions/download-artifact@v8
+        with:
+          name: build-sdk-extension-assets
+          path: crates/auroraview-extensions/src/assets/js/
 
       - name: Build and Test Wheel
         uses: ./.github/actions/build-wheel
@@ -130,6 +145,12 @@ jobs:
         with:
           name: build-sdk-assets
           path: crates/auroraview-core/src/assets/js/
+
+      - name: Download SDK extension assets
+        uses: actions/download-artifact@v8
+        with:
+          name: build-sdk-extension-assets
+          path: crates/auroraview-extensions/src/assets/js/
 
       - name: Build and Test Wheel
         uses: ./.github/actions/build-wheel
@@ -159,6 +180,12 @@ jobs:
         with:
           name: build-sdk-assets
           path: crates/auroraview-core/src/assets/js/
+
+      - name: Download SDK extension assets
+        uses: actions/download-artifact@v8
+        with:
+          name: build-sdk-extension-assets
+          path: crates/auroraview-extensions/src/assets/js/
 
       - name: Build and Test Wheel
         uses: ./.github/actions/build-wheel
@@ -210,6 +237,12 @@ jobs:
           name: build-sdk-assets
           path: crates/auroraview-core/src/assets/js/
 
+      - name: Download SDK extension assets
+        uses: actions/download-artifact@v8
+        with:
+          name: build-sdk-extension-assets
+          path: crates/auroraview-extensions/src/assets/js/
+
       - name: Build Python 3.7 Wheel
         uses: ./.github/actions/build-wheel
         with:
@@ -240,6 +273,12 @@ jobs:
         with:
           name: build-sdk-assets
           path: crates/auroraview-core/src/assets/js/
+
+      - name: Download SDK extension assets
+        uses: actions/download-artifact@v8
+        with:
+          name: build-sdk-extension-assets
+          path: crates/auroraview-extensions/src/assets/js/
 
       - name: Build Python 3.7 Wheel
         uses: ./.github/actions/build-wheel

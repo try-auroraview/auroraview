@@ -314,8 +314,8 @@ auroraview/
 │   └── ...
 ├── python/              # Python 绑定
 │   └── auroraview/
-├── packages/            # 前端包
-│   └── auroraview-sdk/  # TypeScript SDK
+├── packages/            # 原生语言包
+│   └── auroraview-node/ # Node-API 插件（Web SDK 已独立至 try-auroraview/auroraview-web-sdk）
 ├── docs/                # 文档
 ├── examples/            # 示例
 ├── gallery/             # Gallery 应用

@@ -130,8 +130,8 @@ gallery-ci-stage-wheel wheel_dir:
 
 # Core consumes a signed SDK release owned by the independent Web SDK repository.
 test-sdk-release:
-    vx uvx ruff check scripts/ci/verify_sdk_release.py scripts/ci/test_sdk_release.py
-    vx uvx ruff format --check scripts/ci/verify_sdk_release.py scripts/ci/test_sdk_release.py
+    vx uvx ruff check scripts/ci/verify_sdk_release.py scripts/ci/fetch_sdk_assets.py scripts/ci/test_sdk_release.py
+    vx uvx ruff format --check scripts/ci/verify_sdk_release.py scripts/ci/fetch_sdk_assets.py scripts/ci/test_sdk_release.py
     vx uv run --no-project --python 3.11 -m unittest discover -s scripts/ci -p test_sdk_release.py -v
 
 check-sdk-release:
@@ -758,18 +758,15 @@ ci-install:
 ci-assets-build: assets-build
     @echo "[OK] CI frontend assets prepared!"
 
-# Inject scripts for the Rust core. They are built and released by
+# Inject scripts for the Rust core and extensions. They are built and released by
 # try-auroraview/auroraview-web-sdk; this repo vendors a pinned, checksum-verified
-# copy. Bump .auroraview-sdk-version (or run the sync-sdk-assets workflow) to upgrade.
-[unix]
+# copy (.auroraview-sdk-version + scripts/ci/sdk-assets.sha256).
 sdk-assets:
-    @bash scripts/ci/fetch_sdk_assets.sh
+    vx uv run --no-project --python 3.11 scripts/ci/fetch_sdk_assets.py
     @echo "[OK] SDK assets vendored!"
 
-[windows]
-sdk-assets:
-    @bash scripts/ci/fetch_sdk_assets.sh
-    @echo "[OK] SDK assets vendored!"
+check-sdk-assets:
+    vx uv run --no-project --python 3.11 scripts/ci/fetch_sdk_assets.py --verify-only
 
 ci-sdk-assets: sdk-assets
     @echo "[OK] CI SDK assets prepared!"

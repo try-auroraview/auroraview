@@ -756,7 +756,7 @@ auroraview/
 │   └── auroraview-testing/     # Rust 测试工具
 ├── python/auroraview/          # Python 包（AuroraView、QtWebView、run_desktop、testing）
 ├── packages/
-│   └── auroraview-sdk/         # TypeScript 前端 SDK
+│   └── auroraview-node/        # Node-API 原生插件包（Web SDK 已独立至 try-auroraview/auroraview-web-sdk）
 ├── gallery/                    # React 交互式示例应用（E2E 基准）
 ├── examples/                   # 可运行的 Python 与 DCC 示例
 ├── assets/brand/               # 无损 SVG 品牌源文件与自动导出管线

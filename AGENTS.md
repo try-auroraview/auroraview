@@ -27,20 +27,21 @@ Every tool command goes through `vx`; task orchestration goes through
 |---|---|
 | `crates/` | Rust crates (`auroraview-core` protocol + WebView backend abstraction, `auroraview-cli`, `auroraview-pack`, …) |
 | `python/auroraview/` | Python package — `AuroraView` base class and DCC host layer |
-| `crates/*/src/assets/js/` | Inject scripts vendored from the web SDK (see below) |
-
-The **web (TypeScript) SDK** is not in this repository. It lives in
-[try-auroraview/auroraview-web-sdk](https://github.com/try-auroraview/auroraview-web-sdk)
-and publishes npm `@auroraview/sdk` plus a versioned `sdk-assets-v<version>.tar.gz`
-per release. This repo vendors a pinned copy of those inject scripts via
-`just sdk-assets` (pin: `.auroraview-sdk-version`) and the `sync-sdk-assets`
-workflow opens a PR when a newer SDK release appears.
+| `crates/*/src/assets/js/` | Inject scripts vendored from `try-auroraview/auroraview-web-sdk` |
 | `gallery/` | Gallery demo app, used as the E2E baseline |
 | `examples/` | Runnable examples |
 | `tests/` | Python unit + integration tests; Rust integration tests live in `crates/<name>/tests/` |
 | `docs/` | VitePress site for humans (DCC integration, API, RFCs); `docs/zh/` is the Chinese mirror |
 | `llms.txt` | AI-friendly core usage index (5-minute read) |
 | `llms-full.txt` | Complete usage index — every API signature and module note |
+
+The **web (TypeScript) SDK** lives in
+[try-auroraview/auroraview-web-sdk](https://github.com/try-auroraview/auroraview-web-sdk)
+and publishes npm `@auroraview/sdk` plus a checksum-verified
+`sdk-assets-v<version>.tar.gz` per release. This repo vendors a pinned copy of
+those inject scripts via `vx just sdk-assets` (pins: `.auroraview-sdk-version`
+and `scripts/ci/sdk-assets.sha256`) and the `sync-sdk-assets` workflow opens a
+PR when a newer SDK release appears.
 
 ## Task → where to look
 

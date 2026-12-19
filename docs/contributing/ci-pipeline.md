@@ -174,12 +174,14 @@ specified in RFC 0020. Its npm trusted publisher belongs to that repository's
 `release.yml` workflow and `npm` environment. SDK and Core versions are independent;
 Core's release-please configuration does not update the SDK package version.
 
-Core pins the published SDK version in `.auroraview-sdk-version`. Before uploading
+Core pins the published SDK version in `.auroraview-sdk-version` and its inject
+assets archive checksum in `scripts/ci/sdk-assets.sha256`. Before uploading
 Release assets, `verify-sdk-release.yml` installs that exact public package with
-lifecycle scripts disabled, verifies npm registry signatures and provenance, and
-checks its package name, version, and publisher repository. It uses no npm write
-credentials. Run the same verification locally with `vx just check-sdk-release`.
-The in-tree SDK build and consumer tests remain in place during the repository cutover.
+lifecycle scripts disabled, verifies npm registry signatures and provenance,
+checks its package name, version, and publisher repository, and confirms the
+vendored inject assets match the pinned release tarball byte-for-byte. It uses
+no npm write credentials. Run the same verification locally with
+`vx just check-sdk-release` and `vx just check-sdk-assets`.
 
 ### macOS Intel Gallery
 

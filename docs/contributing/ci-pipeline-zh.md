@@ -173,11 +173,12 @@ Cargo 锁文件检查。
 npm Trusted Publisher 归属于该仓库的 `release.yml` 和 `npm` environment。
 SDK 与 Core 独立维护版本，Core 的 release-please 不再修改 SDK 包版本。
 
-Core 通过 `.auroraview-sdk-version` 固定已发布的 SDK 版本。上传 Release 附件前，
-`verify-sdk-release.yml` 会从公开 registry 安装该版本，禁用安装脚本，验证 npm 签名
-和构建来源，并核对包名、版本及发布仓库。整个过程不使用 npm 写入凭据。
-本地可运行 `vx just check-sdk-release` 执行相同验证。
-仓库切换期间，主仓现有的 SDK 构建和消费者测试继续保留。
+Core 通过 `.auroraview-sdk-version` 固定已发布的 SDK 版本，并在
+`scripts/ci/sdk-assets.sha256` 固定注入脚本发布包的 SHA-256 校验和。上传 Release
+附件前，`verify-sdk-release.yml` 会从公开 registry 安装该版本，禁用安装脚本，
+验证 npm 签名和构建来源，核对包名、版本及发布仓库，并确认仓内嵌入脚本与锁定发布包
+逐字节一致。整个过程不使用 npm 写入凭据。本地可运行 `vx just check-sdk-release`
+和 `vx just check-sdk-assets` 执行相同验证。
 
 ### macOS Intel Gallery
 

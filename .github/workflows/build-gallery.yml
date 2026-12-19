@@ -83,6 +83,13 @@ jobs:
             crates/auroraview-core/src/assets/js/plugins/
           retention-days: 7
 
+      - name: Upload SDK extension assets artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: gallery-sdk-extension-assets-${{ github.run_id }}
+          path: crates/auroraview-extensions/src/assets/js/chrome_polyfill.js
+          retention-days: 7
+
       - name: Upload auroraview-assets artifact
         uses: actions/upload-artifact@v7
         with:
@@ -120,6 +127,12 @@ jobs:
         with:
           name: gallery-sdk-assets-${{ github.run_id }}
           path: crates/auroraview-core/src/assets/js/
+
+      - name: Download SDK extension assets
+        uses: actions/download-artifact@v8
+        with:
+          name: gallery-sdk-extension-assets-${{ github.run_id }}
+          path: crates/auroraview-extensions/src/assets/js/
 
       - name: Download auroraview-assets
         uses: actions/download-artifact@v8

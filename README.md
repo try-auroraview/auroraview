@@ -762,7 +762,7 @@ auroraview/
 │   └── auroraview-testing/     # Rust testing utilities
 ├── python/auroraview/          # Python package (AuroraView, QtWebView, run_desktop, testing)
 ├── packages/
-│   └── auroraview-sdk/         # TypeScript frontend SDK
+│   └── auroraview-node/        # Node-API native addon package (web SDK moved to try-auroraview/auroraview-web-sdk)
 ├── gallery/                    # Interactive React showcase & E2E baseline
 ├── examples/                   # Runnable Python & DCC examples
 ├── assets/brand/               # Lossless SVG brand masters & export pipeline

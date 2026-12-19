@@ -9,6 +9,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+CHECKSUM_FILE = ROOT / "scripts/ci/sdk-assets.sha256"
+SHA256_LINE_RE = re.compile(r"^([0-9a-f]{64}) [ *](.+)$")
 PACKAGE = "@auroraview/sdk"
 REPOSITORY = "git+https://github.com/try-auroraview/auroraview-web-sdk.git"
 REGISTRY = "https://registry.npmjs.org/"
@@ -47,10 +49,29 @@ def validate_audit(report, version):
     raise ValueError("Web SDK has no verified provenance from its release repository")
 
 
+def validate_assets_pin(version, checksum_path=CHECKSUM_FILE):
+    """Require a matching pinned SHA-256 entry for the release assets tarball."""
+    expected_archive = f"sdk-assets-v{version}.tar.gz"
+    if not checksum_path.is_file():
+        raise ValueError(f"Missing pinned SDK assets checksum file: {checksum_path}")
+    lines = [
+        line.strip()
+        for line in checksum_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    if len(lines) != 1:
+        raise ValueError(f"Expected 1 SDK assets checksum entry, found {len(lines)}")
+    match = SHA256_LINE_RE.fullmatch(lines[0])
+    if not match or match.group(2).strip() != expected_archive:
+        raise ValueError(f"Pinned SDK assets checksum must target {expected_archive}")
+    return match.group(1)
+
+
 def run():
     version = (ROOT / ".auroraview-sdk-version").read_text(encoding="utf-8").strip()
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?", version):
         raise ValueError("Invalid pinned Web SDK version")
+    assets_sha256 = validate_assets_pin(version)
     environment = os.environ.copy()
     for key in ("NODE_AUTH_TOKEN", "NPM_TOKEN"):
         environment.pop(key, None)
@@ -97,6 +118,7 @@ def run():
         )
         validate(metadata, version)
         print("Verified {}@{} from {}".format(PACKAGE, version, REPOSITORY))
+        print("Pinned assets archive sha256: {}".format(assets_sha256))
         print("npm registry signatures and provenance attestations verified")
 
 

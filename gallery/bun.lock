@@ -5,7 +5,7 @@
     "": {
       "name": "auroraview-gallery",
       "dependencies": {
-        "@auroraview/sdk": "^0.5.11",
+        "@auroraview/sdk": "0.5.16",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "gsap": "^3.14.2",
@@ -38,7 +38,7 @@
   "packages": {
     "@alloc/quick-lru": ["@alloc/quick-lru@5.2.0", "", {}, "sha512-UrcABB+4bUrFABwbluTIBErXwvbsU/V7TZWfmbgJfbkwiBuziS9gxdODUyuiecfdGQ85jglMW6juS3+z5TsKLw=="],
 
-    "@auroraview/sdk": ["@auroraview/sdk@0.5.11", "", { "peerDependencies": { "react": ">=16.8.0", "vue": ">=3.0.0" }, "optionalPeers": ["react", "vue"] }, "sha512-nrQO6A8XaDWvYWtc7tmT4oBZ4iK/y0Drzu7SLuSxduSIkcfC6bp8N7elNthAzxCOePXsoO8nhoCNclSeRzxEiA=="],
+    "@auroraview/sdk": ["@auroraview/sdk@0.5.16", "", { "peerDependencies": { "react": ">=16.8.0", "vue": ">=3.0.0" }, "optionalPeers": ["react", "vue"] }, "sha512-hRnIMuCG/Juh09sgHWiI6LR4Tg3dDFEQwTGQwDDX0WnJUV7NLz5v+bswctAumQwpcBQhQymhIWfq6IJqaIZuxw=="],
 
     "@babel/code-frame": ["@babel/code-frame@7.27.1", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.27.1", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-cjQ7ZlQ0Mv3b47hABuTevyTuYN4i+loJKGeV9flcCgIK37cCXRh+L1bd3iBHlynerhQ7BhCkn2BPbQUL+rGqFg=="],
 

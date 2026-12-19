@@ -42,8 +42,8 @@ auroraview/
 │   └── auroraview-cli/     # CLI tool
 ├── python/                 # Python bindings
 │   └── auroraview/         # Python package
-├── packages/               # JavaScript packages
-│   └── auroraview-sdk/     # TypeScript SDK
+├── packages/               # Native language packages
+│   └── auroraview-node/    # Node-API addon (web SDK lives in try-auroraview/auroraview-web-sdk)
 ├── gallery/                # Gallery application
 ├── examples/               # Example scripts
 ├── tests/                  # Test suites
