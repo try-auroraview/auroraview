@@ -223,14 +223,15 @@ impl IpcHandler {
     /// Handle incoming message from JavaScript
     #[allow(dead_code)]
     pub fn handle_message(&self, message: IpcMessage) -> Result<serde_json::Value, String> {
-        self.dispatch(message).map_err(|error| error.to_string())
+        self.dispatch_message(message)
+            .map_err(|error| error.to_string())
     }
 
     /// Dispatch a call, returning failures through the live view's queue.
     /// Accepted callbacks own their asynchronous response; never acknowledge them here.
     pub fn handle_call(&self, message: IpcMessage, queue: &MessageQueue) {
         let id = message.id.clone();
-        if let Err(error) = self.dispatch(message) {
+        if let Err(error) = self.dispatch_message(message) {
             tracing::warn!("IPC call dispatch failed: {}", error);
             if let Some(id) = id {
                 let (name, code) = match &error {
@@ -250,7 +251,7 @@ impl IpcHandler {
         }
     }
 
-    fn dispatch(&self, message: IpcMessage) -> Result<serde_json::Value, DispatchError> {
+    fn dispatch_message(&self, message: IpcMessage) -> Result<serde_json::Value, DispatchError> {
         tracing::debug!("Handling IPC message: {}", message.event);
         if *self
             .admission_closed
