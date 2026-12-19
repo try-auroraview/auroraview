@@ -15,6 +15,7 @@ on:
     paths:
       - 'python/**'
       - 'tests/python/**'
+      - 'tests/*.py'
       - 'pyproject.toml'
       - 'noxfile.py'
       - '.github/workflows/python-ci.yml'
