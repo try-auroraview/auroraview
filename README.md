@@ -13,9 +13,10 @@
 
 <p align="center">
   <a href="./README_zh.md">中文文档</a> •
-  <a href="./docs/guide/getting-started.md">Documentation</a> •
-  <a href="./docs/dcc/index.md">DCC Guides</a> •
-  <a href="./docs/mcp/index.md">MCP Server</a> •
+  <a href="https://try-auroraview.github.io/">Website</a> •
+  <a href="https://try-auroraview.github.io/auroraview/">Documentation</a> •
+  <a href="https://try-auroraview.github.io/ecosystem/">Host Matrix</a> •
+  <a href="https://try-auroraview.github.io/llms.txt">llms.txt</a> •
   <a href="./examples/">Examples</a> •
   <a href="./assets/brand/BRAND.md">Brand Assets</a>
 </p>
@@ -715,11 +716,21 @@ See **[Packing Guide](./docs/guide/packing.md)** and [examples/pack-example.toml
 
 ---
 
+## Ecosystem Repositories
+
+- **Core & SDK**: [`auroraview`](https://github.com/try-auroraview/auroraview) · [`auroraview-web-sdk`](https://github.com/try-auroraview/auroraview-web-sdk) · [`auroraview-cli`](https://github.com/try-auroraview/auroraview-cli) · [`auroraview-offscreen`](https://github.com/try-auroraview/auroraview-offscreen)
+- **AI & Agent Stack**: [`auroraview-mcp`](https://github.com/try-auroraview/auroraview-mcp) · [`auroraview-ai`](https://github.com/try-auroraview/auroraview-ai) · [`auroraview-agent-ui`](https://github.com/try-auroraview/auroraview-agent-ui)
+- **Host Adapters**: [`auroraview-maya`](https://github.com/try-auroraview/auroraview-maya) · [`auroraview-houdini`](https://github.com/try-auroraview/auroraview-houdini) · [`auroraview-3dsmax`](https://github.com/try-auroraview/auroraview-3dsmax) · [`auroraview-nuke`](https://github.com/try-auroraview/auroraview-nuke) · [`auroraview-blender`](https://github.com/try-auroraview/auroraview-blender) · [`auroraview-unreal`](https://github.com/try-auroraview/auroraview-unreal) · [`auroraview-unity`](https://github.com/try-auroraview/auroraview-unity)
+- **Showcases & Apps**: [`auroraview-gallery`](https://github.com/try-auroraview/auroraview-gallery) · [`auroraview-dcc-shelves`](https://github.com/try-auroraview/auroraview-dcc-shelves) · [`auroraview-maya-outliner`](https://github.com/try-auroraview/auroraview-maya-outliner) · [`pyblish-auroraview`](https://github.com/try-auroraview/pyblish-auroraview)
+- **Portal & Machine-Readable Index**: [`try-auroraview.github.io`](https://try-auroraview.github.io/) · [`llms.txt`](https://try-auroraview.github.io/llms.txt)
+
+---
+
 ## Development
 
 ### Prerequisites
 
-- [`vx`](https://github.com/loonghao/vx) (universal tool/runtime manager)
+- [`vx`](https://github.com/vx-org/vx) (universal tool/runtime manager)
 - Git
 
 > AuroraView uses **`vx + justfile`** as the canonical development harness for both local development and CI.
