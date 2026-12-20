@@ -93,9 +93,9 @@ runs:
     - name: Setup vx helpers
       # `version` defaults to `latest`, so the action ref alone does not pin the
       # vx binary. Keep it identical to the version that generated vx.lock.
-      uses: loonghao/vx@vx-v0.9.33
+      uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
       with:
-        version: '0.9.33'
+        version: '0.9.40'
         github-token: ${{ github.token }}
         tools: 'just bun'
         cache: 'false'

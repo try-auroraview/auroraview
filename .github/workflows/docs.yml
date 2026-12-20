@@ -49,9 +49,9 @@ jobs:
           fetch-depth: 0
 
       - name: Setup vx
-        uses: loonghao/vx@vx-v0.9.33
+        uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
-          version: '0.9.33'
+          version: '0.9.40'
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Show installed tools
