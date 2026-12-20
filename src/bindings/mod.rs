@@ -30,7 +30,7 @@ pub mod warmup;
 pub mod webview;
 pub mod window_manager;
 
-#[cfg(all(target_os = "windows", feature = "win-webview2"))]
+#[cfg(target_os = "windows")]
 pub mod webview2;
 
 // Runtime crate bindings

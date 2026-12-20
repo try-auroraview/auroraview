@@ -15,6 +15,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import queue
 import signal
 import sys
 import threading
@@ -367,25 +368,53 @@ def run_api_server(webview: "WebView") -> None:
     )
     heartbeat_thread.start()
 
+    # Read control traffic independently while user handlers stay on the main thread.
+    requests = queue.Queue()
+
+    def read_requests() -> None:
+        try:
+            while not stop_event.is_set() and not writer.is_closed():
+                line = sys.stdin.readline()
+                if not line:
+                    break
+                try:
+                    request = json.loads(line)
+                except ValueError as error:
+                    if line.strip():
+                        print(f"[AuroraView] Invalid JSON: {error}", file=sys.stderr)
+                    continue
+                if not isinstance(request, dict):
+                    continue
+                if request.get("method") == "__ping__":
+                    if not writer.write_json(_handle_request(request, bound_functions)):
+                        break
+                else:
+                    requests.put(request)
+        except OSError as error:
+            if not StdioWriter._is_pipe_error(error):
+                print(f"[AuroraView] OSError reading requests: {error}", file=sys.stderr)
+        except ValueError:
+            # Text streams raise ValueError when closed during a read or write.
+            pass
+        finally:
+            # EOF is queued behind accepted requests so they can finish normally.
+            requests.put(None)
+
+    threading.Thread(target=read_requests, name="AuroraViewStdin", daemon=True).start()
+
     # Main JSON-RPC loop
     while running and not writer.is_closed():
         try:
-            line = sys.stdin.readline()
-            if not line:
+            try:
+                request = requests.get(timeout=0.2)
+            except queue.Empty:
+                if stop_event.is_set():
+                    break
+                continue
+            if request is None:
                 # EOF - parent process closed stdin
                 print("[AuroraView] stdin closed, shutting down", file=sys.stderr)
                 break
-
-            line = line.strip()
-            if not line:
-                continue
-
-            # Parse JSON-RPC request
-            try:
-                request = json.loads(line)
-            except json.JSONDecodeError as e:
-                print(f"[AuroraView] Invalid JSON: {e}", file=sys.stderr)
-                continue
 
             # Handle the request
             response = _handle_request(request, bound_functions)

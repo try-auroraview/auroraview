@@ -29,6 +29,8 @@ mod extract;
 mod license;
 mod render;
 mod run;
+#[doc(hidden)]
+pub mod startup;
 mod utils;
 mod warmup;
 mod webview;
@@ -285,7 +287,7 @@ pub fn run_packed_app() -> Result<()> {
             }
         }
     }
-    auroraview_core::webview2_runtime::ensure()?;
+    auroraview_core::webview2_runtime::ensure_interactive()?;
     warmup::start_webview2_warmup();
     webview::run_packed_webview(overlay, metrics)
 }

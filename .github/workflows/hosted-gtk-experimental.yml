@@ -242,7 +242,9 @@ jobs:
           path: .ci/blender-adapter
           persist-credentials: false
       - name: Set up the existing repository tool runner
-        uses: loonghao/vx@3bcef20521ac4836e5e56da55c09af90f320c564 # vx-v0.9.33
+        uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
+        with:
+          version: '0.9.40'
       - name: Download this run's exact experimental wheel
         uses: actions/download-artifact@v8
         with:

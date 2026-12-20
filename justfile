@@ -68,6 +68,13 @@ test-webview2:
     vx cargo test --locked -p auroraview-pack --test webview2_bundle_tests
     vx cargo test --locked -p auroraview-cli --test webview2_env_tests
 
+# Explicit native recovery harness; honors the normal Runtime environment.
+build-webview2-recovery:
+    vx cargo build --locked -p auroraview-core --features webview2-runtime --example runtime_recovery
+
+format-webview2-recovery:
+    vx rustfmt --edition 2021 --config skip_children=true crates/auroraview-core/src/webview2_runtime.rs crates/auroraview-core/src/webview2_runtime/windows.rs crates/auroraview-core/src/webview2_runtime/recovery.rs crates/auroraview-core/src/webview2_runtime/dialog.rs crates/auroraview-core/tests/webview2_runtime_tests.rs crates/auroraview-core/examples/runtime_recovery.rs
+
 lint-webview2:
     vx cargo clippy --locked -p auroraview-core --features webview2-runtime --test webview2_runtime_tests -- -D warnings
     vx cargo clippy --locked -p auroraview-pack --test webview2_bundle_tests -- -D warnings
@@ -136,6 +143,10 @@ test-sdk-release:
 
 check-sdk-release:
     vx uv run --no-project --python 3.11 scripts/ci/verify_sdk_release.py
+
+# Check previously downloaded GitHub and npm archives without registry access.
+check-sdk-artifacts directory *flags:
+    vx --cache-mode offline uv run --offline --no-project --python 3.11 scripts/ci/verify_sdk_release.py --offline {{quote(directory)}} {{flags}}
 
 # Check workflow scripts and a small real build; requires cargo-mutants and nextest.
 test-mutation-workflow:
@@ -636,6 +647,25 @@ test-pack:
     vx cargo clippy --locked -p auroraview-pack --features cli -- -D warnings
 
 # Test auroraview-cli crate (depends on core, pack)
+test-packed-startup:
+    vx cargo test --locked -p auroraview-cli --test packed_startup_tests
+    vx just test-packed-python
+
+test-packed-python python_version="3.11":
+    vx uv run --no-project --python "{{python_version}}" -m unittest discover -s tests/python/unit -p test_packed_liveness.py -v
+
+lint-packed-startup:
+    vx cargo clippy --locked -p auroraview-cli --lib --test packed_startup_tests -- -D warnings
+    vx just lint-packed-python
+
+lint-packed-python:
+    vx uvx ruff check python/auroraview/core/packed.py tests/python/unit/test_packed_liveness.py
+    vx uvx ruff format --check python/auroraview/core/packed.py tests/python/unit/test_packed_liveness.py
+
+format-packed-startup:
+    vx rustfmt --edition 2021 --config skip_children=true crates/auroraview-cli/src/packed/startup.rs crates/auroraview-cli/src/packed/backend.rs crates/auroraview-cli/src/packed/webview/mod.rs crates/auroraview-cli/src/packed/mod.rs crates/auroraview-cli/tests/packed_startup_tests.rs
+    vx uvx ruff format python/auroraview/core/packed.py tests/python/unit/test_packed_liveness.py
+
 test-cli:
     @echo "Testing auroraview-cli..."
     vx cargo test -p auroraview-cli
@@ -2386,7 +2416,7 @@ pack-tool *ARGS:
 
 # Registration contract uses no DCC SDK or native WebView.
 test-host-registration:
-    vx uv run --no-project --with pytest --with pytest-timeout --with pytest-asyncio python -m pytest tests/python/unit/test_dispatcher_registration.py tests/test_thread_dispatcher.py -o addopts="" -q
+    vx uv run --no-project --with pytest --with pytest-timeout --with pytest-asyncio python -m pytest tests/python/unit/test_dispatcher_registration.py tests/python/unit/test_adapter_contract.py tests/python/unit/test_host_discovery.py tests/test_thread_dispatcher.py -o addopts="" -q
 
 verify-standalone-client EXE:
     vx python scripts/check_standalone_client.py "{{EXE}}"

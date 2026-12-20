@@ -18,13 +18,76 @@ use super::{
 static SETUP: Mutex<()> = Mutex::new(());
 const INSTALL_TIMEOUT: Duration = Duration::from_secs(120);
 
+static RECOVERY: super::RecoverySession = super::RecoverySession::new();
+
+pub(super) fn ensure_interactive() -> Result<(), RuntimeError> {
+    // Never hold SETUP across host UI: modal dialogs can reenter startup code.
+    let result = ensure();
+    let directory = env_path(RUNTIME_DIR_ENV);
+    RECOVERY.recover(
+        result,
+        directory.is_some(),
+        std::env::var_os("AURORAVIEW_NO_DIALOGS").is_none() && interactive_desktop(),
+        &super::dialog::NativeRecovery,
+        || {
+            let arch = Architecture::current()?;
+            match &directory {
+                Some(path) => validate_runtime_dir(path, arch),
+                None => WindowsHost(arch).check(),
+            }
+        },
+    )
+}
+
+pub(super) fn diagnose(retry: bool) -> Result<(), RuntimeError> {
+    if !retry {
+        return ensure();
+    }
+    let arch = Architecture::current()?;
+    let options = runtime_options(arch);
+    match &options.directory {
+        Some(directory) => validate_runtime_dir(directory, arch),
+        None => WindowsHost(arch).check(),
+    }
+}
+
+fn interactive_desktop() -> bool {
+    use ::windows::Win32::Foundation::HANDLE;
+    use ::windows::Win32::System::StationsAndDesktops::{
+        GetProcessWindowStation, GetUserObjectInformationW, UOI_FLAGS, USEROBJECTFLAGS,
+    };
+    use ::windows::Win32::UI::WindowsAndMessaging::WSF_VISIBLE;
+    let mut flags = USEROBJECTFLAGS::default();
+    // SAFETY: the borrowed station is not closed; flags is a correctly sized
+    // writable buffer. Failed metadata queries conservatively suppress UI.
+    unsafe {
+        let Ok(station) = GetProcessWindowStation() else {
+            return false;
+        };
+        GetUserObjectInformationW(
+            HANDLE(station.0),
+            UOI_FLAGS,
+            Some((&mut flags as *mut USEROBJECTFLAGS).cast()),
+            std::mem::size_of::<USEROBJECTFLAGS>() as u32,
+            None,
+        )
+        .is_ok()
+            && flags.dwFlags & WSF_VISIBLE as u32 != 0
+    }
+}
+
 pub(super) fn ensure() -> Result<(), RuntimeError> {
     // Serialize concurrent first views/warmup without caching failed attempts.
     let _guard = SETUP
         .lock()
         .map_err(|_| RuntimeError::Installation("runtime setup lock poisoned".into()))?;
     let arch = Architecture::current()?;
-    let options = RuntimeOptions {
+    let options = runtime_options(arch);
+    prepare(&options, arch, &WindowsHost(arch))
+}
+
+fn runtime_options(arch: Architecture) -> RuntimeOptions {
+    RuntimeOptions {
         directory: env_path(RUNTIME_DIR_ENV),
         installer: env_path(INSTALLER_ENV).or_else(|| {
             let name = format!(
@@ -37,8 +100,7 @@ pub(super) fn ensure() -> Result<(), RuntimeError> {
                 .map(|dir| dir.join(name))
                 .filter(|path| path.is_file())
         }),
-    };
-    prepare(&options, arch, &WindowsHost(arch))
+    }
 }
 
 fn env_path(name: &str) -> Option<PathBuf> {
@@ -58,12 +120,17 @@ impl RuntimeHost for WindowsHost {
             unsafe { GetAvailableCoreWebView2BrowserVersionString(PCWSTR::null(), &mut raw) };
         let version = CoTaskMemPWSTR::from(raw);
         result.map_err(|err| {
-            RuntimeError::Unavailable(format!("WebView2 runtime discovery failed: {err}"))
+            // Only the loader's explicit not-found result confirms absence.
+            if err.code().0 as u32 == 0x8007_0002 {
+                RuntimeError::Missing
+            } else {
+                RuntimeError::Unavailable(format!("WebView2 runtime discovery failed: {err}"))
+            }
         })?;
         let version = version.to_string();
         if version.is_empty() {
             return Err(RuntimeError::Unavailable(
-                "WebView2 runtime is not installed".into(),
+                "WebView2 discovery returned an empty version".into(),
             ));
         }
 

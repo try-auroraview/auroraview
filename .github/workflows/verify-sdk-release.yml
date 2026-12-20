@@ -4,6 +4,12 @@ on:
   pull_request:
     paths:
       - '.auroraview-sdk-version'
+      - '.auroraview-sdk-assets.json'
+      - 'packages/auroraview-sdk/package.json'
+      - 'packages/auroraview-sdk/scripts/check_package.mjs'
+      - 'crates/auroraview-core/src/assets/js/core/*bridge*.js'
+      - 'crates/auroraview-core/src/assets/js/plugins/*.js'
+      - 'crates/auroraview-extensions/src/assets/js/chrome_polyfill.js'
       - '.github/workflows/verify-sdk-release.yml'
       - '.github/workflows/release.yml'
       - 'scripts/ci/verify_sdk_release.py'
@@ -21,12 +27,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: loonghao/vx@vx-v0.9.33
+      - uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
-          version: '0.9.33'
+          version: '0.9.40'
           github-token: ${{ github.token }}
           cache: false
       - name: Check SDK release identity contracts
         run: vx just test-sdk-release
-      - name: Verify published npm package, signatures and provenance
+      - name: Check embedded scripts, npm provenance and installed Web SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: vx just check-sdk-release

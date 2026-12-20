@@ -47,7 +47,7 @@ impl Architecture {
             "x86" => Ok(Self::X86),
             "x86_64" => Ok(Self::X64),
             "aarch64" => Ok(Self::Arm64),
-            arch => Err(RuntimeError::Unavailable(format!(
+            arch => Err(RuntimeError::Unsupported(format!(
                 "Unsupported WebView2 process architecture: {arch}"
             ))),
         }
@@ -57,6 +57,15 @@ impl Architecture {
 /// Actionable startup failures; a registry entry alone does not prove health.
 #[derive(Debug, thiserror::Error)]
 pub enum RuntimeError {
+    /// Discovery confirmed that no Runtime is installed.
+    #[error("Microsoft Edge WebView2 Runtime is not installed")]
+    Missing,
+    /// A caller established a specific missing capability or version requirement.
+    #[error("WebView2 runtime {detected} requires {required}")]
+    Incompatible { detected: String, required: String },
+    /// A platform requirement cannot be repaired by reinstalling the Runtime.
+    #[error("Unsupported Windows configuration: {0}")]
+    Unsupported(String),
     /// A configured or discovered runtime is incomplete or incompatible.
     #[error("Invalid WebView2 runtime at {}: {reason}", path.display())]
     InvalidRuntime { path: PathBuf, reason: String },
@@ -66,6 +75,12 @@ pub enum RuntimeError {
     /// An installer could not finish successfully.
     #[error("WebView2 installation failed: {0}")]
     Installation(String),
+    /// Keep the probe result when automatic recovery fails.
+    #[error("WebView2 automatic recovery failed: {reason}; {cause}")]
+    RecoveryFailed {
+        cause: Box<RuntimeError>,
+        reason: String,
+    },
 }
 
 /// Check the required files and the bridge DLL's PE architecture without loading it.
@@ -154,14 +169,24 @@ pub fn prepare(
     let Err(before) = host.check() else {
         return Ok(());
     };
+    if matches!(before, RuntimeError::Unsupported(_)) {
+        return Err(before);
+    }
     let Some(installer) = &options.installer else {
         return Err(before);
     };
-    host.install(installer)?;
-    host.check().map_err(|after| RuntimeError::Installation(format!(
+    host.install(installer)
+        .map_err(|error| RuntimeError::RecoveryFailed {
+            cause: Box::new(before),
+            reason: error.to_string(),
+        })?;
+    host.check().map_err(|after| RuntimeError::RecoveryFailed {
+        reason: format!(
         "{} completed but the runtime is still unusable: {after}. The system installation may need repair; a complete Fixed Version bundle can bypass it",
         installer.display()
-    )))
+        ),
+        cause: Box::new(after),
+    })
 }
 
 /// Prepare WebView2 before warmup or view creation. Native Windows hosts enable
@@ -179,3 +204,39 @@ pub fn ensure() -> Result<(), RuntimeError> {
 
 #[cfg(all(target_os = "windows", feature = "webview2-runtime"))]
 mod windows;
+
+#[cfg(all(target_os = "windows", feature = "webview2-runtime"))]
+mod dialog;
+
+mod recovery;
+pub use recovery::{
+    prepare_with_recovery, RecoveryAction, RecoveryDiagnostic, RecoveryKind, RecoverySession,
+    RuntimeRecovery, DOWNLOAD_URL,
+};
+
+/// Explicit GUI startup entry. Embedded hosts and command-line tools should use
+/// `ensure()` or `prepare_with_recovery()` with their own presentation policy.
+/// `AURORAVIEW_NO_DIALOGS` suppresses the native prompt when present.
+pub fn ensure_interactive() -> Result<(), RuntimeError> {
+    #[cfg(all(target_os = "windows", feature = "webview2-runtime"))]
+    {
+        windows::ensure_interactive()
+    }
+    #[cfg(not(all(target_os = "windows", feature = "webview2-runtime")))]
+    {
+        ensure()
+    }
+}
+
+/// Run the startup probe, optionally skipping the local installer for a retry.
+pub fn diagnose(retry: bool) -> Result<(), RuntimeError> {
+    #[cfg(all(target_os = "windows", feature = "webview2-runtime"))]
+    {
+        windows::diagnose(retry)
+    }
+    #[cfg(not(all(target_os = "windows", feature = "webview2-runtime")))]
+    {
+        let _ = retry;
+        ensure()
+    }
+}

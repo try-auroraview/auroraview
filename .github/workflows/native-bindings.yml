@@ -50,9 +50,9 @@ jobs:
       RUSTUP_TOOLCHAIN: '1.95.0'
     steps:
       - uses: actions/checkout@v7
-      - uses: loonghao/vx@vx-v0.9.33
+      - uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
-          version: '0.9.33'
+          version: '0.9.40'
           tools: 'just rust'
       - uses: Swatinem/rust-cache@v2
         with:
@@ -77,9 +77,9 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - uses: loonghao/vx@vx-v0.9.33
+      - uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
-          version: '0.9.33'
+          version: '0.9.40'
           tools: 'just rust bun'
       - uses: Swatinem/rust-cache@v2
         with:

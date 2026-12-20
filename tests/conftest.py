@@ -97,6 +97,18 @@ def isolated_dispatcher(monkeypatch):
     from auroraview.utils.thread_dispatcher import registry
     from auroraview.utils.thread_dispatcher.backends import FallbackDispatcherBackend
 
+    def register_isolated_builtin_backends():
+        """Restore only the fallback backend after the registry is cleared."""
+        if registry._builtins_registered:
+            return
+
+        registry._builtins_registered = True
+        registry.register_dispatcher_backend(
+            FallbackDispatcherBackend,
+            priority=registry.DispatcherPriority.FALLBACK,
+            name="Fallback",
+        )
+
     monkeypatch.setattr(
         registry,
         "_DISPATCHER_BACKENDS",
@@ -104,6 +116,7 @@ def isolated_dispatcher(monkeypatch):
     )
     monkeypatch.setattr(registry, "_cached_backend", None)
     monkeypatch.setattr(registry, "_builtins_registered", True)
+    monkeypatch.setattr(registry, "_register_builtin_backends", register_isolated_builtin_backends)
     monkeypatch.delenv(registry.ENV_DISPATCHER_BACKEND, raising=False)
 
 
