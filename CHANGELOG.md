@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.23](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.22...auroraview-v0.5.23) (2026-12-20)
+
+
+### Bug Fixes
+
+* reject calls to unregistered IPC methods ([4971afa](https://github.com/try-auroraview/auroraview/commit/4971afa826d510c99431885f9b5b25428c4b4a49))
+
 ## [0.5.22](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.21...auroraview-v0.5.22) (2026-12-20)
 
 
