@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.21](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.20...auroraview-v0.5.21) (2026-12-20)
+
+
+### Features
+
+* add actionable WebView2 runtime recovery guidance ([906f9bf](https://github.com/try-auroraview/auroraview/commit/906f9bf5212b7ad0ffeb6f68d863ba81fadedf1c)), refs [#589](https://github.com/try-auroraview/auroraview/issues/589)
+
+
+### Documentation
+
+* **geo:** add ecosystem links and VitePress metadata ([#598](https://github.com/try-auroraview/auroraview/issues/598)) ([6baf7a3](https://github.com/try-auroraview/auroraview/commit/6baf7a35f05f0afe1112231371c6439aefe66861))
+
 ## [0.5.20](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.19...auroraview-v0.5.20) (2026-12-19)
 
 
