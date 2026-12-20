@@ -692,7 +692,7 @@ impl NativeBackend {
         }
 
         // Create WebView with IPC handler
-        let webview = Self::create_webview(&window, &config, ipc_handler)?;
+        let webview = Self::create_webview(&window, &config, ipc_handler, message_queue.clone())?;
 
         // For transparent windows, show the window AFTER WebView is created
         // This ensures WebView2 has initialized its transparent rendering
@@ -869,6 +869,7 @@ impl NativeBackend {
         window: &tao::window::Window,
         config: &WebViewConfig,
         ipc_handler: Arc<IpcHandler>,
+        message_queue: Arc<MessageQueue>,
     ) -> Result<WryWebView, Box<dyn std::error::Error>> {
         // Create WebContext with custom data directory if specified
         // This allows storing cookies, localStorage, cache in a custom location
@@ -1157,12 +1158,7 @@ impl NativeBackend {
                                 id,
                             };
 
-                            if let Err(e) = ipc_handler_clone.handle_message(ipc_message) {
-                                tracing::error!(
-                                    "[ERROR] [NativeBackend] Error handling call: {}",
-                                    e
-                                );
-                            }
+                            ipc_handler_clone.handle_call(ipc_message, &message_queue);
                         }
                     } else if msg_type == "invoke" {
                         // Handle plugin invoke commands

@@ -371,6 +371,19 @@ lint-blender-loading-probe:
 measure-blender-loading-probe blender *ARGS:
     vx uv run --no-sync python examples/blender_loading_probe/measure.py "{{blender}}" {{ARGS}}
 
+test-ipc-bridge:
+    vx node --test scripts/ci/test_ipc_call_bridge.mjs
+
+test-ipc-call: test-ipc-bridge
+    vx cargo test --locked --test ipc_call_integration
+
+# Check both native call dispatch adapters without launching a window.
+check-ipc-call:
+    vx cargo check --locked -p auroraview --features python-bindings,win-webview2,runtime-desktop,runtime-dcc
+
+format-ipc-call *ARGS:
+    vx rustfmt --edition 2021 --config skip_children=true {{ARGS}} src/ipc/handler.rs src/webview/desktop/webview_builder.rs src/webview/backend/native.rs tests/rust/ipc_call_integration_tests.rs
+
 # Run all tests
 [unix]
 test:
