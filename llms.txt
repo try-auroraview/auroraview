@@ -1,5 +1,11 @@
 # AuroraView
 
+## Host discovery for agents
+
+- Run `vx python -m auroraview hosts` for JSON metadata. Add `--host 3dsmax` to select one ID.
+- Add `--probe` only in the target Python process. A registered adapter is not evidence of a running DCC.
+- See [host discovery](docs/design/host-discovery.md) for statuses, exit codes, optional plugins and legacy aliases.
+
 > A lightweight WebView framework for DCC (Digital Content Creation) software, built with Rust and Python bindings. Perfect for Maya, 3ds Max, Houdini, Blender, and more.
 
 AuroraView provides a modern web-based UI solution for professional DCC applications. On Windows it prioritizes a WebView2 backend (Rust + webview2-com) embedded into Qt hosts, with PyO3 bindings and maturin packaging.

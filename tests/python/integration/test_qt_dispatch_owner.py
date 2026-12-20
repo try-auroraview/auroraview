@@ -2,9 +2,11 @@
 
 import threading
 
+import pytest
 from qtpy.QtCore import QCoreApplication, QEventLoop, QTimer
 
 from auroraview.runtime import HostRuntime, RuntimeDeadline
+from auroraview.utils.thread_dispatcher.backends.max import MaxDispatcherBackend
 from auroraview.utils.thread_dispatcher.backends.qt import QtDispatcherBackend
 
 
@@ -19,10 +21,11 @@ def loop_until(predicate):
     assert predicate(), "Qt owner did not receive the worker submission"
 
 
-def test_worker_first_submission_uses_application_thread():
+@pytest.mark.parametrize("dispatcher", [QtDispatcherBackend, MaxDispatcherBackend])
+def test_worker_first_submission_uses_application_thread(dispatcher):
     app = QCoreApplication.instance() or QCoreApplication([])
     owner = threading.get_ident()
-    backend = QtDispatcherBackend()
+    backend = dispatcher()
     observed = []
 
     def worker():
@@ -36,9 +39,10 @@ def test_worker_first_submission_uses_application_thread():
     assert backend._relay.thread() == app.thread()
 
 
-def test_expired_or_closed_submission_never_mutates_owner():
+@pytest.mark.parametrize("dispatcher", [QtDispatcherBackend, MaxDispatcherBackend])
+def test_expired_or_closed_submission_never_mutates_owner(dispatcher):
     app = QCoreApplication.instance() or QCoreApplication([])
-    runtime = HostRuntime(QtDispatcherBackend(), timeout=0.02)
+    runtime = HostRuntime(dispatcher(), timeout=0.02)
     mutations = []
     errors = []
 

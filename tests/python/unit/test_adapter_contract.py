@@ -553,6 +553,7 @@ class TestHostRegistryClass:
         registry.register("missing_module:Unresolved", priority=99, name="other")
         original = registry.get_entry("max")
         assert original == (45, must_not_run, "max")
+        assert registry.get_entry("3dsmax") == original
         assert registry.get_entry("other") == (99, "missing_module:Unresolved", "other")
         registry.register(_FakeHost, priority=46, name="max")
         assert registry.get_entry("max") == (46, _FakeHost, "max")
