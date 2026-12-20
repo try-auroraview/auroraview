@@ -23,6 +23,8 @@ vx just format         # Format code
 
 Local development and CI use the same `just` tasks to avoid drift.
 
+Windows startup diagnostics and host-owned recovery UI: [Runtime recovery](docs/guide/runtime-recovery.md).
+
 ## Key Constraints
 
 - Python code must be compatible with **Python 3.7+** (DCC environments).

@@ -68,6 +68,13 @@ test-webview2:
     vx cargo test --locked -p auroraview-pack --test webview2_bundle_tests
     vx cargo test --locked -p auroraview-cli --test webview2_env_tests
 
+# Explicit native recovery harness; honors the normal Runtime environment.
+build-webview2-recovery:
+    vx cargo build --locked -p auroraview-core --features webview2-runtime --example runtime_recovery
+
+format-webview2-recovery:
+    vx rustfmt --edition 2021 --config skip_children=true crates/auroraview-core/src/webview2_runtime.rs crates/auroraview-core/src/webview2_runtime/windows.rs crates/auroraview-core/src/webview2_runtime/recovery.rs crates/auroraview-core/src/webview2_runtime/dialog.rs crates/auroraview-core/tests/webview2_runtime_tests.rs crates/auroraview-core/examples/runtime_recovery.rs
+
 lint-webview2:
     vx cargo clippy --locked -p auroraview-core --features webview2-runtime --test webview2_runtime_tests -- -D warnings
     vx cargo clippy --locked -p auroraview-pack --test webview2_bundle_tests -- -D warnings
