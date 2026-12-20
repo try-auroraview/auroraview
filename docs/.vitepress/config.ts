@@ -1,4 +1,9 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { defineConfig } from 'vitepress'
+
+const SITE_URL = 'https://try-auroraview.github.io/auroraview'
+const DOCS_ROOT = path.resolve(import.meta.dirname, '..')
 
 export default defineConfig({
 
@@ -6,11 +11,58 @@ export default defineConfig({
   description: 'Rust-powered WebView framework for Python apps & DCC embedding',
   
   base: '/auroraview/',
+
+  sitemap: {
+    hostname: `${SITE_URL}/`,
+  },
   
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/auroraview/favicon.svg' }],
-    ['link', { rel: 'icon', href: '/auroraview/favicon.ico' }]
+    ['link', { rel: 'icon', href: '/auroraview/favicon.ico' }],
+    ['meta', { property: 'og:site_name', content: 'AuroraView Documentation' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { name: 'twitter:card', content: 'summary' }],
   ],
+
+  transformHead({ pageData }) {
+    const rawRel = pageData.relativePath.replace(/\.md$/, '')
+    const isZh = rawRel === 'zh/index' || rawRel.startsWith('zh/')
+    const enMdRel = isZh ? `${rawRel.replace(/^zh\//, '')}.md` : `${rawRel}.md`
+    const zhMdRel = isZh ? `${rawRel}.md` : `zh/${rawRel}.md`
+    const hasEn = fs.existsSync(path.join(DOCS_ROOT, enMdRel))
+    const hasZh = fs.existsSync(path.join(DOCS_ROOT, zhMdRel))
+
+    let cleanPath = rawRel.replace(/(^|\/)index$/, '$1')
+    if (cleanPath && !cleanPath.endsWith('/')) {
+      cleanPath = `${cleanPath}.html`
+    }
+    const canonicalUrl = `${SITE_URL}/${cleanPath}`
+    const enRel = isZh ? cleanPath.replace(/^zh\//, '') : cleanPath
+    const zhRel = isZh ? cleanPath : `zh/${cleanPath}`
+    const title = pageData.title ? `${pageData.title} | AuroraView` : 'AuroraView Documentation'
+    const description =
+      pageData.description ||
+      (isZh
+        ? '基于 Rust 的 Python 桌面应用与 DCC 软件（Maya、Houdini、3ds Max、Blender、Nuke、Unreal、Unity）WebView 框架文档。'
+        : 'Rust-powered WebView framework documentation for Python desktop apps and DCC software (Maya, Houdini, 3ds Max, Blender, Nuke, Unreal, Unity).')
+
+    const head: [string, Record<string, string>][] = [
+      ['link', { rel: 'canonical', href: canonicalUrl }],
+      ['meta', { property: 'og:title', content: title }],
+      ['meta', { property: 'og:description', content: description }],
+      ['meta', { property: 'og:url', content: canonicalUrl }],
+      ['meta', { name: 'twitter:title', content: title }],
+      ['meta', { name: 'twitter:description', content: description }],
+    ]
+    if (hasEn) {
+      head.push(['link', { rel: 'alternate', hreflang: 'en', href: `${SITE_URL}/${enRel}` }])
+      head.push(['link', { rel: 'alternate', hreflang: 'x-default', href: `${SITE_URL}/${enRel}` }])
+    }
+    if (hasZh) {
+      head.push(['link', { rel: 'alternate', hreflang: 'zh-CN', href: `${SITE_URL}/${zhRel}` }])
+    }
+    return head
+  },
 
   locales: {
     root: {

@@ -14,9 +14,10 @@
 <p align="center">
   中文文档 •
   <a href="./README.md">English</a> •
-  <a href="./docs/zh/guide/getting-started.md">快速上手</a> •
-  <a href="./docs/zh/dcc/index.md">DCC 集成指南</a> •
-  <a href="./docs/mcp/index.md">MCP Server</a> •
+  <a href="https://try-auroraview.github.io/zh/">官网</a> •
+  <a href="https://try-auroraview.github.io/auroraview/zh/">中文文档站</a> •
+  <a href="https://try-auroraview.github.io/zh/ecosystem/">宿主支持矩阵</a> •
+  <a href="https://try-auroraview.github.io/llms.txt">llms.txt</a> •
   <a href="./examples/">示例代码</a> •
   <a href="./assets/brand/BRAND.md">品牌规范</a>
 </p>
@@ -709,11 +710,21 @@ strategy = "standalone"  # standalone | embedded | portable | pyoxidizer
 
 ---
 
+## 生态仓库
+
+- **核心与 SDK**：[`auroraview`](https://github.com/try-auroraview/auroraview) · [`auroraview-web-sdk`](https://github.com/try-auroraview/auroraview-web-sdk) · [`auroraview-cli`](https://github.com/try-auroraview/auroraview-cli) · [`auroraview-offscreen`](https://github.com/try-auroraview/auroraview-offscreen)
+- **AI 与 Agent 技术栈**：[`auroraview-mcp`](https://github.com/try-auroraview/auroraview-mcp) · [`auroraview-ai`](https://github.com/try-auroraview/auroraview-ai) · [`auroraview-agent-ui`](https://github.com/try-auroraview/auroraview-agent-ui)
+- **宿主适配器**：[`auroraview-maya`](https://github.com/try-auroraview/auroraview-maya) · [`auroraview-houdini`](https://github.com/try-auroraview/auroraview-houdini) · [`auroraview-3dsmax`](https://github.com/try-auroraview/auroraview-3dsmax) · [`auroraview-nuke`](https://github.com/try-auroraview/auroraview-nuke) · [`auroraview-blender`](https://github.com/try-auroraview/auroraview-blender) · [`auroraview-unreal`](https://github.com/try-auroraview/auroraview-unreal) · [`auroraview-unity`](https://github.com/try-auroraview/auroraview-unity)
+- **示例与应用**：[`auroraview-gallery`](https://github.com/try-auroraview/auroraview-gallery) · [`auroraview-dcc-shelves`](https://github.com/try-auroraview/auroraview-dcc-shelves) · [`auroraview-maya-outliner`](https://github.com/try-auroraview/auroraview-maya-outliner) · [`pyblish-auroraview`](https://github.com/try-auroraview/pyblish-auroraview)
+- **官网与机器可读索引**：[`try-auroraview.github.io`](https://try-auroraview.github.io/zh/) · [`llms.txt`](https://try-auroraview.github.io/llms.txt)
+
+---
+
 ## 本地开发
 
 ### 环境要求
 
-- [`vx`](https://github.com/loonghao/vx)（统一工具与运行时管理器）
+- [`vx`](https://github.com/vx-org/vx)（统一工具与运行时管理器）
 - Git
 
 > 本项目统一使用 **`vx + justfile`** 编排本地开发与 CI 流程。
