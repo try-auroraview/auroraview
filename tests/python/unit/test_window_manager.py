@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import gc
 from unittest.mock import MagicMock
 
 
@@ -159,6 +160,25 @@ class TestWindowManager:
         unsubscribe()
         wm.register(MagicMock())
         # Should not increase after unsubscribe
+
+    def test_register_allows_gc_and_callback_reentry(self):
+        """Registration must not hold the lock while callbacks or GC run."""
+        from auroraview.core.window_manager import get_window_manager
+
+        wm = get_window_manager()
+        callback_count = []
+
+        def on_change():
+            gc.collect()
+            callback_count.append(wm.count())
+
+        wm.on_change(on_change)
+        wm.register(MagicMock())
+
+        assert callback_count == [1]
+
+        gc.collect()
+        assert wm.count() == 0
 
     def test_broadcast(self):
         """Test event broadcasting."""

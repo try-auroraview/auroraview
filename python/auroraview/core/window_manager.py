@@ -87,8 +87,8 @@ class WindowManager:
                 self._active_id = uid
 
             logger.info(f"Window registered: {uid} (total: {len(self._windows)})")
-            self._notify_change()
-            return uid
+        self._notify_change()
+        return uid
 
     def unregister(self, uid: str) -> bool:
         """Unregister a window by ID.
@@ -109,8 +109,8 @@ class WindowManager:
                 self._active_id = next(iter(self._windows.keys()), None)
 
             logger.info(f"Window unregistered: {uid} (remaining: {len(self._windows)})")
-            self._notify_change()
-            return True
+        self._notify_change()
+        return True
 
     def get(self, uid: str) -> Optional["WebView"]:
         """Get a window by ID.
@@ -149,8 +149,8 @@ class WindowManager:
 
             self._active_id = uid
             logger.debug(f"Active window set: {uid}")
-            self._notify_change()
-            return True
+        self._notify_change()
+        return True
 
     def get_all(self) -> List["WebView"]:
         """Get all registered windows."""
@@ -187,11 +187,13 @@ class WindowManager:
         Returns:
             A function to unregister the callback
         """
-        self._on_change_callbacks.append(callback)
+        with self._lock:
+            self._on_change_callbacks.append(callback)
 
         def unsubscribe():
-            if callback in self._on_change_callbacks:
-                self._on_change_callbacks.remove(callback)
+            with self._lock:
+                if callback in self._on_change_callbacks:
+                    self._on_change_callbacks.remove(callback)
 
         return unsubscribe
 
@@ -259,7 +261,10 @@ class WindowManager:
 
     def _notify_change(self) -> None:
         """Notify all change callbacks."""
-        for cb in self._on_change_callbacks:
+        with self._lock:
+            callbacks = list(self._on_change_callbacks)
+
+        for cb in callbacks:
             try:
                 cb()
             except Exception as e:
