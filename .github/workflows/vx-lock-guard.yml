@@ -49,9 +49,9 @@ jobs:
       # version: keep them in lockstep so the vx that generates vx.lock is the
       # vx that consumes it.
       - name: Setup vx
-        uses: loonghao/vx@vx-v0.9.33
+        uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
-          version: '0.9.33'
+          version: '0.9.40'
           # The action restores its cache under a shared prefix, so a cache entry
           # written by an older vx can satisfy the restore even with the version
           # pinned. install.sh skips the download when a vx binary is present, so

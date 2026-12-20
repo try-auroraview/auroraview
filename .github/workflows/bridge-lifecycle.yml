@@ -45,9 +45,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Set up vx helpers
-        uses: loonghao/vx@3bcef20521ac4836e5e56da55c09af90f320c564 # vx-v0.9.33
+        uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
-          version: '0.9.33'
+          version: '0.9.40'
           github-token: ${{ github.token }}
           tools: 'just uv'
           cache: 'false'

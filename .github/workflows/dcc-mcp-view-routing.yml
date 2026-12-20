@@ -36,9 +36,9 @@ jobs:
         python: ['3.7', '3.11']
     steps:
       - uses: actions/checkout@v7
-      - uses: loonghao/vx@6948178844826716e636b474ab322dd8dc115578
+      - uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
-          version: '0.9.35'
+          version: '0.9.40'
           tools: 'just uv'
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Run source contracts without optional Core or native dependencies
