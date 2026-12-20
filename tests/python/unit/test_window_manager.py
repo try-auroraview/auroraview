@@ -224,39 +224,53 @@ class TestWindowManager:
         assert wm.count() == 1
 
     def test_get_all_handles_cyclic_gc_reentry(self):
-        """get_all() must snapshot refs and avoid returning None or raising on GC."""
-        from auroraview.core.window_manager import get_window_manager
+        """get_all() and get_all_ids() must survive cyclic GC across allocation offsets."""
+        from auroraview.core.window_manager import WindowManager, get_window_manager
 
         class CyclicWindow:
             def __init__(self):
                 self.self_ref = self
 
-        wm = get_window_manager()
-        collected = []
-        original_on_gc = wm._on_window_gc
-
-        def tracking_on_gc(uid, ref):
-            collected.append(uid)
-            original_on_gc(uid, ref)
-
-        wm._on_window_gc = tracking_on_gc
-        live_window = MagicMock()
-        wm.register(live_window)
-
         orig_thresholds = gc.get_threshold()
         was_enabled = gc.isenabled()
-        gc.disable()
-        try:
-            for _ in range(10):
-                cyclic = CyclicWindow()
-                wm.register(cyclic)
-                del cyclic
+        collected_total = 0
 
-            assert collected == []
-            gc.set_threshold(1, 0, 0)
-            if was_enabled:
+        try:
+            for offset in range(0, 16):
+                WindowManager._instance = None
+                wm = get_window_manager()
+                collected = []
+                original_on_gc = wm._on_window_gc
+
+                def tracking_on_gc(uid, ref, _collected=collected, _orig=original_on_gc):
+                    _collected.append(uid)
+                    _orig(uid, ref)
+
+                wm._on_window_gc = tracking_on_gc
+                live_windows = [MagicMock() for _ in range(25)]
+                live_ids = [wm.register(w) for w in live_windows]
+
+                gc.disable()
+                for _ in range(3):
+                    cyclic = CyclicWindow()
+                    wm.register(cyclic)
+                    del cyclic
+
+                assert collected == []
+                c0 = gc.get_count()[0]
+                gc.set_threshold(max(1, c0 + offset), 1, 1)
                 gc.enable()
-            windows = wm.get_all()
+                windows = wm.get_all()
+                ids = wm.get_all_ids()
+                collected_total += len(collected)
+                gc.set_threshold(*orig_thresholds)
+
+                assert all(w is not None for w in windows)
+                assert all(w in windows for w in live_windows)
+                assert all(uid in ids for uid in live_ids)
+                del windows
+                gc.collect()
+                assert wm.count() == len(live_windows)
         finally:
             gc.set_threshold(*orig_thresholds)
             if was_enabled:
@@ -264,10 +278,7 @@ class TestWindowManager:
             else:
                 gc.disable()
 
-        assert len(collected) == 10
-        assert all(w is not None for w in windows)
-        assert live_window in windows
-        assert wm.count() == 1
+        assert collected_total > 0
 
     def test_on_window_gc_ignores_stale_ref(self):
         """Stale weakref GC callback must not remove a replacement window."""

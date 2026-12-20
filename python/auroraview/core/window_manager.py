@@ -158,10 +158,10 @@ class WindowManager:
     def get_all(self) -> List["WebView"]:
         """Get all registered windows."""
         with self._lock:
-            refs = tuple(self._windows.values())
+            snapshot = self._windows.copy()
 
         windows: List["WebView"] = []
-        for ref in refs:
+        for ref in snapshot.values():
             window = ref()
             if window is not None:
                 windows.append(window)
@@ -170,7 +170,8 @@ class WindowManager:
     def get_all_ids(self) -> List[str]:
         """Get all registered window IDs."""
         with self._lock:
-            return list(self._windows.keys())
+            snapshot = self._windows.copy()
+        return list(snapshot)
 
     def count(self) -> int:
         """Get the number of registered windows."""
