@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.22](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.21...auroraview-v0.5.22) (2026-12-20)
+
+
+### Features
+
+* expose host discovery and dispatch 3ds Max work on the Qt owner ([#578](https://github.com/try-auroraview/auroraview/issues/578)) ([5a7b910](https://github.com/try-auroraview/auroraview/commit/5a7b910d2a3972cc198a73e5cba4d60639322a34))
+
+
+### Bug Fixes
+
+* avoid WindowManager callback reentry deadlock ([#600](https://github.com/try-auroraview/auroraview/issues/600)) ([30d2d22](https://github.com/try-auroraview/auroraview/commit/30d2d220dcbacbeff5503321c4d17979ae330e28))
+
 ## [0.5.21](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.20...auroraview-v0.5.21) (2026-12-20)
 
 
