@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import weakref
-from threading import Lock
+from threading import Lock, RLock
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 from uuid import uuid4
 
@@ -56,7 +56,7 @@ class WindowManager:
         self._windows: Dict[str, weakref.ref] = {}
         self._active_id: Optional[str] = None
         self._on_change_callbacks: List[Callable[[], None]] = []
-        self._lock = Lock()
+        self._lock = RLock()
         logger.debug("WindowManager initialized")
 
     def register(self, window: "WebView", uid: Optional[str] = None) -> str:
@@ -81,7 +81,10 @@ class WindowManager:
                     return uid
                 logger.warning(f"Replacing existing window with uid: {uid}")
 
-            self._windows[uid] = weakref.ref(window, lambda _: self._on_window_gc(uid))
+            self._windows[uid] = weakref.ref(
+                window,
+                lambda dead_ref: self._on_window_gc(uid, dead_ref),
+            )
 
             if self._active_id is None:
                 self._active_id = uid
@@ -155,7 +158,14 @@ class WindowManager:
     def get_all(self) -> List["WebView"]:
         """Get all registered windows."""
         with self._lock:
-            return [ref() for ref in self._windows.values() if ref() is not None]
+            refs = tuple(self._windows.values())
+
+        windows: List["WebView"] = []
+        for ref in refs:
+            window = ref()
+            if window is not None:
+                windows.append(window)
+        return windows
 
     def get_all_ids(self) -> List[str]:
         """Get all registered window IDs."""
@@ -250,10 +260,10 @@ class WindowManager:
                 pass
         return None
 
-    def _on_window_gc(self, uid: str) -> None:
+    def _on_window_gc(self, uid: str, ref: weakref.ref) -> None:
         """Handle window being garbage collected."""
         with self._lock:
-            if uid in self._windows:
+            if self._windows.get(uid) is ref:
                 del self._windows[uid]
                 logger.debug(f"Window garbage collected: {uid}")
                 if self._active_id == uid:

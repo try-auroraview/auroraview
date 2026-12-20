@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import gc
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 
 class TestWindowManager:
@@ -179,6 +179,112 @@ class TestWindowManager:
 
         gc.collect()
         assert wm.count() == 0
+
+    def test_register_handles_cyclic_gc_under_lock(self):
+        """Cyclic GC firing _on_window_gc while holding the lock must not deadlock."""
+        from auroraview.core.window_manager import get_window_manager
+
+        class CyclicWindow:
+            def __init__(self):
+                self.self_ref = self
+
+        wm = get_window_manager()
+        collected = []
+        original_on_gc = wm._on_window_gc
+
+        def tracking_on_gc(uid, ref):
+            collected.append(uid)
+            original_on_gc(uid, ref)
+
+        wm._on_window_gc = tracking_on_gc
+        live_window = MagicMock()
+        orig_thresholds = gc.get_threshold()
+        was_enabled = gc.isenabled()
+        gc.disable()
+        try:
+            stale_window = CyclicWindow()
+            stale_uid = wm.register(stale_window)
+            del stale_window
+
+            assert collected == []
+            gc.set_threshold(1, 0, 0)
+            with patch(
+                "auroraview.core.window_manager.uuid4",
+                side_effect=lambda: (gc.collect(), MagicMock(hex="deadbeef0000"))[1],
+            ):
+                live_uid = wm.register(live_window)
+        finally:
+            gc.set_threshold(*orig_thresholds)
+            if was_enabled:
+                gc.enable()
+
+        assert stale_uid in collected
+        assert wm.get(stale_uid) is None
+        assert wm.get(live_uid) is live_window
+        assert wm.count() == 1
+
+    def test_get_all_handles_cyclic_gc_reentry(self):
+        """get_all() must snapshot refs and avoid returning None or raising on GC."""
+        from auroraview.core.window_manager import get_window_manager
+
+        class CyclicWindow:
+            def __init__(self):
+                self.self_ref = self
+
+        wm = get_window_manager()
+        collected = []
+        original_on_gc = wm._on_window_gc
+
+        def tracking_on_gc(uid, ref):
+            collected.append(uid)
+            original_on_gc(uid, ref)
+
+        wm._on_window_gc = tracking_on_gc
+        live_window = MagicMock()
+        wm.register(live_window)
+
+        orig_thresholds = gc.get_threshold()
+        was_enabled = gc.isenabled()
+        gc.disable()
+        try:
+            for _ in range(10):
+                cyclic = CyclicWindow()
+                wm.register(cyclic)
+                del cyclic
+
+            assert collected == []
+            gc.set_threshold(1, 0, 0)
+            if was_enabled:
+                gc.enable()
+            windows = wm.get_all()
+        finally:
+            gc.set_threshold(*orig_thresholds)
+            if was_enabled:
+                gc.enable()
+            else:
+                gc.disable()
+
+        assert len(collected) == 10
+        assert all(w is not None for w in windows)
+        assert live_window in windows
+        assert wm.count() == 1
+
+    def test_on_window_gc_ignores_stale_ref(self):
+        """Stale weakref GC callback must not remove a replacement window."""
+        from auroraview.core.window_manager import get_window_manager
+
+        wm = get_window_manager()
+        wv1 = MagicMock()
+        wv2 = MagicMock()
+
+        wm.register(wv1, uid="shared")
+        old_ref = wm._windows["shared"]
+        wm.register(wv2, uid="shared")
+
+        wm._on_window_gc("shared", old_ref)
+
+        assert wm.get("shared") is wv2
+        assert wm.count() == 1
 
     def test_broadcast(self):
         """Test event broadcasting."""
