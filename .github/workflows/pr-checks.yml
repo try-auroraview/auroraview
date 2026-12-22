@@ -511,8 +511,6 @@ jobs:
             target: x64
             artifact-name: wheels-windows-x64
             maturin-args: '--release --out dist --find-interpreter --features python-bindings,ext-module,abi3-py38,win-webview2'
-            # Note: --sdist removed to avoid 100MB PyPI limit in releases
-            maturin-args: '--release --out dist --find-interpreter --features python-bindings,ext-module,abi3-py38'
     steps:
       - uses: actions/checkout@v7
 
