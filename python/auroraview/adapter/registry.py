@@ -1,9 +1,7 @@
 # -*- coding: utf-8 -*-
 """Priority registry shared by the host-adapter and render-backend contracts.
 
-This is a thin generalisation of
-``auroraview.utils.thread_dispatcher.registry``. The mechanics are deliberately
-identical so there is **one** extension idiom in AuroraView, not two:
+Hosts, dispatchers and render backends share ordered metadata snapshots.
 
 * candidates carry an ``int`` priority, highest first
 * candidates may be given as a ``"module:ClassName"`` string and are imported
@@ -20,7 +18,8 @@ from __future__ import annotations
 
 import importlib
 import logging
-from typing import Any, Callable, List, Optional, Tuple, Type, TypeVar, Union
+from threading import RLock
+from typing import Any, Callable, List, NamedTuple, Optional, Type, TypeVar, Union
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +28,19 @@ T = TypeVar("T")
 #: A candidate spec: either a class/factory, or a ``"module:ClassName"`` string.
 Spec = Union[Callable[[], Any], Type[Any], str]
 
-__all__ = ["Registry", "Selection", "load_spec"]
+__all__ = ["Registry", "RegistryEntry", "Selection", "load_spec"]
+
+# Paired registrations share the same lock as individual metadata operations.
+# Importing, constructing and probing candidates happen outside this lock.
+REGISTRY_LOCK = RLock()
+
+
+class RegistryEntry(NamedTuple):
+    """A detached, unpackable registration. Specs remain unresolved."""
+
+    priority: int
+    spec: Spec
+    name: str
 
 
 def load_spec(spec: Spec, base: Optional[Type[Any]] = None) -> Optional[Any]:
@@ -119,7 +130,7 @@ class Registry(object):
     def __init__(self, base: Optional[Type[Any]] = None, kind: str = "candidate") -> None:
         self._base = base
         self._kind = kind
-        self._entries: List[Tuple[int, Spec, str]] = []
+        self._entries: List[RegistryEntry] = []
 
     # ------------------------------------------------------------- registration
 
@@ -133,54 +144,63 @@ class Registry(object):
             name: Display name; defaults to the class name with a trailing
                 ``Backend``/``Adapter`` suffix stripped.
         """
+        if not isinstance(priority, int):
+            raise TypeError("Registration priority must be an integer")
         display = name or self._spec_name(spec)
-        # A name identifies a slot. Registering the same name twice replaces the
-        # previous entry rather than appending a duplicate: two entries sharing a
-        # name would make `unregister` ambiguous (it removes the first match
-        # only) and would let a stale candidate shadow a live one.
-        for index, (_priority, existing, existing_name) in enumerate(self._entries):
-            if existing_name == display or existing is spec or existing == spec:
-                self._entries[index] = (priority, spec, display)
-                self._sort()
-                return
-        self._entries.append((priority, spec, display))
-        self._sort()
+        entry = RegistryEntry(priority, spec, display)
+        with REGISTRY_LOCK:
+            # Never invoke a third-party callable's __eq__ to compare registrations.
+            for index, existing in enumerate(self._entries):
+                if (
+                    existing.name == display
+                    or existing.spec is spec
+                    or (
+                        isinstance(spec, str)
+                        and isinstance(existing.spec, str)
+                        and existing.spec == spec
+                    )
+                ):
+                    self._entries[index] = entry
+                    break
+            else:
+                self._entries.append(entry)
+            self._sort()
 
     def unregister(self, name: str) -> bool:
-        """Remove a candidate by name. Returns whether it was present."""
-        for index, (_priority, _spec, display) in enumerate(self._entries):
-            if display == name:
-                self._entries.pop(index)
-                return True
-        return False
+        """Remove a candidate by name."""
+        with REGISTRY_LOCK:
+            for index, entry in enumerate(self._entries):
+                if entry.name == name:
+                    self._entries.pop(index)
+                    return True
+            return False
 
     def clear(self) -> None:
-        """Remove every candidate."""
-        self._entries = []
-
-    # ------------------------------------------------------------------ reading
+        with REGISTRY_LOCK:
+            self._entries.clear()
 
     @property
-    def entries(self) -> List[Tuple[int, Spec, str]]:
-        """``(priority, spec, name)`` tuples in priority order."""
-        return list(self._entries)
+    def entries(self) -> List[RegistryEntry]:
+        """Copy the ordered registrations without constructing any candidate."""
+        with REGISTRY_LOCK:
+            return list(self._entries)
+
+    def get_entry(self, name: str) -> Optional[RegistryEntry]:
+        return next((entry for entry in self.entries if entry.name == name), None)
 
     def names(self) -> List[str]:
-        """Registered names in priority order."""
-        return [name for _priority, _spec, name in self._entries]
+        return [entry.name for entry in self.entries]
 
     def __len__(self) -> int:
-        return len(self._entries)
+        return len(self.entries)
 
     def __bool__(self) -> bool:
-        return bool(self._entries)
+        return bool(self.entries)
 
     def build(self, name: str) -> Optional[Any]:
         """Instantiate a candidate by name, bypassing availability checks."""
-        for _priority, spec, display in self._entries:
-            if display == name:
-                return self._instantiate(spec, display)
-        return None
+        entry = self.get_entry(name)
+        return self._instantiate(entry.spec, entry.name) if entry is not None else None
 
     # ---------------------------------------------------------------- selection
 
@@ -201,6 +221,7 @@ class Registry(object):
         infrastructure, and one broken third-party adapter must not take down
         host detection for everyone.
         """
+        entries = self.entries
         warnings: List[str] = []
         probed_name: Optional[str] = None
 
@@ -216,7 +237,7 @@ class Registry(object):
             requested = env_override.strip().lower()
             if requested:
                 match = None
-                for _priority, spec, display in self._entries:
+                for _priority, spec, display in entries:
                     if display.lower() == requested:
                         match = (spec, display)
                         break
@@ -240,7 +261,7 @@ class Registry(object):
 
         # The override candidate was already built and probed above; the
         # priority pass must not build it a second time.
-        for _priority, spec, display in self._entries:
+        for _priority, spec, display in entries:
             if display == probed_name:
                 continue
             value = self._instantiate(spec, display)

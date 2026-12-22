@@ -22,7 +22,7 @@ import 'scripts/ci/native-bindings.just'
 
 windows_rust_target := "x86_64-pc-windows-msvc"
 rust_msrv := "1.95.0"
-host_test_python := env_var_or_default("AURORAVIEW_TEST_PYTHON", "python")
+host_test_python := env_var_or_default("AURORAVIEW_TEST_PYTHON", "3.11")
 
 # Source-only host and RPC contracts; no Qt application or native wheel.
 test-host-runtime:
@@ -2416,7 +2416,7 @@ pack-tool *ARGS:
 
 # Registration contract uses no DCC SDK or native WebView.
 test-host-registration:
-    vx uv run --no-project --with pytest --with pytest-timeout --with pytest-asyncio python -m pytest tests/python/unit/test_dispatcher_registration.py tests/python/unit/test_adapter_contract.py tests/python/unit/test_host_discovery.py tests/test_thread_dispatcher.py -o addopts="" -q
+    vx uv run --no-project --with pytest --with pytest-timeout --with pytest-asyncio python -m pytest tests/python/unit/test_host_packages.py tests/python/unit/test_dispatcher_registration.py tests/python/unit/test_adapter_contract.py tests/python/unit/test_host_discovery.py tests/test_thread_dispatcher.py -o addopts="" -q
 
 verify-standalone-client EXE:
     vx python scripts/check_standalone_client.py "{{EXE}}"

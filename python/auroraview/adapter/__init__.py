@@ -108,6 +108,7 @@ from .capability import (
     CapabilitySupport,
     Feature,
 )
+from .defaults import DCC_HOSTS, AdapterPriority
 from .discovery import ENTRY_POINT_GROUP, discover_hosts, host_id, host_slot
 from .hosts import (
     BlenderHostAdapter,
@@ -117,10 +118,18 @@ from .hosts import (
     MayaHostAdapter,
     NukeHostAdapter,
     PowerPointHostAdapter,
+    QtHostAdapterMixin,
     StandaloneHostAdapter,
     UnrealHostAdapter,
 )
-from .registry import Registry, Selection, load_spec
+from .packages import (
+    HostRegistration,
+    RegistrationConflict,
+    get_dispatcher_registry,
+    get_host_package,
+    register_host_package,
+)
+from .registry import REGISTRY_LOCK, Registry, RegistryEntry, Selection, load_spec
 
 __all__ = [
     # capability
@@ -140,6 +149,12 @@ __all__ = [
     "HostError",
     "HostInfo",
     "HostRegistry",
+    "RegistryEntry",
+    "HostRegistration",
+    "RegistrationConflict",
+    "get_dispatcher_registry",
+    "register_host_package",
+    "get_host_package",
     "AdapterPriority",
     "ENV_HOST",
     "ENTRY_POINT_GROUP",
@@ -152,6 +167,7 @@ __all__ = [
     "current_host",
     # built-in host adapters
     "DispatcherBackedHostAdapter",
+    "QtHostAdapterMixin",
     "StandaloneHostAdapter",
     "MayaHostAdapter",
     "HoudiniHostAdapter",
@@ -177,30 +193,6 @@ __all__ = [
 
 #: Environment variable used to pin a host adapter.
 ENV_HOST = "AURORAVIEW_HOST"
-
-
-class AdapterPriority(object):
-    """Priority constants for host adapters.
-
-    Higher priority adapters are probed first. DCC hosts outrank generic
-    adapters; the standalone adapter is always last so discovery always
-    terminates.
-
-    These mirror :class:`auroraview.utils.thread_dispatcher.DispatcherPriority`
-    so the two registries read the same way.
-    """
-
-    MAYA = 200
-    HOUDINI = 190
-    NUKE = 180
-    BLENDER = 170
-    MAX = 160
-    UNREAL = 150
-    #: Adapters at or above this are considered DCC hosts.
-    DCC_THRESHOLD = 150
-    #: Hosts with no Python dispatch backend yet (PowerPoint, Unity).
-    NON_PYTHON = 100
-    STANDALONE = 0
 
 
 #: Spec accepted by :func:`register_host_adapter`.
@@ -239,22 +231,26 @@ class HostRegistry(object):
 
     def clear(self) -> None:
         """Remove every adapter."""
-        self._registry.clear()
-        self._builtins_registered = False
+        with REGISTRY_LOCK:
+            self._registry.clear()
+            self._builtins_registered = False
 
     def names(self) -> List[str]:
         """Registered adapter names in priority order."""
         return self._registry.names()
 
-    def get_entry(self, name: str) -> Optional[Tuple[int, HostSpec, str]]:
+    def entries(self) -> Tuple[RegistryEntry, ...]:
+        """Return ordered metadata without loading plugins or calling detect()."""
+        return tuple(self._registry.entries)
+
+    def get_entry(self, name: str) -> Optional[RegistryEntry]:
         """Read one registered (priority, spec, name) without constructing or detecting a host.
 
         An optional integration can use the returned immutable tuple to restore
         a displaced adapter on unload. Check the current spec again before
         restoring it so a later registration keeps ownership.
         """
-        slot = host_slot(name)
-        return next((entry for entry in self._registry.entries if entry[2] == slot), None)
+        return self._registry.get_entry(host_slot(name))
 
     def __len__(self) -> int:
         return len(self._registry)
@@ -262,7 +258,7 @@ class HostRegistry(object):
     def load_entry_points(self) -> List[str]:
         """Add external adapters lazily. Existing registrations take precedence."""
         specs, errors = discover_hosts()
-        entries = self._registry.entries
+        entries = self.entries()
         names = {name.lower(): spec for _, spec, name in entries}
         for name, spec in specs:
             if name in names:
@@ -278,7 +274,7 @@ class HostRegistry(object):
     def catalog(self, name: Optional[str] = None, *, probe: bool = False) -> List[dict]:
         """Describe registered hosts. A filter never probes another host."""
         result = []
-        for priority, spec, slot in self._registry.entries:
+        for priority, spec, slot in self.entries():
             if name is not None and host_slot(name).strip().lower() != slot.lower():
                 continue
             item = {
@@ -309,7 +305,7 @@ class HostRegistry(object):
     def list(self) -> List[Tuple[int, str, bool]]:
         """``(priority, name, detected)`` for every adapter, highest first."""
         result: List[Tuple[int, str, bool]] = []
-        for priority, _spec, name in self._registry.entries:
+        for priority, _spec, name in self.entries():
             result.append((priority, name, self._probe(name) == "detected"))
         return result
 
@@ -330,30 +326,21 @@ class HostRegistry(object):
 
     def register_builtins(self) -> None:
         """Register the built-in host adapters. Idempotent."""
-        if self._builtins_registered:
-            return
-        self._builtins_registered = True
-        self.register(MayaHostAdapter, priority=AdapterPriority.MAYA)
-        self.register(HoudiniHostAdapter, priority=AdapterPriority.HOUDINI)
-        self.register(NukeHostAdapter, priority=AdapterPriority.NUKE)
-        self.register(BlenderHostAdapter, priority=AdapterPriority.BLENDER)
-        self.register(MaxHostAdapter, priority=AdapterPriority.MAX)
-        self.register(UnrealHostAdapter, priority=AdapterPriority.UNREAL)
-        self.register(PowerPointHostAdapter, priority=AdapterPriority.NON_PYTHON)
-        self.register(StandaloneHostAdapter, priority=AdapterPriority.STANDALONE)
+        with REGISTRY_LOCK:
+            if self._builtins_registered:
+                return
+            for host, _, priority in DCC_HOSTS:
+                self.register(host, priority=priority)
+            self.register(PowerPointHostAdapter, priority=AdapterPriority.NON_PYTHON)
+            self.register(StandaloneHostAdapter, priority=AdapterPriority.STANDALONE)
+            self._builtins_registered = True
 
 
-_BUILTINS_REGISTERED = False
-_HOST_REGISTRY: Optional[HostRegistry] = None
+_HOST_REGISTRY = HostRegistry()
 
 
 def get_host_registry() -> HostRegistry:
-    """Return the process-wide host registry, registering built-ins on first use."""
-    global _HOST_REGISTRY, _BUILTINS_REGISTERED
-
-    if _HOST_REGISTRY is None:
-        _HOST_REGISTRY = HostRegistry()
-
+    """Return the process-wide registry with lazy built-in host descriptors."""
     _HOST_REGISTRY.register_builtins()
     return _HOST_REGISTRY
 

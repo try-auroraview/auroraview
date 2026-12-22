@@ -3,8 +3,8 @@ name: PR Checks
 # This workflow runs comprehensive checks on PRs to ensure quality before merging.
 # Optimized with path-based filtering to run only necessary checks based on changed files.
 #
-# macos-15 is the standard ARM64 image. Pin the OS to avoid latest-image
-# migration and preserve the complete native test matrix.
+# macOS packaging runs in the Release workflow. Keep the required PR matrix
+# independent of hosted macOS runner capacity.
 #
 # Package Isolation Strategy (2025-12):
 # - Each package (Rust crates, SDK, MCP, Gallery, Docs) has its own CI workflow
@@ -403,7 +403,9 @@ jobs:
       - name: Install system dependencies
         if: needs.path-filter.outputs.needs_rust_checks == 'true'
         run: |
-          sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libgtk-3-dev libglib2.0-dev libxdo-dev pkg-config
+          bash scripts/ci/configure_apt.sh
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libgtk-3-dev libglib2.0-dev libxdo-dev pkg-config
 
       - name: Build frontend assets (required by auroraview-assets)
         if: needs.path-filter.outputs.needs_rust_checks == 'true'
@@ -491,8 +493,7 @@ jobs:
   pre-build:
     name: Pre-build Wheel (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # Cold universal2 builds compile ARM64 and x86_64 before installation checks.
-    timeout-minutes: ${{ matrix.os == 'macos-15' && 50 || 25 }}
+    timeout-minutes: 25
     needs: [path-filter, sdk-build]
     if: |
       always() &&
@@ -510,11 +511,6 @@ jobs:
             target: x64
             artifact-name: wheels-windows-x64
             maturin-args: '--release --out dist --find-interpreter --features python-bindings,ext-module,abi3-py38,win-webview2'
-          - os: macos-15
-            target: universal2-apple-darwin
-            artifact-name: wheels-macos-universal2-apple-darwin
-            # Note: --sdist removed to avoid 100MB PyPI limit in releases
-            maturin-args: '--release --out dist --find-interpreter --features python-bindings,ext-module,abi3-py38'
     steps:
       - uses: actions/checkout@v7
 
@@ -791,7 +787,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]
+        # macOS wheels are validated by Release on the macOS runner. Hosted
+        # macOS capacity is not a required PR gate.
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13"]
         exclude:
           # Reduce matrix size - test edge versions on all platforms, middle versions on Linux only
@@ -799,17 +797,11 @@ jobs:
             python-version: "3.9"
           - os: windows-latest
             python-version: "3.10"
-          - os: macos-15
-            python-version: "3.9"
-          - os: macos-15
-            python-version: "3.10"
         include:
           - os: ubuntu-latest
             artifact-name: wheels-linux-x86_64
           - os: windows-latest
             artifact-name: wheels-windows-x64
-          - os: macos-15
-            artifact-name: wheels-macos-universal2-apple-darwin
     steps:
       - uses: actions/checkout@v7
 
@@ -910,8 +902,6 @@ jobs:
             artifact-name: wheels-linux-x86_64
           - os: windows-latest
             artifact-name: wheels-windows-x64
-          - os: macos-15
-            artifact-name: wheels-macos-universal2-apple-darwin
     steps:
       - uses: actions/checkout@v7
 
@@ -1054,10 +1044,6 @@ jobs:
             target: x86_64-pc-windows-msvc
             artifact-name: cli-windows-x64
             exe-name: auroraview-cli.exe
-          - os: macos-15
-            target: aarch64-apple-darwin
-            artifact-name: cli-macos-arm64
-            exe-name: auroraview-cli
     steps:
       - uses: actions/checkout@v7
 
@@ -1313,12 +1299,6 @@ jobs:
             exe-name: auroraview-cli
             wheel-artifact: wheels-linux-x86_64
             cli-artifact: cli-linux-x86_64
-          - os: macos-15
-            target: aarch64-apple-darwin
-            exe-ext: ''
-            exe-name: auroraview-cli
-            wheel-artifact: wheels-macos-universal2-apple-darwin
-            cli-artifact: cli-macos-arm64
     steps:
       - uses: actions/checkout@v7
 
@@ -1595,8 +1575,8 @@ jobs:
               echo "- ✅ $job" >> $GITHUB_STEP_SUMMARY
             elif [ "$result" = "skipped" ]; then
               echo "- ⏭️ $job (skipped - not needed)" >> $GITHUB_STEP_SUMMARY
-            elif [ "$result" = "cancelled" ]; then
-              echo "- ⚪ $job (cancelled)" >> $GITHUB_STEP_SUMMARY
+            elif [ "$result" = "cancelled" ] || [ "$result" = "abandoned" ]; then
+              echo "- ⚪ $job ($result)" >> $GITHUB_STEP_SUMMARY
             else
               echo "- ❌ $job ($result)" >> $GITHUB_STEP_SUMMARY
               # Only fail if the job was supposed to run (not skipped)
@@ -1631,3 +1611,5 @@ jobs:
 
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "✅ **PR is ready for merge!**" >> $GITHUB_STEP_SUMMARY
+
+
