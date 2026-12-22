@@ -742,8 +742,8 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Uploaded to GitHub Release" >> $GITHUB_STEP_SUMMARY
           echo "- Wheels (Windows x64, macOS universal2, Linux x86_64)" >> $GITHUB_STEP_SUMMARY
-          echo "- CLI binaries (x64 and ARM64)" >> $GITHUB_STEP_SUMMARY
-          echo "- Gallery binaries (x64 and ARM64)" >> $GITHUB_STEP_SUMMARY
+          echo "- CLI binaries (Windows, macOS Intel, and Linux x64)" >> $GITHUB_STEP_SUMMARY
+          echo "- Gallery binaries (Windows, macOS Intel, and Linux x64)" >> $GITHUB_STEP_SUMMARY
           echo "- Portable WebView2 runtime with setup/fix scripts (Windows x64)" >> $GITHUB_STEP_SUMMARY
           echo "- Source distribution (sdist)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
