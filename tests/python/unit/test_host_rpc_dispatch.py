@@ -126,7 +126,7 @@ def test_bind_api_uses_same_dispatcher(queued_view):
     assert sorted(view._core.methods["host"]) == ["count", "echo"]
 
 
-def test_dcc_mode_uses_existing_deferred_dispatcher(monkeypatch):
+def test_dcc_mode_uses_existing_deferred_dispatcher(isolated_dispatcher):
     from auroraview.utils.thread_dispatcher import registry
     from auroraview.utils.thread_dispatcher.base import ThreadDispatcherBackend
 
@@ -142,7 +142,7 @@ def test_dcc_mode_uses_existing_deferred_dispatcher(monkeypatch):
         def run_sync(self, func, *args, **kwargs):
             pytest.fail("RPC must not use blocking host dispatch")
 
-    monkeypatch.setattr(registry, "_cached_backend", HostBackend())
+    registry.register_dispatcher_backend(HostBackend, priority=500)
     view = HostView(dcc_mode=True)
     view.bind_call("host.answer", lambda: 42)
     view._core.receive("host.answer", {"id": "answer"})
@@ -161,7 +161,7 @@ def test_dcc_mode_rejects_unsafe_fallback(isolated_dispatcher):
     assert "set_call_dispatcher" in view.results[0]["error"]["message"]
 
 
-def test_dcc_dispatcher_cannot_silently_run_on_foreign_thread(monkeypatch):
+def test_dcc_dispatcher_cannot_silently_run_on_foreign_thread(isolated_dispatcher):
     from auroraview.utils.thread_dispatcher import registry
     from auroraview.utils.thread_dispatcher.base import ThreadDispatcherBackend
 
@@ -175,7 +175,7 @@ def test_dcc_dispatcher_cannot_silently_run_on_foreign_thread(monkeypatch):
         def run_sync(self, func, *args, **kwargs):
             pytest.fail("RPC must not use blocking host dispatch")
 
-    monkeypatch.setattr(registry, "_cached_backend", BrokenHostBackend())
+    registry.register_dispatcher_backend(BrokenHostBackend, priority=500)
     view = HostView(dcc_mode=True)
     calls = []
     view.bind_call("host.mutate", lambda: calls.append(True))

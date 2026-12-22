@@ -16,7 +16,7 @@ from auroraview.adapter import HostRegistry, StandaloneHostAdapter, discovery
 def registry(monkeypatch):
     isolated = HostRegistry()
     isolated.register_builtins()
-    monkeypatch.setattr(adapter, "_HOST_REGISTRY", isolated)
+    monkeypatch.setattr(adapter, "get_host_registry", lambda: isolated)
     return isolated
 
 
@@ -35,7 +35,7 @@ def test_inventory_never_builds_candidates_or_scans_plugins(registry, monkeypatc
     def forbidden(*args):
         pytest.fail("unexpected discovery")
 
-    monkeypatch.setattr(registry._registry, "build", forbidden)
+    registry.register(forbidden, name="unprobed")
     monkeypatch.setattr(discovery, "_entries", forbidden)
     assert _host_cli.run([]) == 0
     report = json.loads(capsys.readouterr().out)

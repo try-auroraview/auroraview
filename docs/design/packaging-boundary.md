@@ -64,6 +64,8 @@ backend. GUI use requires the platform WebView runtime (WebView2 on Windows).
 
 ## DCC registration
 
+Use [paired registration](host-discovery.md#register-and-inspect-a-host-package)
+when a package supplies both a host and a dispatcher. For a single dispatcher,
 `register_dispatcher_backend(..., name="Maya")` installs lazy builtins and replaces
 that named slot without probing availability or importing a host SDK. Repeated
 registration is idempotent, invalidates the selected backend cache, and preserves
