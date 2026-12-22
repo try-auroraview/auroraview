@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.24](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.23...auroraview-v0.5.24) (2026-12-22)
+
+
+### Features
+
+* unify host and dispatcher registration and lookup ([#603](https://github.com/try-auroraview/auroraview/issues/603)) ([086e0ac](https://github.com/try-auroraview/auroraview/commit/086e0acf5149bf9f4da1f5704b5c55fd1bbb7947))
+
 ## [0.5.23](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.22...auroraview-v0.5.23) (2026-12-20)
 
 
