@@ -36,11 +36,6 @@ jobs:
             target: x86_64-pc-windows-msvc
             artifact: auroraview-cli.exe
             archive: auroraview-cli-windows-x64.zip
-          # macOS Universal (build both archs on ARM runner)
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            artifact: auroraview-cli
-            archive: auroraview-cli-macos-arm64.tar.gz
           # macOS Intel (cross-compile on ARM runner)
           - os: macos-latest
             target: x86_64-apple-darwin
