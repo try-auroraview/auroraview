@@ -1597,8 +1597,8 @@ jobs:
               echo "- ✅ $job" >> $GITHUB_STEP_SUMMARY
             elif [ "$result" = "skipped" ]; then
               echo "- ⏭️ $job (skipped - not needed)" >> $GITHUB_STEP_SUMMARY
-            elif [ "$result" = "cancelled" ]; then
-              echo "- ⚪ $job (cancelled)" >> $GITHUB_STEP_SUMMARY
+            elif [ "$result" = "cancelled" ] || [ "$result" = "abandoned" ]; then
+              echo "- ⚪ $job ($result)" >> $GITHUB_STEP_SUMMARY
             else
               echo "- ❌ $job ($result)" >> $GITHUB_STEP_SUMMARY
               # Only fail if the job was supposed to run (not skipped)
@@ -1633,3 +1633,4 @@ jobs:
 
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "✅ **PR is ready for merge!**" >> $GITHUB_STEP_SUMMARY
+
