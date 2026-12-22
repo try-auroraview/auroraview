@@ -493,8 +493,7 @@ jobs:
   pre-build:
     name: Pre-build Wheel (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # Cold universal2 builds compile ARM64 and x86_64 before installation checks.
-    timeout-minutes: ${{ matrix.os == 'macos-15' && 50 || 25 }}
+    timeout-minutes: 25
     needs: [path-filter, sdk-build]
     if: |
       always() &&
@@ -512,9 +511,6 @@ jobs:
             target: x64
             artifact-name: wheels-windows-x64
             maturin-args: '--release --out dist --find-interpreter --features python-bindings,ext-module,abi3-py38,win-webview2'
-          - os: macos-15
-            target: universal2-apple-darwin
-            artifact-name: wheels-macos-universal2-apple-darwin
             # Note: --sdist removed to avoid 100MB PyPI limit in releases
             maturin-args: '--release --out dist --find-interpreter --features python-bindings,ext-module,abi3-py38'
     steps:
