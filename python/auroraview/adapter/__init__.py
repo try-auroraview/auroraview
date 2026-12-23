@@ -78,7 +78,8 @@ gracefully.
 from __future__ import annotations
 
 import os
-from typing import Any, Callable, List, Optional, Tuple, Type, Union
+from contextlib import contextmanager
+from typing import Any, Callable, Iterator, List, Optional, Tuple, Type, Union
 
 from .backends import (
     ENV_BACKEND,
@@ -212,6 +213,17 @@ class HostRegistry(object):
     def __init__(self) -> None:
         self._registry: Registry = Registry(base=HostAdapter, kind="host adapter")
         self._builtins_registered = False
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """Group metadata writes under the registry lock. Do not probe hosts here."""
+        with self._registry.transaction():
+            initialized = self._builtins_registered
+            try:
+                yield
+            except BaseException:
+                self._builtins_registered = initialized
+                raise
 
     def register(self, adapter: "HostSpec", priority: int = 0, name: str = "") -> None:
         """Register an adapter class, factory, or ``"module:ClassName"`` spec.

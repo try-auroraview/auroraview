@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import os
-from typing import List, Optional, Tuple, Type, Union
+from contextlib import contextmanager
+from typing import Iterator, List, Optional, Tuple, Type, Union
 
 from ...adapter.defaults import DCC_HOSTS, AdapterPriority
 from ...adapter.registry import REGISTRY_LOCK, Registry, RegistryEntry
@@ -36,6 +37,17 @@ class DispatcherRegistry:
         self._cached: Optional[ThreadDispatcherBackend] = None
         self._revision = 0
         self._initialized = False
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """Keep selection state consistent with the committed registrations."""
+        with self._registry.transaction():
+            cached, revision, initialized = self._cached, self._revision, self._initialized
+            try:
+                yield
+            except BaseException:
+                self._cached, self._revision, self._initialized = cached, revision, initialized
+                raise
 
     def register_builtins(self) -> None:
         """Populate lazy specs only. No SDK or Qt imports."""
