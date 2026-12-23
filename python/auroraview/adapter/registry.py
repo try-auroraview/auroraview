@@ -18,8 +18,9 @@ from __future__ import annotations
 
 import importlib
 import logging
+from contextlib import contextmanager
 from threading import RLock
-from typing import Any, Callable, List, NamedTuple, Optional, Type, TypeVar, Union
+from typing import Any, Callable, Iterator, List, NamedTuple, Optional, Type, TypeVar, Union
 
 logger = logging.getLogger(__name__)
 
@@ -133,6 +134,18 @@ class Registry(object):
         self._entries: List[RegistryEntry] = []
 
     # ------------------------------------------------------------- registration
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """Roll back metadata writes without sorting or resolving specs again."""
+        with REGISTRY_LOCK:
+            before = self._entries.copy()
+            try:
+                yield
+            except BaseException:
+                # A failed comparison can leave even unrelated entries out of order.
+                self._entries = before
+                raise
 
     def register(self, spec: Spec, priority: int = 0, name: str = "") -> None:
         """Register a candidate.

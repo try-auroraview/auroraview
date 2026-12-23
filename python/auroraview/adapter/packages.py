@@ -95,7 +95,8 @@ def register_host_package(
 
     Existing DCC slots retain their standard priority. A new host ID creates
     two matching slots and defaults to DCC_THRESHOLD. No discovery or SDK
-    callbacks run during registration.
+    callbacks run during registration. If either write fails, both registries
+    and the previously selected dispatcher are restored.
     """
     from . import get_host_registry
 
@@ -115,16 +116,10 @@ def register_host_package(
         backend = backends.get_entry(name)
         if previous and previous.spec is host and backend and backend.spec is dispatcher:
             return HostRegistration(host_id(slot), previous, backend)
-        hosts.register(host, priority=rank, name=slot)
-        try:
+        with hosts.transaction(), backends.transaction():
+            hosts.register(host, priority=rank, name=slot)
             backends.register(dispatcher, priority=rank, name=name)
-        except Exception:
-            if previous is None:
-                hosts.unregister(slot)
-            else:
-                hosts.register(previous.spec, priority=previous.priority, name=slot)
-            raise
-        return HostRegistration(host_id(slot), hosts.get_entry(slot), backends.get_entry(name))
+            return HostRegistration(host_id(slot), hosts.get_entry(slot), backends.get_entry(name))
 
 
 def _validate(host, dispatcher, priority):

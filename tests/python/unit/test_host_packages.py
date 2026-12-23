@@ -175,43 +175,125 @@ def test_invalid_pair_cannot_install_one_side(isolated):
 
 
 @pytest.mark.parametrize("name", ["nuke", "studio"])
-def test_failure_writing_dispatcher_restores_host(isolated, monkeypatch, name):
+@pytest.mark.parametrize("side", ["host", "dispatcher"])
+@pytest.mark.parametrize("phase", ["before", "sort", "after"])
+def test_failed_activation_restores_pair_and_cache(isolated, monkeypatch, name, side, phase):
     hosts, dispatchers = isolated
     host = type("External", (ExampleHost,), {"id": name})
+    target = hosts if side == "host" else dispatchers
+    error = RuntimeError("registration failed")
+
+    class Rank(int):
+        armed = False
+
+        def __lt__(self, other):
+            if self.armed:
+                raise error
+            return super().__lt__(other)
+
+        def __gt__(self, other):
+            if self.armed:
+                raise error
+            return super().__gt__(other)
+
+    class Cached(ExampleDispatcher):
+        pass
+
+    # Include a priority tie and a real comparison that can fail during sorting.
+    rank = Rank(180)
+    target.register("unloaded:Peer", priority=rank, name="peer")
+    target.register("unloaded:Other", priority=180, name="other")
+    dispatchers.register(Cached, priority=310, name="cached")
+    cached = dispatchers.current()
     before = hosts.entries(), dispatchers.entries()
+    register = target.register
 
     def fail(*args, **kwargs):
-        raise RuntimeError("dispatcher unavailable")
+        if phase == "after":
+            register(*args, **kwargs)
+        raise error
 
-    monkeypatch.setattr(dispatchers, "register", fail)
-    with pytest.raises(RuntimeError, match="dispatcher unavailable"):
-        register_host_package(host, ExampleDispatcher)
+    with monkeypatch.context() as guard:
+        if phase == "sort":
+            guard.setattr(Rank, "armed", True)
+        else:
+            guard.setattr(target, "register", fail)
+        with pytest.raises(RuntimeError) as raised:
+            register_host_package(host, ExampleDispatcher, priority=180)
+    assert raised.value is error
     assert (hosts.entries(), dispatchers.entries()) == before
+    assert dispatchers.current() is cached
+
+    pair = register_host_package(host, ExampleDispatcher, priority=180)
+    assert pair == get_host_package(name)
+    assert pair.host.spec is host and pair.dispatcher.spec is ExampleDispatcher
+    assert pair.host.priority == pair.dispatcher.priority == 180
+    monkeypatch.setenv("AURORAVIEW_DISPATCHER", pair.dispatcher.name)
+    selected = dispatchers.current()
+    assert type(selected) is ExampleDispatcher
+    assert register_host_package(host, ExampleDispatcher, priority=180) == pair
+    assert dispatchers.current() is selected
+    for entries, table, change in zip(before, (hosts, dispatchers), (pair.host, pair.dispatcher)):
+        assert [row for row in table.entries() if row.name != change.name] == [
+            row for row in entries if row.name != change.name
+        ]
 
 
-def test_old_probe_cannot_repopulate_cache_after_activation(isolated):
+@pytest.mark.parametrize("factory", [HostRegistry, DispatcherRegistry])
+def test_interrupted_initialization_can_be_retried(factory):
+    table = factory()
+    with pytest.raises(KeyboardInterrupt):
+        with table.transaction():
+            table.register_builtins()
+            expected = table.entries()
+            raise KeyboardInterrupt
+    assert not table.entries()
+    table.register_builtins()
+    assert table.entries() == expected
+    assert expected
+
+
+@pytest.mark.parametrize("rollback", [False, True], ids=["commit", "rollback"])
+def test_inflight_probe_follows_committed_registration(isolated, monkeypatch, rollback):
     _, dispatchers = isolated
     started, proceed = Event(), Event()
+    probes = []
 
     class Slow(ExampleDispatcher):
         def is_available(self):
+            probes.append(self)
             started.set()
             assert proceed.wait(3)
             return True
 
     dispatchers.register(Slow, priority=300)
+    register = dispatchers.register
+
+    def fail_after(*args, **kwargs):
+        register(*args, **kwargs)
+        raise RuntimeError("late failure")
+
     result = []
     worker = Thread(target=lambda: result.append(dispatchers.current()))
     worker.start()
     try:
         assert started.wait(3)
-        register_host_package(ExampleHost, ExampleDispatcher, priority=301)
+        if rollback:
+            monkeypatch.setattr(dispatchers, "register", fail_after)
+            with pytest.raises(RuntimeError, match="late failure"):
+                register_host_package(ExampleHost, ExampleDispatcher, priority=301)
+        else:
+            register_host_package(ExampleHost, ExampleDispatcher, priority=301)
     finally:
         proceed.set()
         worker.join(timeout=5)
     assert not worker.is_alive()
     assert result == [dispatchers.current()]
-    assert type(result[0]) is ExampleDispatcher
+    assert len(probes) == 1
+    if rollback:
+        assert result[0] is probes[0]
+    else:
+        assert type(result[0]) is ExampleDispatcher
 
 
 def test_repeat_keeps_live_dispatcher_and_does_not_reprobe(isolated):
