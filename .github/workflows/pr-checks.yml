@@ -143,6 +143,7 @@ jobs:
               - '.github/**'
               - 'justfile'
               - 'scripts/ci/test_gallery_ci.py'
+              - 'scripts/ci/test_release_workflows.py'
               - 'scripts/ci/stage_gallery_wheel.py'
               - 'scripts/ci/test_gallery_lifecycle.ps1'
               - 'scripts/ci/check_wheel_native_import.py'
@@ -348,6 +349,10 @@ jobs:
 
       - name: Check Gallery release and diagnostic contracts
         run: vx just gallery-ci-check
+
+      - name: Check release workflow contracts
+        if: needs.path-filter.outputs.ci == 'true'
+        run: vx uv run --no-project --python 3.11 --with pytest --with pyyaml -m unittest discover -s scripts/ci -p test_release_workflows.py -v
 
       - name: Cache Rust
         uses: actions/cache@v5
