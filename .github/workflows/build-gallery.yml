@@ -150,6 +150,12 @@ jobs:
             artifact: auroraview-gallery.exe
             archive: auroraview-gallery-windows-x64.zip
             wheel-artifact: gallery-wheels-windows-x64
+          # macOS ARM (native ARM runner)
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            artifact: auroraview-gallery
+            archive: auroraview-gallery-macos-arm64.tar.gz
+            wheel-artifact: gallery-wheels-macos-universal2-apple-darwin
           # Native Intel is required for Python extensions without x64 wheels.
           - os: macos-15-intel
             target: x86_64-apple-darwin
