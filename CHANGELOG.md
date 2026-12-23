@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.25](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.24...auroraview-v0.5.25) (2026-12-23)
+
+
+### Bug Fixes
+
+* roll back failed host and dispatcher registration ([2974687](https://github.com/try-auroraview/auroraview/commit/29746876cb27ca99dd66b82666696eac16956b38))
+* roll back failed host and dispatcher registration ([8b42b11](https://github.com/try-auroraview/auroraview/commit/8b42b1148ecfbe87bf3876f2a6f981d4d48fbb07))
+
 ## [0.5.24](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.23...auroraview-v0.5.24) (2026-12-22)
 
 
