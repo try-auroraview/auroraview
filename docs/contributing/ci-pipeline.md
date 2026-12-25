@@ -1,140 +1,38 @@
 # CI Pipeline Architecture
 
-This document describes the CI/CD pipeline architecture for AuroraView, optimized for package isolation and efficient builds.
+## Selecting checks
 
-## Overview
+`pr-checks.yml` plans each PR and main push once. Run `vx just ci-route` to preview
+the jobs for local changes against `origin/main`. Run `vx just test-ci-routing`
+to exercise the planner and the PR gate without building native code.
 
-AuroraView uses a **package-isolated CI strategy** where each package (Rust crates, SDK, MCP, Gallery, Docs) has its own CI workflow. This approach:
+The planner in `scripts/ci/route_changes.py` uses the PR merge base or the full
+before-to-after range of a push. It treats a rename as a deletion and an addition.
+It combines the checks for all paths and selects the full event plan for shared
+CI inputs, workspace locks, unknown inputs, or an unavailable or empty diff.
 
-- **Reduces CI time**: Only affected packages are built and tested
-- **Improves feedback**: Faster feedback for focused changes
-- **Respects dependencies**: Dependency chains trigger downstream tests automatically
+| Change | PR checks |
+| --- | --- |
+| README, translations outside the site, images under `assets/images/` | Repository links and package identities |
+| VitePress pages, configuration, site assets, generated example sources | One site build with example generation |
+| Rust package | Cargo manifest consumers, including optional and platform dependencies. Test-only edits stay with the owning package. |
+| Python package | Python and wheel checks, including compatibility and relevant host tests |
+| Web SDK | SDK workflow, wheel validation and Gallery |
+| Gallery | Frontend, browser tests and package smoke tests |
 
-## Package Structure
+Every PR runs **Commit Lint** and **PR Ready**. PR Ready checks the plan against
+the actual job results and rejects unexpected skips, failures and cancellations.
+Targeted host and ABI workflows also guard their own inputs. Main pushes share
+the planner for Pages, Rust crate checks and DCC tests. Manual CI and release
+builds keep their own matrices.
 
-```
-AuroraView
-├── Rust Crates
-│   ├── aurora-signals (standalone)
-│   ├── aurora-protect (standalone)
-│   ├── auroraview-plugin-core (standalone)
-│   ├── auroraview-plugin-fs → plugin-core
-│   ├── auroraview-extensions (standalone)
-│   ├── auroraview-plugins → plugin-core, plugin-fs, extensions
-│   ├── auroraview-core → signals, plugins
-│   ├── auroraview-pack → protect (optional)
-│   ├── auroraview-cli → core, pack
-│   └── auroraview (root) → core, signals
-├── Frontend Packages
-│   ├── @auroraview/sdk (TypeScript)
-│   └── auroraview-gallery → SDK
-├── Python Packages
-│   └── auroraview (Python bindings)
-└── Documentation
-    └── docs (VitePress)
-```
+## Artifact reuse
 
-## Workflow Files
-
-| Workflow | Purpose | Trigger |
-|----------|---------|---------|
-| `pr-checks.yml` | PR validation | Pull requests |
-| `rust-crates-ci.yml` | Rust crate testing | Crate changes |
-| `python-ci.yml` | Python testing | Python changes |
-| `sdk-ci.yml` | SDK build & test | SDK changes |
-| `mcp-ci.yml` | MCP server CI | MCP changes |
-| `docs.yml` | Documentation | Docs changes |
-| `build-gallery.yml` | Gallery packaging | Release |
-
-## Dependency Chain Detection
-
-When a file changes, the CI automatically detects which packages need to be tested based on the dependency graph.
-
-### Example: `aurora-signals` Change
-
-```
-aurora-signals changed
-    └── triggers: auroraview-core (depends on signals)
-        └── triggers: auroraview-cli (depends on core)
-            └── triggers: auroraview (root, depends on core)
-```
-
-### Example: `auroraview-plugin-core` Change
-
-```
-auroraview-plugin-core changed
-    ├── triggers: auroraview-plugin-fs (depends on plugin-core)
-    └── triggers: auroraview-plugins (depends on plugin-core)
-        └── triggers: auroraview-core (depends on plugins)
-            └── triggers: auroraview-cli, auroraview (root)
-```
-
-## Local Development Commands
-
-Use `just` commands for package-level testing:
-
-```bash
-# Test individual crates
-just test-signals          # aurora-signals
-just test-protect          # aurora-protect
-just test-plugin-core      # auroraview-plugin-core
-just test-plugin-fs        # auroraview-plugin-fs
-just test-extensions       # auroraview-extensions
-just test-plugins          # auroraview-plugins
-just test-core             # auroraview-core
-just test-pack             # auroraview-pack
-just test-cli              # auroraview-cli
-
-# Test groups
-just test-standalone       # All standalone crates
-just test-python           # Python tests only
-just test-python-unit      # Python unit tests
-just test-python-integration  # Python integration tests
-
-# SDK and Gallery
-just sdk-test              # SDK unit tests
-just sdk-ci                # Full SDK CI
-just gallery-test          # Gallery E2E tests
-
-# MCP
-just mcp-test              # MCP tests
-just mcp-ci                # Full MCP CI
-```
-
-## Path Filters
-
-The CI uses path filters to determine which workflows to run:
-
-| Category | Paths | Triggers |
-|----------|-------|----------|
-| `rust` | `src/**`, `crates/**`, `Cargo.*` | Rust builds, wheel builds |
-| `python` | `python/**`, `tests/python/**` | Python tests |
-| `sdk` | `packages/auroraview-sdk/**` | SDK build |
-| `gallery` | `gallery/**` | Gallery E2E |
-| `docs` | `docs/**`, `*.md` | Docs build |
-| `ci` | `.github/**`, `justfile` | All checks |
-
-## Artifact Reuse
-
-To avoid duplicate builds, artifacts are shared between jobs:
-
-1. **SDK Assets**: Built once, used by wheel builds and Gallery
-2. **Wheels**: Built once per platform, used by Python tests and Gallery pack
-3. **CLI**: Built once per platform, used by Gallery pack
-
-## Best Practices
-
-### For Contributors
-
-1. **Focus changes**: Keep PRs focused on specific packages
-2. **Run local tests**: Use `just test-<package>` before pushing
-3. **Check CI summary**: Review the "Detected Changes" summary in PR checks
-
-### For Maintainers
-
-1. **Monitor CI times**: Track build times per package
-2. **Update dependencies**: Keep the dependency graph in sync with `Cargo.toml`
-3. **Cache optimization**: Ensure cache keys are package-specific
+PRs restore Cargo downloads from main. Build directories and virtual environments
+stay on the runner. DCC tests reuse the Linux wheel from the same PR run.
+Only the main Pages deployment needs a site artifact. Release checks the source
+tree, required artifact set and SDK job results before reuse and builds missing
+outputs independently.
 
 ## Release Workflow
 
@@ -225,20 +123,10 @@ renderer transport and its portable bundle checks. Core builds the IPC benchmark
 
 ## Troubleshooting
 
-### CI runs all checks unexpectedly
+### Check selection
 
-- Check if `.github/**` or `justfile` was modified (triggers all checks)
-- Verify path filters are correctly configured
-
-### Dependency not detected
-
-- Ensure the dependency is listed in the workflow's dependency chain computation
-- Check `rust-crates-ci.yml` for the dependency graph logic
-
-### Cache misses
-
-- Cache keys are based on `Cargo.lock` hash
-- Different packages may have different cache keys
+Compare `vx just ci-route` with Detect Changes. Check the workspace manifests
+for missing dependency edges and run the routing tests after changing a rule.
 
 ### NPM publish fails with 404
 

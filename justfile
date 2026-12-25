@@ -125,6 +125,14 @@ lint-dcc-mcp-routing:
 test-dcc-mcp:
     vx uv run --extra dcc-mcp pytest tests/python/unit/test_dcc_mcp_view_routing.py tests/python/unit/test_dcc_mcp_adapter.py tests/python/unit/test_dcc_mcp_host.py tests/python/integration/test_dcc_mcp_registration.py tests/python/integration/test_dcc_mcp_coexistence.py tests/python/integration/test_dcc_mcp_skill_isolation.py tests/python/integration/test_dcc_mcp_tool_invocation.py -v
 
+# Plan hosted jobs using only the Git checkout and Python's standard library.
+ci-route:
+    vx python -m scripts.ci.route_changes
+
+# Exercise a real diff and validate job selection without building the workspace.
+test-ci-routing:
+    vx uv run --no-project --python 3.11 --with pyyaml --with pytest -m pytest -q --noconftest -o addopts="" scripts/ci/test_route_changes.py tests/python/unit/test_harness_changed.py tests/python/unit/test_mutation_in_diff_wiring.py tests/python/unit/test_aggregate_mutation_shards.py
+
 # Validate Gallery release boundaries and failure diagnostics without launching UI.
 gallery-ci-check:
     vx uvx ruff check --target-version py311 scripts/ci/test_gallery_ci.py scripts/ci/stage_gallery_wheel.py tests/test_gallery_cdp.py
@@ -2049,7 +2057,11 @@ docs-serve: docs-dev
 
 # Build documentation (auto-generates examples docs + Python API)
 [unix]
-docs-build: docs-install docs-generate-examples docs-python-api
+docs-build: docs-python-api ci-docs-build
+
+# The package build generates example pages. CI does not need a native Python import.
+[unix]
+ci-docs-build: docs-install
     @echo "Building documentation..."
     mkdir -p docs/public
     cp assets/brand/exports/auroraview-icon-512.png docs/public/logo.png || echo "Logo not found, using placeholder"
@@ -2060,7 +2072,10 @@ docs-build: docs-install docs-generate-examples docs-python-api
     @echo "[OK] Documentation built in docs/.vitepress/dist/"
 
 [windows]
-docs-build: docs-install docs-generate-examples docs-python-api
+docs-build: docs-python-api ci-docs-build
+
+[windows]
+ci-docs-build: docs-install
     @echo "Building documentation..."
     New-Item -ItemType Directory -Path docs/public -Force | Out-Null
     if (Test-Path "assets/brand/exports/auroraview-icon-512.png") { Copy-Item "assets/brand/exports/auroraview-icon-512.png" "docs/public/logo.png" -Force } else { Write-Host "Logo not found, using placeholder" }
@@ -2069,9 +2084,6 @@ docs-build: docs-install docs-generate-examples docs-python-api
     if (Test-Path "assets/icons/auroraview.ico") { Copy-Item "assets/icons/auroraview.ico" "docs/public/favicon.ico" -Force }
     cd docs; vx bun run build
     @echo "[OK] Documentation built in docs/.vitepress/dist/"
-
-ci-docs-build: docs-build
-    @echo "[OK] CI docs build completed"
 
 # Preview built documentation
 [unix]

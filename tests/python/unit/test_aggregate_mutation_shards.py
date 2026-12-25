@@ -883,7 +883,11 @@ def test_workflow_splits_the_in_diff_mutant_set_into_two_deterministic_shards():
     assert "--mutant-limit" not in block
     assert "--shard 0/1" not in block
     # The manual single-crate shard input is preserved.
-    assert 'shard_arg="--shard ${{ github.event.inputs.shard }}"' in text
+    manual = _job_block(text, "single-crate")
+    assert "SHARD: ${{ inputs.shard }}" in manual
+    assert 'if [ -n "$SHARD" ]; then' in manual
+    assert 'shard_args=(--shard "$SHARD")' in manual
+    assert 'cargo mutants -p "$CRATE" "${shard_args[@]}"' in manual
 
 
 def test_workflow_aggregate_and_parse_bind_real_runner_contexts():

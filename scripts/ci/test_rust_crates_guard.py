@@ -6,8 +6,7 @@ identical to "the dependency is absent" and the guard silently passes. These
 tests execute the real workflow shell block against a deterministic ``cargo``
 shim, so they prove the fail-closed behaviour without a full Rust build.
 
-They also assert the workflow is triggered by ``pull_request``; the guard was
-previously dead code on PRs because only main pushes triggered the workflow.
+They also assert that PR Checks invokes the guard for affected packages.
 """
 
 import os
@@ -48,27 +47,14 @@ def _guard_script():
 
 
 class GuardTriggerTests(unittest.TestCase):
-    def test_guard_workflow_runs_on_pull_requests(self):
-        workflow = _workflow()
-        # PyYAML 1.1 parses the bare `on:` key as boolean True.
-        triggers = workflow.get("on", workflow.get(True)) or {}
-        self.assertIn("pull_request", triggers)
-        paths = triggers["pull_request"].get("paths", [])
-        self.assertIn("crates/**", paths)
-        self.assertIn("Cargo.toml", paths)
-
-    def test_detect_changes_can_read_pull_request_files(self):
-        # dorny/paths-filter@v3 lists changed files through the pull-requests
-        # API. Without `pull-requests: read` it reports no changes on PRs and
-        # the guard job is skipped even though the workflow is triggered.
-        job = _workflow()["jobs"]["detect-changes"]
-        permissions = job.get("permissions", {})
-        self.assertEqual(permissions.get("contents"), "read")
-        self.assertEqual(permissions.get("pull-requests"), "read")
-        steps = job.get("steps", [])
-        self.assertTrue(
-            any(str(step.get("uses", "")).startswith("dorny/paths-filter@") for step in steps)
-        )
+    def test_guard_is_called_by_the_pr_router(self):
+        caller = yaml.safe_load((WORKFLOW.parent / "pr-checks.yml").read_text(encoding="utf-8"))
+        self.assertIn("pull_request", caller.get("on", caller.get(True)))
+        self.assertNotIn("paths", caller[True]["pull_request"])
+        job = caller["jobs"]["rust-crates"]
+        self.assertEqual(job["uses"], "./.github/workflows/rust-crates-ci.yml")
+        self.assertIn("needs.path-filter.outputs.crates", job["with"]["crates"])
+        self.assertIn("auroraview-core", _workflow()["jobs"]["test-core"]["if"])
 
 
 class GuardShellTests(unittest.TestCase):

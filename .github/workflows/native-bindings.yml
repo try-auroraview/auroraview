@@ -14,6 +14,9 @@ on:
       - '.github/workflows/native-bindings.yml'
       - 'Cargo.toml'
       - 'Cargo.lock'
+      - '!**/*.md'
+      - '!**/*.mdx'
+      - '!**/*.rst'
   push:
     branches: [main]
     paths:
@@ -28,6 +31,9 @@ on:
       - '.github/workflows/native-bindings.yml'
       - 'Cargo.toml'
       - 'Cargo.lock'
+      - '!**/*.md'
+      - '!**/*.mdx'
+      - '!**/*.rst'
   workflow_dispatch:
 
 permissions:
@@ -53,10 +59,11 @@ jobs:
       - uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
           version: '0.9.40'
+          cache: 'false'
           tools: 'just rust'
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/cache-setup
         with:
-          key: ffi-contracts
+          cache-type: rust
       - name: Install Core platform link dependency
         if: runner.os == 'Linux'
         run: |
@@ -80,10 +87,11 @@ jobs:
       - uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
           version: '0.9.40'
+          cache: 'false'
           tools: 'just rust bun'
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/cache-setup
         with:
-          key: ffi-native
+          cache-type: rust
       - run: vx just ci-assets-build
       - run: vx just build-client-runtime
       - run: vx just test-client-cpp "${{ github.workspace }}/target/debug"

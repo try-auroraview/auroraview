@@ -92,54 +92,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Rust
-        # Keep all mutation jobs on the same toolchain above the workspace MSRV.
-        uses: dtolnay/rust-toolchain@1.98.0
-
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libgtk-3-dev libglib2.0-dev libxdo-dev pkg-config
-
-      - name: Setup vx
-        uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
-        with:
-          version: '0.9.40'
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          tools: 'just bun'
-          cache: 'false'
-
-      - name: Build frontend assets
-        run: vx just ci-assets-build
-
-      - name: Cache Rust
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          # Scope per shard so the two legs never race to save the same key.
-          key: ${{ runner.os }}-cargo-mutants-shard${{ matrix.shard }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-mutants-shard${{ matrix.shard }}-
-
-      - name: Install cargo-mutants and cargo-nextest
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-mutants,nextest
-
-      # Exercise the real selector contracts before any mutation is planned.
-      # `MutationChangedFiles` is the structure-independent half of the merged
-      # #540 suite: the `MutationWorkflow` class binds main's single-job shape,
-      # while this head keeps the two-shard + report-integrity shape. The
-      # equivalent workflow wiring contracts are covered by the PR Checks
-      # module tests/python/unit/test_mutation_in_diff_wiring.py.
-      - name: Test mutation selector contracts
-        run: |
-          vx --with jq uv run --no-project --python 3.11 --with pyyaml \
-            -m unittest discover -s scripts/ci -p test_mutation_workflow.py -k MutationChangedFiles -v
-
       - name: Get changed Rust files
         id: changed
         run: |
@@ -162,6 +114,52 @@ jobs:
               --diff mutation.diff --files changed-files.txt --root . --output "$GITHUB_OUTPUT"
             echo "Changed files: $files"
           fi
+
+      - name: Setup vx
+        uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
+        with:
+          version: '0.9.40'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          tools: 'just bun'
+          cache: 'false'
+
+      # Exercise the real selector contracts before any mutation is planned.
+      # `MutationChangedFiles` is the structure-independent half of the merged
+      # #540 suite: the `MutationWorkflow` class binds main's single-job shape,
+      # while this head keeps the two-shard + report-integrity shape. The
+      # equivalent workflow wiring contracts are covered by the PR Checks
+      # module tests/python/unit/test_mutation_in_diff_wiring.py.
+      - name: Test mutation selector contracts
+        run: |
+          vx --with jq uv run --no-project --python 3.11 --with pyyaml \
+            -m unittest discover -s scripts/ci -p test_mutation_workflow.py -k MutationChangedFiles -v
+
+      - name: Setup Rust
+        if: steps.changed.outputs.skip != 'true' && steps.changed.outputs.windows_only != 'true'
+        # Keep all mutation jobs on the same toolchain above the workspace MSRV.
+        uses: dtolnay/rust-toolchain@1.98.0
+
+      - name: Install system dependencies
+        if: steps.changed.outputs.skip != 'true' && steps.changed.outputs.windows_only != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libgtk-3-dev libglib2.0-dev libxdo-dev pkg-config
+
+      - name: Build frontend assets
+        if: steps.changed.outputs.skip != 'true' && steps.changed.outputs.windows_only != 'true'
+        run: vx just ci-assets-build
+
+      - name: Restore Cargo downloads
+        if: steps.changed.outputs.skip != 'true' && steps.changed.outputs.windows_only != 'true'
+        uses: ./.github/actions/cache-setup
+        with:
+          cache-type: rust
+
+      - name: Install cargo-mutants and cargo-nextest
+        if: steps.changed.outputs.skip != 'true' && steps.changed.outputs.windows_only != 'true'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants,nextest
 
       - name: Run incremental mutation testing
         id: mutants
@@ -568,18 +566,21 @@ jobs:
           tool: cargo-mutants,nextest
 
       - name: Run mutation testing
+        env:
+          CRATE: ${{ inputs.crate }}
+          SHARD: ${{ inputs.shard }}
         run: |
-          shard_arg=""
-          if [ -n "${{ github.event.inputs.shard }}" ]; then
-            shard_arg="--shard ${{ github.event.inputs.shard }}"
+          shard_args=()
+          if [ -n "$SHARD" ]; then
+            shard_args=(--shard "$SHARD")
           fi
           feature_args=()
           if cargo metadata --no-deps --format-version 1 \
-              | jq -e --arg c "${{ github.event.inputs.crate }}" \
+              | jq -e --arg c "$CRATE" \
                   '.packages[] | select(.name == $c) | .features | has("test-helpers")' >/dev/null; then
             feature_args=(--features "test-helpers")
           fi
-          cargo mutants -p ${{ github.event.inputs.crate }} $shard_arg --no-shuffle --timeout 120 -- --config-file .config/nextest.toml "${feature_args[@]}"
+          cargo mutants -p "$CRATE" "${shard_args[@]}" --no-shuffle --timeout 120 -- --config-file .config/nextest.toml "${feature_args[@]}"
 
       - name: Upload mutation results
         if: always()

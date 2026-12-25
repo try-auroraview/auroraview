@@ -26,6 +26,10 @@ inputs:
     description: 'Whether to upload the wheel as artifact'
     required: false
     default: 'true'
+  retention-days:
+    description: 'Wheel artifact retention in days'
+    required: false
+    default: '30'
   artifact-name:
     description: 'Name for the wheel artifact'
     required: false
@@ -104,21 +108,11 @@ runs:
       shell: bash
       run: vx just ci-assets-build
 
-    - name: Cache Rust build
-      if: runner.os != 'macOS' # Work around actions/runner hashFiles bug on macOS
-      uses: actions/cache@v5
+    - name: Restore Cargo downloads
+      if: runner.os != 'macOS'
+      uses: ./.github/actions/cache-setup
       with:
-        path: |
-          ~/.cargo/registry/index/
-          ~/.cargo/registry/cache/
-          ~/.cargo/git/db/
-          target/
-        # Use sccache flag in cache key to avoid mixing sccache-built artifacts with non-sccache builds
-        # This prevents GLIBC incompatibility issues when sccache binaries are built on newer systems
-        key: ${{ runner.os }}-${{ inputs.target || 'default' }}-py${{ inputs.python-version }}-sccache${{ inputs.use-sccache }}-cargo-wheel-${{ hashFiles('Cargo.lock') }}
-        restore-keys: |
-          ${{ runner.os }}-${{ inputs.target || 'default' }}-py${{ inputs.python-version }}-sccache${{ inputs.use-sccache }}-cargo-wheel-
-          ${{ runner.os }}-${{ inputs.target || 'default' }}-sccache${{ inputs.use-sccache }}-cargo-wheel-
+        cache-type: rust
 
     - name: Prefetch Cargo crates (retry)
       shell: bash
@@ -160,7 +154,7 @@ runs:
         args: ${{ steps.resolve-maturin-args.outputs.value }}
         rust-toolchain: ${{ inputs.rust-version }}
         # Disable sccache for older runners to avoid GLIBC incompatibility
-        sccache: ${{ inputs.use-sccache == 'true' && !startsWith(github.ref, 'refs/tags/') }}
+        sccache: ${{ inputs.use-sccache == 'true' && github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/tags/') }}
         # IMPORTANT: wry requires webkit2gtk system libraries at build time
         # We build on the host (not in manylinux container) because:
         # 1. manylinux containers don't have webkit2gtk-devel packages
@@ -346,4 +340,4 @@ runs:
       with:
         name: ${{ inputs.artifact-name }}
         path: dist/
-        retention-days: 30
+        retention-days: ${{ inputs.retention-days }}
