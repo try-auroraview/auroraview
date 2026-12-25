@@ -131,7 +131,7 @@ ci-route:
 
 # Exercise a real diff and validate job selection without building the workspace.
 test-ci-routing:
-    vx uv run --no-project --python 3.11 --with pyyaml --with pytest -m pytest -q --noconftest -o addopts="" scripts/ci/test_route_changes.py tests/python/unit/test_harness_changed.py tests/python/unit/test_mutation_in_diff_wiring.py
+    vx uv run --no-project --python 3.11 --with pyyaml --with pytest -m pytest -q --noconftest -o addopts="" scripts/ci/test_route_changes.py tests/python/unit/test_harness_changed.py tests/python/unit/test_mutation_in_diff_wiring.py tests/python/unit/test_aggregate_mutation_shards.py
 
 # Validate Gallery release boundaries and failure diagnostics without launching UI.
 gallery-ci-check:
