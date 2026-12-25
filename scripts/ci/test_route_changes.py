@@ -234,6 +234,18 @@ class Wiring(unittest.TestCase):
         self.assertNotIn("Upload pack artifact", str(self.jobs["gallery-pack"]))
         self.assertIn("gallery-pack", self.jobs["cli-build"]["steps"][-1]["if"])
 
+    def test_gallery_pack_only_downloads_wheels_built_for_its_os(self):
+        plan = route.plan(["examples/simple_decorator.py", "gallery/src/App.tsx"])
+        self.assertTrue({"pre-build", "gallery-pack"} <= set(plan["jobs"]))
+        self.assertEqual(plan["platforms"], [route.LINUX])
+        steps = {step.get("name"): step for step in self.jobs["gallery-pack"]["steps"]}
+        expected_if = (
+            "needs.pre-build.result == 'success' && "
+            "contains(fromJSON(needs.path-filter.outputs.platforms), matrix.os)"
+        )
+        for name in ("Download pre-built auroraview wheel", "Install auroraview wheel"):
+            self.assertEqual(steps[name]["if"], expected_if)
+
     def test_host_output_and_dcc_gate(self):
         job = workflow("dcc-integration")["jobs"]["dcc-test-results"]
         gate = job["steps"][0]["run"]

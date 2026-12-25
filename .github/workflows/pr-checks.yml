@@ -1089,7 +1089,7 @@ jobs:
           python-version: '3.11'
 
       - name: Download pre-built auroraview wheel
-        if: needs.pre-build.result == 'success'
+        if: needs.pre-build.result == 'success' && contains(fromJSON(needs.path-filter.outputs.platforms), matrix.os)
         uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.wheel-artifact }}
@@ -1097,7 +1097,7 @@ jobs:
           path: test-results/gallery-wheel/input/
 
       - name: Install auroraview wheel
-        if: needs.pre-build.result == 'success'
+        if: needs.pre-build.result == 'success' && contains(fromJSON(needs.path-filter.outputs.platforms), matrix.os)
         shell: bash
         env:
           GALLERY_SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
