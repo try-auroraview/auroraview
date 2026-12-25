@@ -105,7 +105,7 @@ jobs:
     timeout-minutes: 15
     needs: [test-standalone]
     if: |
-      always() &&
+      !cancelled() &&
       (needs.test-standalone.result == 'success' || needs.test-standalone.result == 'skipped') &&
       (((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-plugin-fs' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-plugin-fs')) ||
        ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-plugins' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-plugins')))
@@ -147,7 +147,7 @@ jobs:
     timeout-minutes: 20
     needs: [test-standalone, test-plugins]
     if: |
-      always() &&
+      !cancelled() &&
       (needs.test-standalone.result == 'success' || needs.test-standalone.result == 'skipped') &&
       (needs.test-plugins.result == 'success' || needs.test-plugins.result == 'skipped') &&
       ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-core' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-core'))
@@ -219,7 +219,7 @@ jobs:
     timeout-minutes: 15
     needs: [test-standalone]
     if: |
-      always() &&
+      !cancelled() &&
       (needs.test-standalone.result == 'success' || needs.test-standalone.result == 'skipped') &&
       ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-pack' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-pack'))
     steps:
@@ -264,7 +264,7 @@ jobs:
     timeout-minutes: 20
     needs: [test-core, test-pack]
     if: |
-      always() &&
+      !cancelled() &&
       (needs.test-core.result == 'success' || needs.test-core.result == 'skipped') &&
       (needs.test-pack.result == 'success' || needs.test-pack.result == 'skipped') &&
       ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-cli' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-cli'))
