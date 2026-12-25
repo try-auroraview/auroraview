@@ -22,50 +22,39 @@ outputs:
 runs:
   using: 'composite'
   steps:
-    - name: Setup Rust cache
-      if: inputs.cache-type == 'rust' || inputs.cache-type == 'build'
+    # PR merge refs cannot seed other PRs. Only restore the default branch's downloads.
+    - name: Restore Cargo downloads
+      if: github.event_name == 'pull_request' && (inputs.cache-type == 'rust' || inputs.cache-type == 'build')
+      id: rust-restore
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          ~/.cargo/registry/index/
+          ~/.cargo/registry/cache/
+          ~/.cargo/git/db/
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-downloads-${{ hashFiles('Cargo.lock') }}
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-cargo-downloads-
+
+    - name: Cache Cargo downloads on main
+      if: github.ref == 'refs/heads/main' && (inputs.cache-type == 'rust' || inputs.cache-type == 'build')
       id: rust-cache
       uses: actions/cache@v5
       with:
         path: |
-          ~/.cargo/bin/
           ~/.cargo/registry/index/
           ~/.cargo/registry/cache/
           ~/.cargo/git/db/
-          target/
-        key: ${{ runner.os }}-rust-${{ hashFiles('Cargo.lock') }}-${{ inputs.cache-key-suffix }}
-        restore-keys: |
-          ${{ runner.os }}-rust-${{ hashFiles('Cargo.lock') }}-
-          ${{ runner.os }}-rust-
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-downloads-${{ hashFiles('Cargo.lock') }}
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-cargo-downloads-
 
     - name: Setup Python cache
-      if: inputs.cache-type == 'python' || inputs.cache-type == 'build'
+      if: github.ref == 'refs/heads/main' && (inputs.cache-type == 'python' || inputs.cache-type == 'build')
       id: python-cache
       uses: actions/cache@v5
       with:
-        path: |
-          ~/.cache/uv
-          .venv
-        key: ${{ runner.os }}-python-${{ inputs.python-version }}-${{ hashFiles('pyproject.toml') }}-${{ inputs.cache-key-suffix }}
-        restore-keys: |
-          ${{ runner.os }}-python-${{ inputs.python-version }}-${{ hashFiles('pyproject.toml') }}-
-          ${{ runner.os }}-python-${{ inputs.python-version }}-
-
-    - name: Setup build cache
-      if: inputs.cache-type == 'build'
-      id: build-cache
-      uses: actions/cache@v5
-      with:
-        path: |
-          target/release/
-          target/debug/
-          build/
-          dist/
-        key: ${{ runner.os }}-build-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}-${{ inputs.cache-key-suffix }}
-        restore-keys: |
-          ${{ runner.os }}-build-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}-
-          ${{ runner.os }}-build-${{ hashFiles('Cargo.lock') }}-
-          ${{ runner.os }}-build-
+        path: ~/.cache/uv
+        key: ${{ runner.os }}-${{ runner.arch }}-uv-${{ inputs.python-version }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-uv-${{ inputs.python-version }}-
 
     - name: Setup test cache
       if: inputs.cache-type == 'test'
@@ -88,10 +77,9 @@ runs:
       run: |
         if [[ "${{ steps.rust-cache.outputs.cache-hit }}" == "true" ]] || \
            [[ "${{ steps.python-cache.outputs.cache-hit }}" == "true" ]] || \
-           [[ "${{ steps.build-cache.outputs.cache-hit }}" == "true" ]] || \
+           [[ "${{ steps.rust-restore.outputs.cache-hit }}" == "true" ]] || \
            [[ "${{ steps.test-cache.outputs.cache-hit }}" == "true" ]]; then
           echo "cache-hit=true" >> $GITHUB_OUTPUT
         else
           echo "cache-hit=false" >> $GITHUB_OUTPUT
         fi
-

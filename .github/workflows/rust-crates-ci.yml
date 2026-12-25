@@ -1,50 +1,24 @@
 name: Rust Crates CI
 
-# Isolated CI for individual Rust crates
-# Only builds and tests crates that have changes or depend on changed crates
-#
-# Dependency Graph:
-#   auroraview-signals (submodule, standalone)
-#   auroraview-protect (submodule, standalone)
-#   auroraview-telemetry (standalone)
-#   auroraview-extensions (submodule, standalone)
-#   auroraview-plugin-core (standalone)
-#   auroraview-plugin-fs -> auroraview-plugin-core
-#   auroraview-plugins -> auroraview-plugin-core, auroraview-plugin-fs, auroraview-extensions
-#   auroraview-core -> auroraview-signals, auroraview-plugins (optional `plugins` feature)
-#   auroraview-pack (submodule) -> auroraview-protect (optional)
-#   auroraview-cli -> auroraview-core, auroraview-pack
-#   auroraview (root) -> auroraview-core, auroraview-signals
-
+# PR Checks passes the reverse dependency closure on PRs and main pushes.
+# A standalone dispatch or call without a plan runs every isolated lane.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'crates/**'
-
-      - 'src/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - '.github/workflows/rust-crates-ci.yml'
-  # The optional-dependency guard in test-core must also protect pull requests.
-  # Without a pull_request trigger it only ever ran on main pushes, so a PR
-  # could regress the minimal auroraview-core dependency tree and still show
-  # green checks (PR Checks never invokes this workflow via workflow_call).
-  pull_request:
-    paths:
-      - 'crates/**'
-      - 'src/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - '.github/workflows/rust-crates-ci.yml'
   workflow_dispatch:
     inputs:
       crate:
-        description: 'Specific crate to test (leave empty for all changed)'
+        description: 'Specific package name (leave empty for all)'
         required: false
-        type: string
+        type: choice
+        default: all
+        options: [all, auroraview-signals, auroraview-protect, auroraview-telemetry,
+                  auroraview-plugin-core, auroraview-extensions, auroraview-plugin-fs,
+                  auroraview-plugins, auroraview-core, auroraview-pack, auroraview-cli]
   workflow_call:
     inputs:
+      crates:
+        description: 'JSON list of affected workspace packages'
+        type: string
+        default: ''
       artifact-prefix:
         description: "Prefix for artifact names"
         required: false
@@ -64,209 +38,17 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # Detect which crates have changes
-  detect-changes:
-    name: Detect Crate Changes
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    # dorny/paths-filter needs to read the changed files of a pull request;
-    # with only the workflow-level `contents: read` it cannot list them and
-    # silently reports no changes, skipping the dependency guard on PRs.
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      # Individual crate flags
-      aurora-signals: ${{ steps.filter.outputs.aurora-signals }}
-      aurora-protect: ${{ steps.filter.outputs.aurora-protect }}
-      plugin-core: ${{ steps.filter.outputs.plugin-core }}
-      plugin-fs: ${{ steps.filter.outputs.plugin-fs }}
-      extensions: ${{ steps.filter.outputs.extensions }}
-      plugins: ${{ steps.filter.outputs.plugins }}
-      core: ${{ steps.filter.outputs.core }}
-      pack: ${{ steps.filter.outputs.pack }}
-      cli: ${{ steps.filter.outputs.cli }}
-      root: ${{ steps.filter.outputs.root }}
-      # Computed dependency flags (includes transitive deps)
-      needs-signals: ${{ steps.deps.outputs.needs-signals }}
-      needs-protect: ${{ steps.deps.outputs.needs-protect }}
-      needs-telemetry: ${{ steps.deps.outputs.needs-telemetry }}
-      needs-plugin-core: ${{ steps.deps.outputs.needs-plugin-core }}
-      needs-plugin-fs: ${{ steps.deps.outputs.needs-plugin-fs }}
-      needs-extensions: ${{ steps.deps.outputs.needs-extensions }}
-      needs-plugins: ${{ steps.deps.outputs.needs-plugins }}
-      needs-core: ${{ steps.deps.outputs.needs-core }}
-      needs-pack: ${{ steps.deps.outputs.needs-pack }}
-      needs-cli: ${{ steps.deps.outputs.needs-cli }}
-      needs-root: ${{ steps.deps.outputs.needs-root }}
-      any-changes: ${{ steps.deps.outputs.any-changes }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Detect file changes
-        uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            aurora-signals:
-              - 'crates/auroraview-signals/**'
-            aurora-protect:
-              - 'crates/auroraview-protect/**'
-            telemetry:
-              - 'crates/auroraview-telemetry/**'
-            plugin-core:
-              - 'crates/auroraview-plugins/core/**'
-            plugin-fs:
-              - 'crates/auroraview-plugins/fs/**'
-            extensions:
-              - 'crates/auroraview-extensions/**'
-            plugins:
-              - 'crates/auroraview-plugins/Cargo.toml'
-              - 'crates/auroraview-plugins/src/**'
-            assets:
-              - 'crates/auroraview-assets/**'
-            core:
-              - 'crates/auroraview-core/**'
-            pack:
-              - 'crates/auroraview-pack/**'
-            cli:
-              - 'crates/auroraview-cli/**'
-            root:
-              - 'src/**'
-              - 'Cargo.toml'
-
-      - name: Compute dependency chain
-        id: deps
-        run: |
-          # Direct changes
-          signals="${{ steps.filter.outputs.aurora-signals }}"
-          protect="${{ steps.filter.outputs.aurora-protect }}"
-          plugin_core="${{ steps.filter.outputs.plugin-core }}"
-          plugin_fs="${{ steps.filter.outputs.plugin-fs }}"
-          extensions="${{ steps.filter.outputs.extensions }}"
-          plugins="${{ steps.filter.outputs.plugins }}"
-          assets="${{ steps.filter.outputs.assets }}"
-          core="${{ steps.filter.outputs.core }}"
-          pack="${{ steps.filter.outputs.pack }}"
-          cli="${{ steps.filter.outputs.cli }}"
-          root="${{ steps.filter.outputs.root }}"
-
-          # Compute transitive dependencies
-          # aurora-signals: standalone
-          needs_signals="$signals"
-
-          # aurora-protect: standalone
-          needs_protect="$protect"
-
-          # auroraview-telemetry: standalone
-          telemetry="${{ steps.filter.outputs.telemetry }}"
-          needs_telemetry="$telemetry"
-
-          # auroraview-plugin-core: standalone
-          needs_plugin_core="$plugin_core"
-
-          # auroraview-extensions: standalone
-          needs_extensions="$extensions"
-
-          # auroraview-plugin-fs: depends on plugin-core
-          if [[ "$plugin_fs" == "true" || "$plugin_core" == "true" ]]; then
-            needs_plugin_fs="true"
-          else
-            needs_plugin_fs="false"
-          fi
-
-          # auroraview-plugins: depends on plugin-core, plugin-fs, extensions
-          if [[ "$plugins" == "true" || "$plugin_core" == "true" || "$plugin_fs" == "true" || "$extensions" == "true" ]]; then
-            needs_plugins="true"
-          else
-            needs_plugins="false"
-          fi
-
-          # auroraview-core: depends on signals, plugins, assets
-          if [[ "$core" == "true" || "$signals" == "true" || "$needs_plugins" == "true" || "$assets" == "true" ]]; then
-            needs_core="true"
-          else
-            needs_core="false"
-          fi
-
-          # auroraview-pack: depends on protect (optional)
-          if [[ "$pack" == "true" || "$protect" == "true" ]]; then
-            needs_pack="true"
-          else
-            needs_pack="false"
-          fi
-
-          # auroraview-cli: depends on core, pack
-          if [[ "$cli" == "true" || "$needs_core" == "true" || "$needs_pack" == "true" ]]; then
-            needs_cli="true"
-          else
-            needs_cli="false"
-          fi
-
-          # auroraview (root): depends on core, signals
-          if [[ "$root" == "true" || "$needs_core" == "true" || "$signals" == "true" ]]; then
-            needs_root="true"
-          else
-            needs_root="false"
-          fi
-
-          # Any changes at all
-          if [[ "$needs_signals" == "true" || "$needs_protect" == "true" || \
-                "$needs_telemetry" == "true" || \
-                "$needs_plugin_core" == "true" || "$needs_plugin_fs" == "true" || \
-                "$needs_extensions" == "true" || "$needs_plugins" == "true" || \
-                "$needs_core" == "true" || "$needs_pack" == "true" || \
-                "$needs_cli" == "true" || "$needs_root" == "true" ]]; then
-            any_changes="true"
-          else
-            any_changes="false"
-          fi
-
-          # Output results
-          echo "needs-signals=$needs_signals" >> $GITHUB_OUTPUT
-          echo "needs-protect=$needs_protect" >> $GITHUB_OUTPUT
-          echo "needs-telemetry=$needs_telemetry" >> $GITHUB_OUTPUT
-          echo "needs-plugin-core=$needs_plugin_core" >> $GITHUB_OUTPUT
-          echo "needs-plugin-fs=$needs_plugin_fs" >> $GITHUB_OUTPUT
-          echo "needs-extensions=$needs_extensions" >> $GITHUB_OUTPUT
-          echo "needs-plugins=$needs_plugins" >> $GITHUB_OUTPUT
-          echo "needs-core=$needs_core" >> $GITHUB_OUTPUT
-          echo "needs-pack=$needs_pack" >> $GITHUB_OUTPUT
-          echo "needs-cli=$needs_cli" >> $GITHUB_OUTPUT
-          echo "needs-root=$needs_root" >> $GITHUB_OUTPUT
-          echo "any-changes=$any_changes" >> $GITHUB_OUTPUT
-
-      - name: Summary
-        run: |
-          echo "## 🔍 Rust Crate Changes" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Crate | Direct Change | Will Test |" >> $GITHUB_STEP_SUMMARY
-          echo "|-------|---------------|-----------|" >> $GITHUB_STEP_SUMMARY
-          echo "| aurora-signals | ${{ steps.filter.outputs.aurora-signals }} | ${{ steps.deps.outputs.needs-signals }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| aurora-protect | ${{ steps.filter.outputs.aurora-protect }} | ${{ steps.deps.outputs.needs-protect }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| auroraview-telemetry | ${{ steps.filter.outputs.telemetry }} | ${{ steps.deps.outputs.needs-telemetry }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| auroraview-plugin-core | ${{ steps.filter.outputs.plugin-core }} | ${{ steps.deps.outputs.needs-plugin-core }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| auroraview-plugin-fs | ${{ steps.filter.outputs.plugin-fs }} | ${{ steps.deps.outputs.needs-plugin-fs }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| auroraview-extensions | ${{ steps.filter.outputs.extensions }} | ${{ steps.deps.outputs.needs-extensions }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| auroraview-plugins | ${{ steps.filter.outputs.plugins }} | ${{ steps.deps.outputs.needs-plugins }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| auroraview-assets | ${{ steps.filter.outputs.assets }} | (triggers core) |" >> $GITHUB_STEP_SUMMARY
-          echo "| auroraview-core | ${{ steps.filter.outputs.core }} | ${{ steps.deps.outputs.needs-core }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| auroraview-pack | ${{ steps.filter.outputs.pack }} | ${{ steps.deps.outputs.needs-pack }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| auroraview-cli | ${{ steps.filter.outputs.cli }} | ${{ steps.deps.outputs.needs-cli }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| auroraview (root) | ${{ steps.filter.outputs.root }} | ${{ steps.deps.outputs.needs-root }} |" >> $GITHUB_STEP_SUMMARY
-
   # Standalone crates (no internal dependencies)
   test-standalone:
     name: Test Standalone Crates
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: detect-changes
     if: |
-      needs.detect-changes.outputs.needs-signals == 'true' ||
-      needs.detect-changes.outputs.needs-protect == 'true' ||
-      needs.detect-changes.outputs.needs-telemetry == 'true' ||
-      needs.detect-changes.outputs.needs-plugin-core == 'true' ||
-      needs.detect-changes.outputs.needs-extensions == 'true'
+      ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-signals' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-signals')) ||
+      ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-protect' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-protect')) ||
+      ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-telemetry' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-telemetry')) ||
+      ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-plugin-core' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-plugin-core')) ||
+      ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-extensions' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-extensions'))
     steps:
       - uses: actions/checkout@v7
 
@@ -275,47 +57,40 @@ jobs:
         with:
           components: clippy
 
-      - name: Cache Rust
-        uses: actions/cache@v5
+      - uses: ./.github/actions/cache-setup
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-standalone-${{ hashFiles('Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-standalone-
+          cache-type: rust
 
       - name: Test auroraview-signals
-        if: needs.detect-changes.outputs.needs-signals == 'true'
+        if: ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-signals' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-signals'))
         run: |
           echo "Testing auroraview-signals..."
           cargo test -p auroraview-signals
           cargo clippy -p auroraview-signals -- -D warnings
 
       - name: Test auroraview-protect
-        if: needs.detect-changes.outputs.needs-protect == 'true'
+        if: ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-protect' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-protect'))
         run: |
           echo "Testing auroraview-protect..."
           cargo test -p auroraview-protect
           cargo clippy -p auroraview-protect -- -D warnings
 
       - name: Test auroraview-plugin-core
-        if: needs.detect-changes.outputs.needs-plugin-core == 'true'
+        if: ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-plugin-core' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-plugin-core'))
         run: |
           echo "Testing auroraview-plugin-core..."
           cargo test -p auroraview-plugin-core
           cargo clippy -p auroraview-plugin-core -- -D warnings
 
       - name: Test auroraview-extensions
-        if: needs.detect-changes.outputs.needs-extensions == 'true'
+        if: ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-extensions' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-extensions'))
         run: |
           echo "Testing auroraview-extensions..."
           cargo test -p auroraview-extensions
           cargo clippy -p auroraview-extensions -- -D warnings
 
       - name: Test auroraview-telemetry
-        if: needs.detect-changes.outputs.needs-telemetry == 'true'
+        if: ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-telemetry' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-telemetry'))
         run: |
           echo "Testing auroraview-telemetry..."
           cargo test -p auroraview-telemetry
@@ -326,12 +101,12 @@ jobs:
     name: Test Plugin Crates
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [detect-changes, test-standalone]
+    needs: [test-standalone]
     if: |
       always() &&
       (needs.test-standalone.result == 'success' || needs.test-standalone.result == 'skipped') &&
-      (needs.detect-changes.outputs.needs-plugin-fs == 'true' ||
-       needs.detect-changes.outputs.needs-plugins == 'true')
+      (((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-plugin-fs' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-plugin-fs')) ||
+       ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-plugins' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-plugins')))
     steps:
       - uses: actions/checkout@v7
 
@@ -340,16 +115,9 @@ jobs:
         with:
           components: clippy
 
-      - name: Cache Rust
-        uses: actions/cache@v5
+      - uses: ./.github/actions/cache-setup
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-plugins-${{ hashFiles('Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-plugins-
+          cache-type: rust
 
       - name: Install system dependencies
         run: |
@@ -357,14 +125,14 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libglib2.0-dev libxdo-dev pkg-config libwayland-dev
 
       - name: Test auroraview-plugin-fs
-        if: needs.detect-changes.outputs.needs-plugin-fs == 'true'
+        if: ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-plugin-fs' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-plugin-fs'))
         run: |
           echo "Testing auroraview-plugin-fs..."
           cargo test -p auroraview-plugin-fs
           cargo clippy -p auroraview-plugin-fs -- -D warnings
 
       - name: Test auroraview-plugins
-        if: needs.detect-changes.outputs.needs-plugins == 'true'
+        if: ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-plugins' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-plugins'))
         run: |
           echo "Testing auroraview-plugins..."
           cargo test -p auroraview-plugins
@@ -375,12 +143,12 @@ jobs:
     name: Test Core Crate
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [detect-changes, test-standalone, test-plugins]
+    needs: [test-standalone, test-plugins]
     if: |
       always() &&
       (needs.test-standalone.result == 'success' || needs.test-standalone.result == 'skipped') &&
       (needs.test-plugins.result == 'success' || needs.test-plugins.result == 'skipped') &&
-      needs.detect-changes.outputs.needs-core == 'true'
+      ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-core' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-core'))
     steps:
       - uses: actions/checkout@v7
 
@@ -405,16 +173,9 @@ jobs:
       - name: Build auroraview-assets (required by auroraview-core)
         run: vx just ci-assets-build
 
-      - name: Cache Rust
-        uses: actions/cache@v5
+      - uses: ./.github/actions/cache-setup
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-core-${{ hashFiles('Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-core-
+          cache-type: rust
 
       - name: Test auroraview-core
         run: |
@@ -454,11 +215,11 @@ jobs:
     name: Test Pack Crate
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [detect-changes, test-standalone]
+    needs: [test-standalone]
     if: |
       always() &&
       (needs.test-standalone.result == 'success' || needs.test-standalone.result == 'skipped') &&
-      needs.detect-changes.outputs.needs-pack == 'true'
+      ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-pack' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-pack'))
     steps:
       - uses: actions/checkout@v7
 
@@ -467,16 +228,9 @@ jobs:
         with:
           components: clippy
 
-      - name: Cache Rust
-        uses: actions/cache@v5
+      - uses: ./.github/actions/cache-setup
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-pack-${{ hashFiles('Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-pack-
+          cache-type: rust
 
       - name: Setup packaging task runner
         uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
@@ -484,6 +238,7 @@ jobs:
           version: '0.9.40'
           github-token: ${{ github.token }}
           tools: 'just'
+          cache: 'false'
 
       - name: Test auroraview-pack
         run: |
@@ -505,12 +260,12 @@ jobs:
     name: Test CLI Crate
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [detect-changes, test-core, test-pack]
+    needs: [test-core, test-pack]
     if: |
       always() &&
       (needs.test-core.result == 'success' || needs.test-core.result == 'skipped') &&
       (needs.test-pack.result == 'success' || needs.test-pack.result == 'skipped') &&
-      needs.detect-changes.outputs.needs-cli == 'true'
+      ((!inputs.crates && !inputs.crate) || inputs.crate == 'all' || inputs.crate == 'auroraview-cli' || contains(fromJSON(inputs.crates || '[]'), 'auroraview-cli'))
     steps:
       - uses: actions/checkout@v7
 
@@ -535,16 +290,9 @@ jobs:
       - name: Build auroraview-assets (required by auroraview-core)
         run: vx just ci-assets-build
 
-      - name: Cache Rust
-        uses: actions/cache@v5
+      - uses: ./.github/actions/cache-setup
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-cli-${{ hashFiles('Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-cli-
+          cache-type: rust
 
       - name: Test auroraview-cli
         run: |
@@ -553,9 +301,11 @@ jobs:
           cargo clippy -p auroraview-cli -- -D warnings
 
       - name: Build CLI binary
+        if: github.event_name != 'pull_request'
         run: cargo build -p auroraview-cli --release
 
       - name: Test CLI binary
+        if: github.event_name != 'pull_request'
         run: |
           ./target/release/auroraview-cli --help
           ./target/release/auroraview-cli --version
@@ -564,19 +314,13 @@ jobs:
   rust-crates-ready:
     name: Rust Crates Ready
     runs-on: ubuntu-latest
-    needs: [detect-changes, test-standalone, test-plugins, test-core, test-pack, test-cli]
+    needs: [test-standalone, test-plugins, test-core, test-pack, test-cli]
     if: always()
     steps:
       - name: Check results
         run: |
-          echo "## Rust Crates CI Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          # Check if any changes were detected
-          if [[ "${{ needs.detect-changes.outputs.any-changes }}" != "true" ]]; then
-            echo "⏭️ No Rust crate changes detected - all checks skipped" >> $GITHUB_STEP_SUMMARY
-            exit 0
-          fi
+          echo "## Rust Crates CI Results" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
 
           declare -A jobs=(
             ["test-standalone"]="${{ needs.test-standalone.result }}"
@@ -590,22 +334,23 @@ jobs:
           for job in "${!jobs[@]}"; do
             result="${jobs[$job]}"
             if [[ "$result" == "success" ]]; then
-              echo "- ✅ $job" >> $GITHUB_STEP_SUMMARY
+              echo "- ✅ $job" >> "$GITHUB_STEP_SUMMARY"
             elif [[ "$result" == "skipped" ]]; then
-              echo "- ⏭️ $job (skipped - no changes)" >> $GITHUB_STEP_SUMMARY
+              echo "- ⏭️ $job (skipped - no changes)" >> "$GITHUB_STEP_SUMMARY"
             elif [[ "$result" == "cancelled" ]]; then
-              echo "- ⚠️ $job (cancelled)" >> $GITHUB_STEP_SUMMARY
+              failed=1
+              echo "- ⚠️ $job (cancelled)" >> "$GITHUB_STEP_SUMMARY"
             else
-              echo "- ❌ $job ($result)" >> $GITHUB_STEP_SUMMARY
+              echo "- ❌ $job ($result)" >> "$GITHUB_STEP_SUMMARY"
               failed=1
             fi
           done
 
           if [[ $failed -eq 1 ]]; then
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "❌ **Rust Crates CI failed**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "❌ **Rust Crates CI failed**" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "✅ **Rust Crates CI passed!**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "✅ **Rust Crates CI passed!**" >> "$GITHUB_STEP_SUMMARY"

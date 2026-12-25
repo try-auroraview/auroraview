@@ -1,45 +1,19 @@
 name: PR Checks
 
-# This workflow runs comprehensive checks on PRs to ensure quality before merging.
-# Optimized with path-based filtering to run only necessary checks based on changed files.
-#
-# macOS packaging runs in the Release workflow. Keep the required PR matrix
-# independent of hosted macOS runner capacity.
-#
-# Package Isolation Strategy (2025-12):
-# - Each package (Rust crates, SDK, MCP, Gallery, Docs) has its own CI workflow
-# - PR checks call these workflows based on detected changes
-# - Only affected packages are built and tested
-# - Dependency chains are respected (e.g., core changes trigger CLI tests)
-#
-# Artifact Reuse Strategy:
-# - sdk-build: Builds SDK once, artifacts reused by gallery-e2e and gallery-pack
-# - cli-build: Builds CLI once, artifacts reused by gallery-pack
-# - pre-build: Builds wheels once, artifacts reused by python-tests, wheel-build, qt-tests, gallery-pack
-# - This eliminates duplicate builds and significantly reduces CI time
-#
-# Path Filter Categories:
-# - rust-*: Fine-grained Rust crate changes (signals, core, pack, cli, etc.)
-# - python: Python source code changes -> triggers Python tests
-# - sdk: TypeScript SDK changes -> triggers SDK builds
-# - gallery: Gallery app changes -> triggers Gallery tests
-# - docs: Documentation changes -> triggers docs build only
-# - ci: CI configuration changes -> triggers all checks
-# - tests: Test file changes -> triggers relevant tests
-
+# Plan once for PRs and main. Pushes only run post-merge checks and Pages.
+# Release owns macOS packaging and verifies the complete artifact set.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: write
-  issues: write
 
-# Cancel in-progress runs for the same PR
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -49,258 +23,90 @@ env:
   CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
 
 jobs:
-  # =============================================================================
-  # Path Detection - Determines which jobs to run based on changed files
-  # =============================================================================
   path-filter:
     name: Detect Changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      # High-level category flags
-      rust: ${{ steps.filter.outputs.rust }}
-      python: ${{ steps.filter.outputs.python }}
-      sdk: ${{ steps.filter.outputs.sdk }}
-      gallery: ${{ steps.filter.outputs.gallery }}
-      docs: ${{ steps.filter.outputs.docs }}
-      ci: ${{ steps.filter.outputs.ci }}
-      tests: ${{ steps.filter.outputs.tests }}
-      # Fine-grained Rust crate flags
-      rust-signals: ${{ steps.filter.outputs.rust-signals }}
-      rust-protect: ${{ steps.filter.outputs.rust-protect }}
-      rust-plugin-core: ${{ steps.filter.outputs.rust-plugin-core }}
-      rust-plugin-fs: ${{ steps.filter.outputs.rust-plugin-fs }}
-      rust-extensions: ${{ steps.filter.outputs.rust-extensions }}
-      rust-plugins: ${{ steps.filter.outputs.rust-plugins }}
-      rust-core: ${{ steps.filter.outputs.rust-core }}
-      rust-pack: ${{ steps.filter.outputs.rust-pack }}
-      rust-cli: ${{ steps.filter.outputs.rust-cli }}
-      rust-root: ${{ steps.filter.outputs.rust-root }}
-      # Composite flags for convenience
-      needs_wheel: ${{ steps.composite.outputs.needs_wheel }}
-      needs_rust_checks: ${{ steps.composite.outputs.needs_rust_checks }}
-      needs_python_tests: ${{ steps.composite.outputs.needs_python_tests }}
-      needs_sdk_build: ${{ steps.composite.outputs.needs_sdk_build }}
-      needs_gallery_tests: ${{ steps.composite.outputs.needs_gallery_tests }}
-      needs_docs_build: ${{ steps.composite.outputs.needs_docs_build }}
-      # Rust crate dependency flags (includes transitive deps)
-      needs_rust_core: ${{ steps.rust-deps.outputs.needs_core }}
-      needs_rust_cli: ${{ steps.rust-deps.outputs.needs_cli }}
-      needs_rust_pack: ${{ steps.rust-deps.outputs.needs_pack }}
+      jobs: ${{ steps.plan.outputs.jobs }}
+      crates: ${{ steps.plan.outputs.crates }}
+      extra_tests: ${{ steps.plan.outputs.extra_tests }}
+      host: ${{ steps.plan.outputs.host }}
+      platforms: ${{ steps.plan.outputs.platforms }}
+      python_matrix: ${{ steps.plan.outputs.python_matrix }}
+      python: ${{ steps.plan.outputs.python }}
+      full: ${{ steps.plan.outputs.full }}
     steps:
       - uses: actions/checkout@v7
-
-      - name: Detect file changes
-        uses: dorny/paths-filter@v4
-        id: filter
         with:
-          filters: |
-            rust:
-              - 'src/**'
-              - 'crates/**'
-              - 'Cargo.toml'
-              - 'Cargo.lock'
-              - '.cargo/**'
-              - 'benches/**'
-              - 'tests/rust/**'
-            rust-signals:
-              - 'crates/auroraview-signals/**'
-            rust-protect:
-              - 'crates/auroraview-protect/**'
-            rust-plugin-core:
-              - 'crates/auroraview-plugins/core/**'
-            rust-plugin-fs:
-              - 'crates/auroraview-plugins/fs/**'
-            rust-extensions:
-              - 'crates/auroraview-extensions/**'
-            rust-plugins:
-              - 'crates/auroraview-plugins/Cargo.toml'
-              - 'crates/auroraview-plugins/src/**'
-            rust-core:
-              - 'crates/auroraview-core/**'
-            rust-pack:
-              - 'crates/auroraview-pack/**'
-            rust-cli:
-              - 'crates/auroraview-cli/**'
-            rust-root:
-              - 'src/**'
-              - 'Cargo.toml'
-            python:
-              - 'python/**'
-              - 'pyproject.toml'
-              - 'tests/python/**'
-              - 'tests/*.py'
-              - 'noxfile.py'
-            sdk:
-              - 'packages/auroraview-sdk/**'
-            gallery:
-              - 'gallery/**'
-            docs:
-              - 'docs/**'
-              - '*.md'
-              - 'website/**'
-            ci:
-              - '.github/**'
-              - 'justfile'
-              - 'scripts/ci/test_gallery_ci.py'
-              - 'scripts/ci/test_release_workflows.py'
-              - 'scripts/ci/stage_gallery_wheel.py'
-              - 'scripts/ci/test_gallery_lifecycle.ps1'
-              - 'scripts/ci/check_wheel_native_import.py'
-              - 'scripts/ci/test_check_wheel_native_import.py'
-              - 'scripts/ci/test_rust_crates_guard.py'
-              - 'tests/test_gallery_cdp.py'
-              - 'scripts/audit_unsafe.py'
-              - 'scripts/unsafe_allowlist.txt'
-              - '.pre-commit-config.yaml'
-              - '.codecov.yml'
-            tests:
-              - 'tests/**'
-              - 'benches/**'
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Set up workflow tools
+        uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
+        with:
+          version: '0.9.40'
+          github-token: ${{ github.token }}
+          cache: 'false'
+          tools: 'just python'
+      - id: plan
+        run: vx just ci-route
+      - name: Check repository links and package identities
+        run: vx just check-repository-links
+      - name: Validate workflow routing
+        if: steps.plan.outputs.full == 'true'
+        run: vx just test-ci-routing
 
-      - name: Compute Rust dependency chain
-        id: rust-deps
-        run: |
-          # Direct changes
-          signals="${{ steps.filter.outputs.rust-signals }}"
-          protect="${{ steps.filter.outputs.rust-protect }}"
-          plugin_core="${{ steps.filter.outputs.rust-plugin-core }}"
-          plugin_fs="${{ steps.filter.outputs.rust-plugin-fs }}"
-          extensions="${{ steps.filter.outputs.rust-extensions }}"
-          plugins="${{ steps.filter.outputs.rust-plugins }}"
-          core="${{ steps.filter.outputs.rust-core }}"
-          pack="${{ steps.filter.outputs.rust-pack }}"
-          cli="${{ steps.filter.outputs.rust-cli }}"
-          root="${{ steps.filter.outputs.rust-root }}"
-          ci="${{ steps.filter.outputs.ci }}"
+  docs-build:
+    needs: path-filter
+    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'docs-build')
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
 
-          # Compute transitive dependencies
-          # auroraview-plugins: depends on plugin-core, plugin-fs, extensions
-          if [[ "$plugins" == "true" || "$plugin_core" == "true" || "$plugin_fs" == "true" || "$extensions" == "true" ]]; then
-            needs_plugins="true"
-          else
-            needs_plugins="false"
-          fi
+  codeql:
+    needs: path-filter
+    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'codeql')
+    uses: ./.github/workflows/codeql.yml
+    permissions:
+      contents: read
+      security-events: write
 
-          # auroraview-core: depends on signals, plugins
-          if [[ "$core" == "true" || "$signals" == "true" || "$needs_plugins" == "true" || "$ci" == "true" ]]; then
-            needs_core="true"
-          else
-            needs_core="false"
-          fi
+  audit:
+    needs: path-filter
+    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'audit')
+    uses: ./.github/workflows/security-audit.yml
 
-          # auroraview-pack: depends on protect (optional)
-          if [[ "$pack" == "true" || "$protect" == "true" || "$ci" == "true" ]]; then
-            needs_pack="true"
-          else
-            needs_pack="false"
-          fi
+  rust-crates:
+    needs: path-filter
+    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'rust-crates')
+    uses: ./.github/workflows/rust-crates-ci.yml
+    with:
+      crates: ${{ needs.path-filter.outputs.crates }}
 
-          # auroraview-cli: depends on core, pack
-          if [[ "$cli" == "true" || "$needs_core" == "true" || "$needs_pack" == "true" || "$ci" == "true" ]]; then
-            needs_cli="true"
-          else
-            needs_cli="false"
-          fi
+  dcc:
+    needs: [path-filter, pre-build]
+    if: |
+      !cancelled() && needs.path-filter.result == 'success' &&
+      contains(fromJSON(needs.path-filter.outputs.jobs), 'dcc') &&
+      (github.event_name == 'push' || needs.pre-build.result == 'success')
+    uses: ./.github/workflows/dcc-integration.yml
+    with:
+      dcc: ${{ needs.path-filter.outputs.host }}
+      wheel: ${{ github.event_name != 'push' && 'wheels-linux-x86_64' || '' }}
 
-          echo "needs_core=$needs_core" >> $GITHUB_OUTPUT
-          echo "needs_pack=$needs_pack" >> $GITHUB_OUTPUT
-          echo "needs_cli=$needs_cli" >> $GITHUB_OUTPUT
-
-      - name: Compute composite flags
-        id: composite
-        run: |
-          rust="${{ steps.filter.outputs.rust }}"
-          python="${{ steps.filter.outputs.python }}"
-          sdk="${{ steps.filter.outputs.sdk }}"
-          gallery="${{ steps.filter.outputs.gallery }}"
-          docs="${{ steps.filter.outputs.docs }}"
-          ci="${{ steps.filter.outputs.ci }}"
-
-          # needs_wheel: when Rust, Python, or SDK changes (need to rebuild wheel)
-          if [[ "$rust" == "true" || "$python" == "true" || "$sdk" == "true" || "$ci" == "true" ]]; then
-            echo "needs_wheel=true" >> $GITHUB_OUTPUT
-          else
-            echo "needs_wheel=false" >> $GITHUB_OUTPUT
-          fi
-
-          # needs_rust_checks: when Rust code changes
-          if [[ "$rust" == "true" || "$ci" == "true" ]]; then
-            echo "needs_rust_checks=true" >> $GITHUB_OUTPUT
-          else
-            echo "needs_rust_checks=false" >> $GITHUB_OUTPUT
-          fi
-
-          # needs_python_tests: when Python or Rust changes (Rust changes may affect Python bindings)
-          if [[ "$python" == "true" || "$rust" == "true" || "$ci" == "true" ]]; then
-            echo "needs_python_tests=true" >> $GITHUB_OUTPUT
-          else
-            echo "needs_python_tests=false" >> $GITHUB_OUTPUT
-          fi
-
-          # needs_sdk_build: when SDK changes
-          if [[ "$sdk" == "true" || "$ci" == "true" ]]; then
-            echo "needs_sdk_build=true" >> $GITHUB_OUTPUT
-          else
-            echo "needs_sdk_build=false" >> $GITHUB_OUTPUT
-          fi
-
-          # needs_gallery_tests: when Gallery or SDK changes (Gallery depends on SDK)
-          if [[ "$gallery" == "true" || "$sdk" == "true" || "$ci" == "true" ]]; then
-            echo "needs_gallery_tests=true" >> $GITHUB_OUTPUT
-          else
-            echo "needs_gallery_tests=false" >> $GITHUB_OUTPUT
-          fi
-
-          # needs_docs_build: when docs change
-          if [[ "$docs" == "true" || "$ci" == "true" ]]; then
-            echo "needs_docs_build=true" >> $GITHUB_OUTPUT
-          else
-            echo "needs_docs_build=false" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Summary of detected changes
-        run: |
-          echo "## 🔍 Detected Changes" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### High-Level Categories" >> $GITHUB_STEP_SUMMARY
-          echo "| Category | Changed | Will Run |" >> $GITHUB_STEP_SUMMARY
-          echo "|----------|---------|----------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Rust | ${{ steps.filter.outputs.rust }} | Rust checks, CLI build |" >> $GITHUB_STEP_SUMMARY
-          echo "| Python | ${{ steps.filter.outputs.python }} | Python tests |" >> $GITHUB_STEP_SUMMARY
-          echo "| SDK | ${{ steps.filter.outputs.sdk }} | SDK build |" >> $GITHUB_STEP_SUMMARY
-          echo "| Gallery | ${{ steps.filter.outputs.gallery }} | Gallery E2E |" >> $GITHUB_STEP_SUMMARY
-          echo "| Docs | ${{ steps.filter.outputs.docs }} | Docs build |" >> $GITHUB_STEP_SUMMARY
-          echo "| CI | ${{ steps.filter.outputs.ci }} | All checks |" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Rust Crate Changes" >> $GITHUB_STEP_SUMMARY
-          echo "| Crate | Direct Change | Will Test |" >> $GITHUB_STEP_SUMMARY
-          echo "|-------|---------------|-----------|" >> $GITHUB_STEP_SUMMARY
-          echo "| aurora-signals | ${{ steps.filter.outputs.rust-signals }} | ${{ steps.filter.outputs.rust-signals }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| aurora-protect | ${{ steps.filter.outputs.rust-protect }} | ${{ steps.filter.outputs.rust-protect }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| auroraview-core | ${{ steps.filter.outputs.rust-core }} | ${{ steps.rust-deps.outputs.needs_core }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| auroraview-pack | ${{ steps.filter.outputs.rust-pack }} | ${{ steps.rust-deps.outputs.needs_pack }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| auroraview-cli | ${{ steps.filter.outputs.rust-cli }} | ${{ steps.rust-deps.outputs.needs_cli }} |" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Composite Flags" >> $GITHUB_STEP_SUMMARY
-          echo "- needs_wheel: ${{ steps.composite.outputs.needs_wheel }}" >> $GITHUB_STEP_SUMMARY
-          echo "- needs_rust_checks: ${{ steps.composite.outputs.needs_rust_checks }}" >> $GITHUB_STEP_SUMMARY
-          echo "- needs_python_tests: ${{ steps.composite.outputs.needs_python_tests }}" >> $GITHUB_STEP_SUMMARY
-          echo "- needs_sdk_build: ${{ steps.composite.outputs.needs_sdk_build }}" >> $GITHUB_STEP_SUMMARY
-          echo "- needs_gallery_tests: ${{ steps.composite.outputs.needs_gallery_tests }}" >> $GITHUB_STEP_SUMMARY
-          echo "- needs_docs_build: ${{ steps.composite.outputs.needs_docs_build }}" >> $GITHUB_STEP_SUMMARY
-
-  # =============================================================================
-  # Commit Lint - Validate commit messages follow Conventional Commits
-  # =============================================================================
   commitlint:
     name: Commit Lint
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
 
       - name: Setup vx
         uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
@@ -316,24 +122,26 @@ jobs:
           vx bunx commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
 
   # =============================================================================
-  # Quick Checks - Always run for code quality (fast, < 5 min)
+  # Fast source checks and the MSRV compile check
   # =============================================================================
   quick-checks:
     name: Quick Checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [path-filter]
-    if: needs.path-filter.outputs.needs_rust_checks == 'true' || needs.path-filter.outputs.python == 'true'
+    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'quick-checks')
     steps:
       - uses: actions/checkout@v7
 
       - name: Free disk space
+        if: needs.path-filter.outputs.crates != '[]'
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo docker image prune --all --force || true
           df -h
 
       - name: Setup Rust
+        if: needs.path-filter.outputs.crates != '[]'
         uses: dtolnay/rust-toolchain@1.95.0
         with:
           components: rustfmt,clippy
@@ -343,86 +151,84 @@ jobs:
         with:
           version: '0.9.40'
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          tools: 'just python uv'
+          cache: 'false'
 
-      - name: Check canonical repository links
-        run: vx just check-repository-links
-
-      - name: Check Gallery release and diagnostic contracts
+      - name: Check Gallery and release contracts
+        if: contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-frontend') || needs.path-filter.outputs.full == 'true'
         run: vx just gallery-ci-check
 
-      - name: Check release workflow contracts
-        if: needs.path-filter.outputs.ci == 'true'
-        run: vx uv run --no-project --python 3.11 --with pytest --with pyyaml -m unittest discover -s scripts/ci -p test_release_workflows.py -v
-
-      - name: Cache Rust
-        uses: actions/cache@v5
+      - uses: ./.github/actions/cache-setup
+        if: needs.path-filter.outputs.crates != '[]'
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-quick-${{ hashFiles('Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-quick-
+          cache-type: rust
 
       - name: Check Rust formatting
-        if: needs.path-filter.outputs.needs_rust_checks == 'true'
+        if: needs.path-filter.outputs.crates != '[]'
         run: cargo fmt --all -- --check
 
       - name: Audit unsafe usage
-        if: needs.path-filter.outputs.needs_rust_checks == 'true'
+        if: needs.path-filter.outputs.crates != '[]'
         run: vx just unsafe-audit
 
       - name: Check host-adapter contract Rust/Python capability parity
-        # Must also run for Python-only changes: the guard's whole job is
-        # catching drift between the Rust and Python declarations, and a
-        # Python-only edit to `adapter/backends.py` is one of the two ways
-        # that drift happens. Gating it on `needs_rust_checks` alone would
-        # skip exactly that case.
-        if: needs.path-filter.outputs.needs_rust_checks == 'true' || needs.path-filter.outputs.needs_python_tests == 'true'
+        # Both Python and Rust can change this contract.
+        if: needs.path-filter.outputs.crates != '[]' || needs.path-filter.outputs.python == 'true'
         run: vx python scripts/ci/check_contract_capability_parity.py
 
       # Offline red/green tests for the GH-528 wheel-lane preflight guard. This
       # proves the guard fails loudly on a missing _core import / skipped icon
       # module and passes on a healthy lane, without needing a built wheel.
       - name: Check wheel native-import guard offline contract (GH-528)
-        if: needs.path-filter.outputs.needs_rust_checks == 'true' || needs.path-filter.outputs.needs_python_tests == 'true'
+        if: needs.path-filter.outputs.crates != '[]' || needs.path-filter.outputs.python == 'true'
         run: vx python -m unittest discover -s scripts/ci -p test_check_wheel_native_import.py -v
 
       # Red/green contract for the optional-dependency guard added by #553:
       # it must fail closed on cargo errors and run on pull requests.
       - name: Check Rust crates dependency guard contract
-        if: needs.path-filter.outputs.needs_rust_checks == 'true' || needs.path-filter.outputs.needs_python_tests == 'true'
+        if: needs.path-filter.outputs.crates != '[]' || needs.path-filter.outputs.python == 'true'
         run: vx --with jq uv run --no-project --python 3.11 --with pyyaml -m unittest discover -s scripts/ci -p test_rust_crates_guard.py -v
       - name: Check capture_file_drop tri-state passthrough (RFC 0017)
         # Scans python/auroraview, so Python-only changes can regress it;
         # the Rust half of the contract is enforced by the type system.
-        if: needs.path-filter.outputs.needs_rust_checks == 'true' || needs.path-filter.outputs.needs_python_tests == 'true'
+        if: needs.path-filter.outputs.crates != '[]' || needs.path-filter.outputs.python == 'true'
         run: vx python scripts/ci/check_capture_file_drop_defaults.py
 
       - name: Check Browser-mode drag-drop capture isolation (RFC 0016)
         # Purely a Rust-side contract (browser crate + src/webview).
-        if: needs.path-filter.outputs.needs_rust_checks == 'true'
+        if: needs.path-filter.outputs.crates != '[]'
         run: vx python scripts/ci/check_browser_no_drag_drop_capture.py
 
       - name: Install system dependencies
-        if: needs.path-filter.outputs.needs_rust_checks == 'true'
+        if: needs.path-filter.outputs.crates != '[]'
         run: |
           bash scripts/ci/configure_apt.sh
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libgtk-3-dev libglib2.0-dev libxdo-dev pkg-config
 
       - name: Build frontend assets (required by auroraview-assets)
-        if: needs.path-filter.outputs.needs_rust_checks == 'true'
+        if: needs.path-filter.outputs.crates != '[]'
         run: vx just ci-assets-build
 
       - name: Check Python formatting (ruff)
-        if: needs.path-filter.outputs.python == 'true' || needs.path-filter.outputs.ci == 'true'
+        if: needs.path-filter.outputs.python == 'true'
         run: vx uvx ruff check python/ tests/ && vx uvx ruff format --check python/ tests/
 
-      - name: Cargo check (fast compile check)
-        if: needs.path-filter.outputs.needs_rust_checks == 'true'
-        run: cargo check --workspace --all-targets --all-features
+      - name: Check affected packages on MSRV
+        if: needs.path-filter.outputs.crates != '[]'
+        env:
+          CRATES: ${{ needs.path-filter.outputs.crates }}
+        run: |
+          mapfile -t args < <(jq -r '.[] | "-p", .' <<< "$CRATES")
+          cargo check "${args[@]}" --all-targets --all-features
+
+      - name: Test changed crates without a dedicated suite
+        if: needs.path-filter.outputs.extra_tests != '[]'
+        env:
+          PACKAGES: ${{ needs.path-filter.outputs.extra_tests }}
+        run: |
+          mapfile -t args < <(jq -r '.[] | "-p", .' <<< "$PACKAGES")
+          cargo test "${args[@]}"
 
   # =============================================================================
   # Clippy - Rust linting (parallel with quick-checks)
@@ -432,7 +238,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [path-filter]
-    if: needs.path-filter.outputs.needs_rust_checks == 'true'
+    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'clippy')
     steps:
       - uses: actions/checkout@v7
 
@@ -465,19 +271,16 @@ jobs:
       - name: Build frontend assets (required by auroraview-assets)
         run: vx just ci-assets-build
 
-      - name: Cache Rust
-        uses: actions/cache@v5
+      - uses: ./.github/actions/cache-setup
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-clippy-${{ hashFiles('Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-clippy-
+          cache-type: rust
 
       - name: Run Clippy
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+        env:
+          CRATES: ${{ needs.path-filter.outputs.crates }}
+        run: |
+          mapfile -t args < <(jq -r '.[] | "-p", .' <<< "$CRATES")
+          cargo clippy "${args[@]}" --all-targets --all-features -- -D warnings
 
   # =============================================================================
   # SDK Build - TypeScript SDK (parallel, no dependencies)
@@ -485,7 +288,7 @@ jobs:
   sdk-build:
     name: SDK CI
     needs: [path-filter]
-    if: needs.path-filter.outputs.needs_sdk_build == 'true'
+    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'sdk-build')
     uses: ./.github/workflows/sdk-ci.yml
     with:
       artifact-prefix: 'pr-'
@@ -501,21 +304,13 @@ jobs:
     timeout-minutes: 25
     needs: [path-filter, sdk-build]
     if: |
-      always() &&
-      (needs.path-filter.outputs.needs_wheel == 'true') &&
+      !cancelled() && needs.path-filter.result == 'success' &&
+      contains(fromJSON(needs.path-filter.outputs.jobs), 'pre-build') &&
       (needs.sdk-build.result == 'success' || needs.sdk-build.result == 'skipped')
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            target: x86_64
-            artifact-name: wheels-linux-x86_64
-            maturin-args: '--release --out dist --find-interpreter --features python-bindings,ext-module,abi3-py38'
-          - os: windows-latest
-            target: x64
-            artifact-name: wheels-windows-x64
-            maturin-args: '--release --out dist --find-interpreter --features python-bindings,ext-module,abi3-py38,win-webview2'
+        os: ${{ fromJSON(needs.path-filter.outputs.platforms) }}
     steps:
       - uses: actions/checkout@v7
 
@@ -529,11 +324,12 @@ jobs:
       - name: Build and Test Wheel
         uses: ./.github/actions/build-wheel
         with:
-          target: ${{ matrix.target }}
+          target: ${{ runner.os == 'Windows' && 'x64' || 'x86_64' }}
           python-version: '3.11'
-          maturin-args: ${{ matrix.maturin-args }}
+          maturin-args: --release --out dist --find-interpreter --features python-bindings,ext-module,abi3-py38${{ runner.os == 'Windows' && ',win-webview2' || '' }}
           test-wheel: 'true'
-          artifact-name: ${{ matrix.artifact-name }}
+          artifact-name: ${{ runner.os == 'Windows' && 'wheels-windows-x64' || 'wheels-linux-x86_64' }}
+          retention-days: '1'
 
       - name: Test native Windows background color
         if: runner.os == 'Windows'
@@ -544,34 +340,26 @@ jobs:
   # =============================================================================
   python37-test:
     name: Python 3.7 (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'windows-latest' && 'windows-2022' || 'ubuntu-22.04' }}
     timeout-minutes: 25
     needs: [path-filter]
-    if: needs.path-filter.outputs.needs_python_tests == 'true'
+    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'python37-test')
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-22.04
-            target: x86_64
-            artifact-name: wheels-linux-x86_64-py37
-            maturin-args: '--release --out dist -i python3.7 --features python-bindings,ext-module'
-          - os: windows-2022
-            target: x64
-            artifact-name: wheels-windows-x64-py37
-            maturin-args: '--release --out dist -i python3.7 --features python-bindings,ext-module,win-webview2'
+        os: ${{ fromJSON(needs.path-filter.outputs.platforms) }}
     steps:
       - uses: actions/checkout@v7
 
       - name: Build Python 3.7 Wheel
         uses: ./.github/actions/build-wheel
         with:
-          target: ${{ matrix.target }}
+          target: ${{ runner.os == 'Windows' && 'x64' || 'x86_64' }}
           python-version: '3.7'
           rust-version: '1.95.0'
-          maturin-args: ${{ matrix.maturin-args }}
+          maturin-args: --release --out dist -i python3.7 --features python-bindings,ext-module${{ runner.os == 'Windows' && ',win-webview2' || '' }}
           test-wheel: 'true'
-          artifact-name: ${{ matrix.artifact-name }}
+          upload-wheel: 'false'
           use-sccache: 'false'
 
       # Run unit tests on Python 3.7 to catch encoding and compatibility issues
@@ -585,7 +373,9 @@ jobs:
           pip install pytest pytest-cov pytest-timeout pyyaml
 
           # Install the built wheel
-          wheel_file=$(ls -t dist/*.whl | head -1)
+          wheels=(dist/*.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]] || exit 1
+          wheel_file="${wheels[0]}"
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
 
@@ -639,8 +429,8 @@ jobs:
     timeout-minutes: 20
     needs: [path-filter, quick-checks]
     if: |
-      always() &&
-      needs.path-filter.outputs.needs_rust_checks == 'true' &&
+      !cancelled() && needs.path-filter.result == 'success' &&
+      contains(fromJSON(needs.path-filter.outputs.jobs), 'rust-tests') &&
       (needs.quick-checks.result == 'success' || needs.quick-checks.result == 'skipped')
     steps:
       - uses: actions/checkout@v7
@@ -715,16 +505,9 @@ jobs:
       - name: Build frontend assets (required by auroraview-assets)
         run: vx just ci-assets-build
 
-      - name: Cache Rust
-        uses: actions/cache@v5
+      - uses: ./.github/actions/cache-setup
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-coverage-${{ hashFiles('Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-coverage-
+          cache-type: rust
 
       # The root-package coverage lane does not select core's integration tests.
       - name: Check parent-handle contract boundary
@@ -759,7 +542,7 @@ jobs:
         run: vx just ci-docs-rust-msrv
 
       - name: Upload nextest JUnit report
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v6
         with:
           name: rust-nextest-junit
@@ -785,28 +568,13 @@ jobs:
     timeout-minutes: 15
     needs: [path-filter, quick-checks, pre-build]
     if: |
-      always() &&
-      needs.path-filter.outputs.needs_python_tests == 'true' &&
+      !cancelled() && needs.path-filter.result == 'success' &&
+      contains(fromJSON(needs.path-filter.outputs.jobs), 'python-tests') &&
       (needs.quick-checks.result == 'success' || needs.quick-checks.result == 'skipped') &&
       needs.pre-build.result == 'success'
     strategy:
       fail-fast: false
-      matrix:
-        # macOS wheels are validated by Release on the macOS runner. Hosted
-        # macOS capacity is not a required PR gate.
-        os: [ubuntu-latest, windows-latest]
-        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13"]
-        exclude:
-          # Reduce matrix size - test edge versions on all platforms, middle versions on Linux only
-          - os: windows-latest
-            python-version: "3.9"
-          - os: windows-latest
-            python-version: "3.10"
-        include:
-          - os: ubuntu-latest
-            artifact-name: wheels-linux-x86_64
-          - os: windows-latest
-            artifact-name: wheels-windows-x64
+      matrix: ${{ fromJSON(needs.path-filter.outputs.python_matrix) }}
     steps:
       - uses: actions/checkout@v7
 
@@ -838,7 +606,9 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          wheel_file=$(ls -t dist/*.whl | head -1)
+          wheels=(dist/*.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]] || exit 1
+          wheel_file="${wheels[0]}"
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
           # PySide6<6.7 doesn't support Python 3.13+, use PySide6>=6.8 for Python 3.13+
@@ -895,18 +665,14 @@ jobs:
     timeout-minutes: 10
     needs: [path-filter, quick-checks, pre-build]
     if: |
-      always() &&
-      needs.path-filter.outputs.needs_wheel == 'true' &&
+      !cancelled() && needs.path-filter.result == 'success' &&
+      contains(fromJSON(needs.path-filter.outputs.jobs), 'wheel-build') &&
       (needs.quick-checks.result == 'success' || needs.quick-checks.result == 'skipped') &&
       needs.pre-build.result == 'success'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            artifact-name: wheels-linux-x86_64
-          - os: windows-latest
-            artifact-name: wheels-windows-x64
+        os: ${{ fromJSON(needs.path-filter.outputs.platforms) }}
     steps:
       - uses: actions/checkout@v7
 
@@ -918,14 +684,16 @@ jobs:
       - name: Download pre-built wheel
         uses: actions/download-artifact@v8
         with:
-          name: ${{ matrix.artifact-name }}
+          name: ${{ runner.os == 'Windows' && 'wheels-windows-x64' || 'wheels-linux-x86_64' }}
           path: dist/
 
       - name: Validate wheel
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          wheel_file=$(ls -t dist/*.whl | head -1)
+          wheels=(dist/*.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]] || exit 1
+          wheel_file="${wheels[0]}"
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
           python -c "import auroraview; print(f'Wheel validation OK: {auroraview.__version__}')"
@@ -941,8 +709,8 @@ jobs:
     timeout-minutes: 15
     needs: [path-filter, quick-checks, pre-build]
     if: |
-      always() &&
-      needs.path-filter.outputs.needs_python_tests == 'true' &&
+      !cancelled() && needs.path-filter.result == 'success' &&
+      contains(fromJSON(needs.path-filter.outputs.jobs), 'qt-tests') &&
       (needs.quick-checks.result == 'success' || needs.quick-checks.result == 'skipped') &&
       needs.pre-build.result == 'success'
     steps:
@@ -963,7 +731,9 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          wheel_file=$(ls -t dist/*.whl | head -1)
+          wheels=(dist/*.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]] || exit 1
+          wheel_file="${wheels[0]}"
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
           pip install qtpy "PySide6<6.7" pytest pytest-qt pytest-cov pytest-timeout
@@ -996,7 +766,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [path-filter]
-    if: needs.path-filter.outputs.needs_rust_checks == 'true'
+    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'benchmark')
     steps:
       - uses: actions/checkout@v7
 
@@ -1008,16 +778,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libglib2.0-dev libxdo-dev pkg-config
 
-      - name: Cache Rust
-        uses: actions/cache@v5
+      - uses: ./.github/actions/cache-setup
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-bench-${{ hashFiles('Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-bench-
+          cache-type: rust
 
       - uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
@@ -1036,7 +799,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     needs: [path-filter]
-    if: needs.path-filter.outputs.needs_rust_checks == 'true'
+    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'cli-build')
     strategy:
       fail-fast: false
       matrix:
@@ -1080,6 +843,7 @@ jobs:
 
       # Upload CLI artifact for reuse by gallery-pack
       - name: Upload CLI artifact
+        if: contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-pack')
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact-name }}
@@ -1096,17 +860,19 @@ jobs:
     timeout-minutes: 10
     needs: [path-filter, sdk-build]
     if: |
-      always() &&
-      needs.path-filter.outputs.needs_gallery_tests == 'true' &&
+      !cancelled() && needs.path-filter.result == 'success' &&
+      contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-frontend') &&
       (needs.sdk-build.result == 'success' || needs.sdk-build.result == 'skipped')
     steps:
       - uses: actions/checkout@v7
 
-      - name: Setup AuroraView Environment
-        uses: ./.github/actions/setup-auroraview
+      - name: Set up workflow tools
+        uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
-          install-dependencies: 'false'
-          cache-key-suffix: 'pr-gallery-frontend'
+          version: '0.9.40'
+          github-token: ${{ github.token }}
+          cache: 'false'
+          tools: 'just bun node'
 
       - name: Download SDK package
         if: needs.sdk-build.result == 'success'
@@ -1138,12 +904,16 @@ jobs:
   # =============================================================================
   gallery-e2e:
     name: Gallery E2E Tests
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [path-filter, sdk-build, gallery-frontend]
     if: |
-      always() &&
-      needs.path-filter.outputs.needs_gallery_tests == 'true' &&
+      !cancelled() && needs.path-filter.result == 'success' &&
+      contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-e2e') &&
       (needs.sdk-build.result == 'success' || needs.sdk-build.result == 'skipped') &&
       needs.gallery-frontend.result == 'success'
     steps:
@@ -1283,8 +1053,8 @@ jobs:
     timeout-minutes: 25
     needs: [path-filter, cli-build, pre-build, sdk-build, gallery-frontend]
     if: |
-      always() &&
-      needs.path-filter.outputs.needs_gallery_tests == 'true' &&
+      !cancelled() && needs.path-filter.result == 'success' &&
+      contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-pack') &&
       (needs.cli-build.result == 'success' || needs.cli-build.result == 'skipped') &&
       (needs.pre-build.result == 'success' || needs.pre-build.result == 'skipped') &&
       needs.gallery-frontend.result == 'success'
@@ -1505,116 +1275,44 @@ jobs:
             kill $PID 2>/dev/null || true
           fi
 
-      - name: Upload pack artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: gallery-pack-${{ matrix.os }}
-          path: target/pack/auroraview-gallery${{ matrix.exe-ext }}
-          retention-days: 3
-
       - name: Upload native wheel staging receipt
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: gallery-native-wheel-${{ matrix.target }}
           path: test-results/gallery-wheel/receipt.json
+          retention-days: 3
           if-no-files-found: ignore
 
-  # =============================================================================
-  # Docs Build - Only for documentation changes
-  # =============================================================================
-  docs-build:
-    name: Docs Build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs: [path-filter]
-    if: needs.path-filter.outputs.needs_docs_build == 'true'
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup AuroraView Environment
-        uses: ./.github/actions/setup-auroraview
-        with:
-          install-dependencies: 'false'
-          cache-key-suffix: 'pr-docs'
-
-      - name: Build docs
-        run: vx just ci-docs-build
-
-      - name: Upload docs artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: docs-build
-          path: docs/.vitepress/dist
-          retention-days: 3
-
-  # =============================================================================
-  # Final Gate - All critical checks must pass
-  # =============================================================================
   pr-ready:
     name: PR Ready
     runs-on: ubuntu-latest
-    needs: [path-filter, pre-build, python37-test, quick-checks, clippy, python-tests, rust-tests, wheel-build, qt-tests, cli-build, gallery-frontend, gallery-e2e, gallery-pack, sdk-build, benchmark, docs-build]
-    if: always()
+    timeout-minutes: 3
+    needs: [path-filter, commitlint, docs-build, codeql, audit, rust-crates, dcc,
+            pre-build, python37-test, quick-checks, clippy, python-tests, rust-tests,
+            wheel-build, qt-tests, cli-build, gallery-frontend, gallery-e2e,
+            gallery-pack, sdk-build, benchmark]
+    if: always() && github.event_name != 'push'
     steps:
-      - name: Check results
+      - name: Require every planned job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        shell: python
         run: |
-          echo "## PR Check Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          # Show what was detected
-          echo "### 🔍 Change Detection" >> $GITHUB_STEP_SUMMARY
-          echo "- Rust: ${{ needs.path-filter.outputs.rust }}" >> $GITHUB_STEP_SUMMARY
-          echo "- Python: ${{ needs.path-filter.outputs.python }}" >> $GITHUB_STEP_SUMMARY
-          echo "- SDK: ${{ needs.path-filter.outputs.sdk }}" >> $GITHUB_STEP_SUMMARY
-          echo "- Gallery: ${{ needs.path-filter.outputs.gallery }}" >> $GITHUB_STEP_SUMMARY
-          echo "- Docs: ${{ needs.path-filter.outputs.docs }}" >> $GITHUB_STEP_SUMMARY
-          echo "- CI: ${{ needs.path-filter.outputs.ci }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          echo "### 📋 Job Results" >> $GITHUB_STEP_SUMMARY
-
-          failed=0
-          while IFS='|' read -r job result; do
-            if [ "$result" = "success" ]; then
-              echo "- ✅ $job" >> $GITHUB_STEP_SUMMARY
-            elif [ "$result" = "skipped" ]; then
-              echo "- ⏭️ $job (skipped - not needed)" >> $GITHUB_STEP_SUMMARY
-            elif [ "$result" = "cancelled" ] || [ "$result" = "abandoned" ]; then
-              echo "- ⚪ $job ($result)" >> $GITHUB_STEP_SUMMARY
-            else
-              echo "- ❌ $job ($result)" >> $GITHUB_STEP_SUMMARY
-              # Only fail if the job was supposed to run (not skipped)
-              if [ "$result" != "skipped" ]; then
-                failed=1
-              fi
-            fi
-          done <<'EOF'
-          path-filter|${{ needs.path-filter.result }}
-          pre-build|${{ needs.pre-build.result }}
-          python37-test|${{ needs.python37-test.result }}
-          quick-checks|${{ needs.quick-checks.result }}
-          clippy|${{ needs.clippy.result }}
-          python-tests|${{ needs.python-tests.result }}
-          rust-tests|${{ needs.rust-tests.result }}
-          wheel-build|${{ needs.wheel-build.result }}
-          qt-tests|${{ needs.qt-tests.result }}
-          cli-build|${{ needs.cli-build.result }}
-          gallery-frontend|${{ needs.gallery-frontend.result }}
-          gallery-e2e|${{ needs.gallery-e2e.result }}
-          gallery-pack|${{ needs.gallery-pack.result }}
-          sdk-build|${{ needs.sdk-build.result }}
-          benchmark|${{ needs.benchmark.result }}
-          docs-build|${{ needs.docs-build.result }}
-          EOF
-
-          if [ "$failed" -eq 1 ]; then
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "❌ **PR is not ready for merge**" >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
-
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "✅ **PR is ready for merge!**" >> $GITHUB_STEP_SUMMARY
-
-
+          import json, os
+          results = json.loads(os.environ["RESULTS"])
+          plan = results["path-filter"]
+          if plan["result"] != "success":
+              raise SystemExit("Change detection failed")
+          required = set(json.loads(plan["outputs"]["jobs"])) | {"path-filter"}
+          if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
+              required.add("commitlint")
+          failed = required.difference(results)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              for job, info in sorted(results.items()):
+                  result = info["result"]
+                  print(f"- {job} ({result})", file=summary)
+                  if result != "success" and (job in required or result != "skipped"):
+                      failed.add(job)
+          if failed:
+              raise SystemExit(f"Checks did not pass: {sorted(failed)}")
