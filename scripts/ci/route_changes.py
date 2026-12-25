@@ -243,7 +243,8 @@ def main() -> None:
     print("Selected jobs:", ", ".join(result["jobs"]) or "repository links only")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         for name, value in result.items():
-            print(f"{name}={json.dumps(value)}", file=output)
+            encoded = value if isinstance(value, str) else json.dumps(value)
+            print(f"{name}={encoded}", file=output)
 
 
 if __name__ == "__main__":

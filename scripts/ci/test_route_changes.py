@@ -234,6 +234,50 @@ class Wiring(unittest.TestCase):
         self.assertNotIn("Upload pack artifact", str(self.jobs["gallery-pack"]))
         self.assertIn("gallery-pack", self.jobs["cli-build"]["steps"][-1]["if"])
 
+    def test_host_output_and_dcc_gate(self):
+        job = workflow("dcc-integration")["jobs"]["dcc-test-results"]
+        gate = job["steps"][0]["run"]
+        with tempfile.TemporaryDirectory() as directory:
+            event = Path(directory) / "event"
+            output = Path(directory) / "output"
+            event.write_text("{}")
+            env = dict(
+                os.environ,
+                GITHUB_EVENT_NAME="pull_request",
+                GITHUB_EVENT_PATH=str(event),
+                GITHUB_OUTPUT=str(output),
+                GITHUB_STEP_SUMMARY=str(Path(directory) / "summary"),
+            )
+            results = {name: {"result": "skipped"} for name in job["needs"]}
+            results["test-cross-dcc"]["result"] = "success"
+            results["test-blender"]["result"] = "success"
+            for host, paths in (
+                ("all", ["justfile"]),
+                ("blender", ["tests/python/integration/test_blender_integration.py"]),
+            ):
+                output.write_text("")
+                with (
+                    patch.dict(os.environ, env),
+                    patch.object(route, "changed_files", return_value=paths),
+                ):
+                    route.main()
+                outputs = dict(line.split("=", 1) for line in output.read_text().splitlines())
+                self.assertEqual(outputs["host"], host)
+                run = subprocess.run(
+                    [sys.executable, "-c", gate],
+                    env=dict(env, HOST=outputs["host"], RESULTS=json.dumps(results)),
+                    capture_output=True,
+                )
+                self.assertEqual(run.returncode == 0, host == "blender", run.stderr)
+            for name in ("test-godot", "test-openscad"):
+                results[name]["result"] = "success"
+            run = subprocess.run(
+                [sys.executable, "-c", gate],
+                env=dict(env, HOST="all", RESULTS=json.dumps(results)),
+                capture_output=True,
+            )
+            self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_gate_rejects_failure_cancellation_and_unexpected_skip(self):
         gate = self.jobs["pr-ready"]["steps"][0]["run"]
         with tempfile.TemporaryDirectory() as directory:

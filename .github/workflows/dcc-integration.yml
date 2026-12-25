@@ -259,42 +259,28 @@ jobs:
     needs: [build-wheel, test-blender, test-openscad, test-godot, test-cross-dcc]
     if: always()
     steps:
-      - name: Check results
+      - name: Require selected hosts and the cross-DCC pipeline
+        env:
+          HOST: ${{ inputs.dcc || 'all' }}
+          RESULTS: ${{ toJSON(needs) }}
+        shell: python
         run: |
-          echo "## DCC Integration Test Results" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
+          import json
+          import os
 
-          declare -A jobs=(
-            ["Blender"]="${{ needs.test-blender.result }}"
-            ["OpenSCAD"]="${{ needs.test-openscad.result }}"
-            ["Godot"]="${{ needs.test-godot.result }}"
-            ["Cross-DCC"]="${{ needs.test-cross-dcc.result }}"
-          )
-
-          failed=0
-          if [[ "${{ needs.test-cross-dcc.result }}" != success ]]; then
-            failed=1
-          fi
-          for job in "${!jobs[@]}"; do
-            result="${jobs[$job]}"
-            if [[ "$result" == "success" ]]; then
-              echo "- ✅ $job" >> "$GITHUB_STEP_SUMMARY"
-            elif [[ "$result" == "skipped" ]]; then
-              echo "- ⏭️ $job (skipped)" >> "$GITHUB_STEP_SUMMARY"
-            elif [[ "$result" == "cancelled" ]]; then
-              failed=1
-              echo "- ⚠️ $job (cancelled)" >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "- ❌ $job ($result)" >> "$GITHUB_STEP_SUMMARY"
-              failed=1
-            fi
-          done
-
-          if [[ $failed -eq 1 ]]; then
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "❌ **Some DCC integration tests failed**" >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "✅ **All DCC integration tests passed!**" >> "$GITHUB_STEP_SUMMARY"
+          host = os.environ["HOST"]
+          hosts = {"blender", "openscad", "godot"}
+          if host not in hosts | {"all"}:
+              raise SystemExit(f"Unknown DCC selection: {host!r}")
+          selected = hosts if host == "all" else {host}
+          required = {"test-cross-dcc"} | {"test-" + name for name in selected}
+          results = json.loads(os.environ["RESULTS"])
+          failed = required.difference(results)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              for job, info in sorted(results.items()):
+                  result = info["result"]
+                  print(f"- {job} ({result})", file=summary)
+                  if result != "success" and (job in required or result != "skipped"):
+                      failed.add(job)
+          if failed:
+              raise SystemExit(f"DCC checks did not pass: {sorted(failed)}")
