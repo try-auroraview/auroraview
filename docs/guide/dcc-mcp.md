@@ -14,7 +14,7 @@ it does not own rendering, a DCC scene or a second MCP server.
 | `dcc-mcp-core` | MCP/REST, Skills, discovery and the host execution bridge |
 | Host adapter | Scene API, host main-thread pump, native region and application lifecycle |
 
-The contract package supports Python 3.7+ and Core `>=0.20.25,<0.21`. It imports no
+The contract package supports Python 3.7+ and Core `>=0.20.25,<0.23`. It imports no
 AuroraView native extension, Qt, Blender or Unreal module. The rendering backend
 and the native plugin keep their own supported-version requirements.
 
@@ -25,9 +25,14 @@ remain supported.
 
 ## Declare capabilities
 
+These examples use the [shared tool package](https://github.com/try-auroraview/auroraview-mcp/tree/1a409fae4c3033d9e099a519fad580528d684505).
+Build its wheel from that revision with `vx uv build --wheel` in the linked
+checkout. The historical PyPI service with the same distribution name has a
+different API. The older pinned preview wheel exports `auroraview_dcc_mcp`.
+For read-only service metadata alone use [Companion](../dcc/ecosystem#read-one-service).
+
 ```python
-# Compatibility import for the pinned preview wheel. New source uses auroraview_mcp.
-from auroraview_dcc_mcp import Tool, ToolSet
+from auroraview_mcp import Tool, ToolSet
 
 # host is supplied by the application adapter. Its scene methods execute on
 # the host thread; scene_snapshot reads the application's actual state.
@@ -246,9 +251,9 @@ verify MCP transport discovery. Host unsubscribe must complete synchronously
 and raise on failure; the published session does not support `False` or an
 awaitable as a cleanup result.
 
-The [Unity Core consumer (draft PR #1)](https://github.com/try-auroraview/auroraview-unity/blob/ea25683aa9167ecc6c8156ec85422d91b35a6053/docs/core-runtime.md)
-uses external Python with public Core 0.20.41 and the preview.1 contract wheel
-(metadata version 0.1.0); it embeds no Python interpreter in Unity.
+The [Unity Core consumer](https://github.com/try-auroraview/auroraview-unity/blob/main/docs/core-runtime.md)
+uses an external Python process. Its released preview contract requires Core
+0.20.x. Test the consolidated source wheel with 0.22.7 in a separate environment.
 Current-user named-pipe calls reach the same C#
 `SceneContracts` as the WebView. Unity retains scene access on `EditorApplication.update`.
 Create a `SceneTools` instance for the bound Editor PID, then call

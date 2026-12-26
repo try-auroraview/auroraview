@@ -67,6 +67,10 @@ AuroraView delivers a modern web-based UI layer for both **standalone Python des
 
 See the **[DCC Integration Guide](./docs/dcc/index.md)** and **[Getting Started Guide](./docs/guide/getting-started.md)** for full walkthroughs.
 
+For DCC Buddy, compare [host coverage and engine integration paths](./docs/dcc/ecosystem.md)
+or run `vx python -m auroraview hosts --ecosystem` in an installed environment.
+The catalog includes Unity, Godot and Unreal separately from in-process Python probes.
+
 ---
 
 ## Architecture
@@ -696,8 +700,11 @@ See **[Packing Guide](./docs/guide/packing.md)** and [examples/pack-example.toml
 | **3ds Max** | `QtWebView` / HWND | Supported | [3ds Max Guide](./docs/dcc/3dsmax.md) |
 | **Blender** | Standalone / Floating Window | Supported | [Blender Guide](./docs/dcc/blender.md) |
 | **Nuke** | `QtWebView` | Supported | [DCC Overview](./docs/dcc/index.md) |
-| **Unreal Engine** | HWND (`auroraview-ue`) | In Progress | [Unreal Guide](./docs/dcc/unreal.md) |
-| **Photoshop / Substance** | External / Plugin | Experimental | [Photoshop](./docs/dcc/photoshop.md) • [Substance Painter](./docs/dcc/substance-painter.md) |
+| **Unity Editor** | Win64 WebView2 and C# | Editor preview | [Unity adapter](https://github.com/try-auroraview/auroraview-unity) |
+| **Godot** | External inspector | Read-only sample | [Godot check](./docs/dcc/ecosystem.md#godot) |
+| **Unreal Engine** | Unreal WebBrowser/CEF | Native plugin, version-specific | [Unreal Guide](./docs/dcc/unreal.md) |
+| **MotionBuilder, Designer, Photoshop, ZBrush, SpeedTree** | External companion | Published service context only, per-host acceptance pending | [Host coverage](./docs/dcc/ecosystem.md) |
+| **Substance Painter** | Qt plugin | Experimental | [Substance Painter](./docs/dcc/substance-painter.md) |
 
 ---
 

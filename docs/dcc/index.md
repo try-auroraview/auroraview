@@ -2,32 +2,37 @@
 
 AuroraView is designed specifically for integration with Digital Content Creation (DCC) software.
 
-## Supported Software
+## Host integrations
 
-| DCC Software | Status | Python Version | Integration Mode |
-|--------------|--------|----------------|------------------|
-| [Maya](./maya) | ✅ Supported | 3.7+ | Qt Mode |
-| [Houdini](./houdini) | ✅ Supported | 3.7+ | Qt Mode |
-| [3ds Max](./3dsmax) | ✅ Supported | 3.7+ | Qt Mode |
-| [Blender](./blender) | ✅ Supported | 3.7+ | Desktop / Native Mode |
-| Nuke | ✅ Supported | 3.7+ | Qt Mode |
-| [Substance Painter](./substance-painter) | 🚧 In Progress | 3.9+ | Qt Mode |
-| [Unreal Engine](./unreal) | 🚧 In Progress | 3.9+ | Native Mode (HWND) |
-| [Photoshop](./photoshop) | 🚧 Planned | 3.9+ | WebSocket |
+Run `vx python -m auroraview hosts --ecosystem` for the offline DCC Buddy
+routes. [Host coverage and verification](./ecosystem) separates packaged
+adapters, source previews and external companion windows. Use `hosts --probe`
+inside a Python host to check the current interpreter.
+
+| Software | Integration owner and scope |
+| --- | --- |
+| [Maya](./maya), [Houdini](./houdini), [3ds Max](./3dsmax), Nuke | Independent Qt host packages. Check each host's Python and Qt versions. |
+| [Blender](./blender) | [Extension](https://github.com/try-auroraview/auroraview-blender) with host timers, floating views and optional offscreen rendering |
+| [Unity Editor](https://github.com/try-auroraview/auroraview-unity) | Windows x64 Editor preview using WebView2 and C# |
+| [Unreal Engine](https://github.com/try-auroraview/auroraview-unreal) | Win64 plugin using WebBrowser/CEF, Slate and GameThread dispatch |
+| Godot | External inspector with a real editor bridge. See [the sample](./ecosystem#godot). |
+| MotionBuilder, Substance 3D Designer, [Photoshop](./photoshop), SpeedTree, ZBrush | External context route. In-host panels remain unverified. |
+| [Substance Painter](./substance-painter) | Separate Qt integration in progress |
 
 ## Integration Modes
 
-AuroraView provides three integration modes for different scenarios:
+These Python APIs cover standalone and embedded windows. Engine-specific
+clients can instead use their native renderer and the shared Web SDK.
 
 | Mode | Class | Description | Best For |
 |------|-------|-------------|----------|
-| **Desktop** | `WebView` + `show()` | Independent window with own event loop | Standalone tools, desktop apps |
-| **Native (HWND)** | `WebView` + `parent=hwnd` | Embedded via HWND, no Qt dependency | Blender, Unreal Engine, non-Qt apps |
+| **Desktop** | `WebView` + `show()` | Independent window with own event loop | Standalone tools and companions |
+| **Native (HWND)** | `WebView` + `parent=hwnd` | Native owner or child window | Windows hosts with a verified parent handle |
 | **Qt** | `QtWebView` | Embedded as Qt widget child | Maya, Houdini, Nuke, 3ds Max |
 
 ### Desktop Mode
 
-**Best for:** Standalone tools, development, Blender (floating windows)
+**Best for:** Standalone tools and separate DCC Buddy companion processes
 
 Creates an independent window with its own event loop.
 
@@ -47,7 +52,7 @@ run_desktop(
 
 ### Native Mode (HWND)
 
-**Best for:** Blender, Unreal Engine, non-Qt applications
+**Best for:** Windows applications that provide a stable parent handle
 
 Embeds WebView via HWND without Qt dependency.
 
