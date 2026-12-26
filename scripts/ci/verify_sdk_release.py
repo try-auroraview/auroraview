@@ -87,6 +87,14 @@ def validate(metadata, version):
         raise ValueError("Web SDK must be published from auroraview-web-sdk")
 
 
+def validate_consumers(version, package, gallery):
+    """Keep the compatibility build and the independent Gallery install aligned."""
+    if package.get("name") != PACKAGE or package.get("version") != version:
+        raise ValueError("Core SDK source differs from the pinned Web SDK version")
+    if gallery.get("dependencies", {}).get(PACKAGE) != version:
+        raise ValueError("Gallery must use the exact published Web SDK version")
+
+
 def validate_audit(report, version, pin):
     """Require npm-verified provenance from the independent release workflow."""
     if report.get("invalid") or report.get("missing"):
@@ -227,6 +235,11 @@ def run():
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?", version):
         raise ValueError("Invalid pinned Web SDK version")
     pin = json.loads((ROOT / ".auroraview-sdk-assets.json").read_text(encoding="utf-8"))
+    validate_consumers(
+        version,
+        json.loads((SDK / "package.json").read_text(encoding="utf-8")),
+        json.loads((ROOT / "gallery/package.json").read_text(encoding="utf-8")),
+    )
     with tempfile.TemporaryDirectory(prefix="auroraview-sdk-release-") as temporary:
         consume(Path(temporary), version, pin, args.offline, args.compare_dist)
 

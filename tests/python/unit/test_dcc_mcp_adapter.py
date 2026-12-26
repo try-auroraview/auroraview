@@ -284,6 +284,23 @@ def test_detect_host_dcc_override_wins_and_can_force_standalone():
     assert detect_host_dcc(env=env) is None
 
 
+@pytest.mark.parametrize(
+    "alias,expected",
+    [
+        ("max", "3dsmax"),
+        ("MotionBuilder", "mobu"),
+        ("substance3d-designer", "substance3d_designer"),
+    ],
+)
+def test_context_and_launchers_use_the_same_identity(alias, expected):
+    _skip_without_core()
+    from auroraview.dcc_mcp.host_detect import detect_host_dcc
+
+    assert detect_host_dcc({"AURORAVIEW_HOST_DCC": alias}) == expected
+    adapter = AuroraViewAdapter(_FakeWebView(), host_dcc=alias)
+    assert adapter.get_context()["host_dcc"] == expected
+
+
 def test_adapter_auto_detects_host_dcc():
     """A panel inside Maya declares host_dcc without the caller passing it."""
     _skip_without_core()

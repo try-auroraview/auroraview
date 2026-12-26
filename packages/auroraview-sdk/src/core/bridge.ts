@@ -19,6 +19,7 @@ import type {
   ClipboardAPI,
   ShellAPI,
   AuroraViewState,
+  ResizeDirection,
 } from './types';
 
 /**
@@ -33,6 +34,12 @@ export interface AuroraViewClient {
 
   /** Send an event to Python (fire-and-forget) */
   emit(event: string, data?: unknown): void;
+
+  /** Send a zero-roundtrip native host command */
+  command(cmd: string, payload?: Record<string, unknown>): void;
+
+  /** Start native edge or corner resize for a frameless window */
+  startResize(direction: ResizeDirection): void;
 
   /** Subscribe to an event from Python */
   on<T = unknown>(event: string, handler: EventHandler<T>): Unsubscribe;
@@ -172,6 +179,14 @@ class AuroraViewClientImpl implements AuroraViewClient {
     if (bridge) {
       bridge.send_event(event, data);
     }
+  }
+
+  command(cmd: string, payload?: Record<string, unknown>): void {
+    window.auroraview?.command?.(cmd, payload);
+  }
+
+  startResize(direction: ResizeDirection): void {
+    window.auroraview?.startResize?.(direction);
   }
 
   on<T = unknown>(event: string, handler: EventHandler<T>): Unsubscribe {

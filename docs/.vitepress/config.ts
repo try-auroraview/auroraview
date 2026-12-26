@@ -146,6 +146,7 @@ export default defineConfig({
               text: 'DCC 集成',
               items: [
                 { text: '概述', link: '/zh/dcc/' },
+                { text: '宿主覆盖与验收', link: '/zh/dcc/ecosystem' },
                 { text: 'Maya', link: '/zh/dcc/maya' },
                 { text: 'Houdini', link: '/zh/dcc/houdini' },
                 { text: '3ds Max', link: '/zh/dcc/3dsmax' },
@@ -255,6 +256,7 @@ export default defineConfig({
           text: 'DCC Integration',
           items: [
             { text: 'Overview', link: '/dcc/' },
+            { text: 'Host coverage', link: '/dcc/ecosystem' },
             { text: 'Maya', link: '/dcc/maya' },
             { text: 'Houdini', link: '/dcc/houdini' },
             { text: '3ds Max', link: '/dcc/3dsmax' },

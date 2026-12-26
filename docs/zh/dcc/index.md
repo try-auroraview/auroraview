@@ -2,27 +2,30 @@
 
 AuroraView 专为数字内容创作 (DCC) 软件集成而设计。
 
-## 支持的软件
+## 宿主接入方式
 
-| DCC 软件 | 状态 | Python 版本 | 集成模式 |
-|----------|------|-------------|----------|
-| [Maya](./maya) | ✅ 已支持 | 3.7+ | Qt 模式 |
-| [Houdini](./houdini) | ✅ 已支持 | 3.7+ | Qt 模式 |
-| [3ds Max](./3dsmax) | ✅ 已支持 | 3.7+ | Qt 模式 |
-| [Blender](./blender) | ✅ 已支持 | 3.7+ | 桌面 / 原生模式 |
-| Nuke | ✅ 已支持 | 3.7+ | Qt 模式 |
-| [Substance Painter](./substance-painter) | 🚧 进行中 | 3.9+ | Qt 模式 |
-| [Unreal Engine](./unreal) | 🚧 进行中 | 3.9+ | 原生模式 (HWND) |
-| [Photoshop](./photoshop) | 🚧 计划中 | 3.9+ | WebSocket |
+用 `vx python -m auroraview hosts --ecosystem` 查看 DCC Buddy 的离线接入清单。
+[宿主覆盖与验收](./ecosystem) 区分已发包、源码预览和独立窗口。要判断当前
+Python 进程能否使用某个适配器，请在宿主内执行 `hosts --probe`。
+
+| 软件 | 接入方式和范围 |
+| --- | --- |
+| [Maya](./maya)、[Houdini](./houdini)、[3ds Max](./3dsmax)、Nuke | 独立 Qt 适配包。各宿主的 Python 和 Qt 版本分别核对。 |
+| [Blender](./blender) | [独立扩展](https://github.com/try-auroraview/auroraview-blender) 管理定时器、浮窗和可选离屏渲染。 |
+| [Unity Editor](https://github.com/try-auroraview/auroraview-unity) | Windows x64 编辑器预览，使用 WebView2 和 C#。 |
+| [Unreal Engine](https://github.com/try-auroraview/auroraview-unreal) | Win64 插件，沿用 WebBrowser/CEF、Slate 和游戏线程。 |
+| Godot | 独立窗口通过编辑器插件读取场景。见[接入示例](./ecosystem#godot)。 |
+| MotionBuilder、Substance 3D Designer、[Photoshop](./photoshop)、SpeedTree、ZBrush | 可选独立窗口读取服务公开的上下文，内嵌面板尚待验证。 |
+| [Substance Painter](./substance-painter) | 另一项独立的 Qt 集成，仍在开发。 |
 
 ## 集成模式
 
-AuroraView 提供三种集成模式以适应不同场景：
+以下 Python 接口用于独立或嵌入窗口。各游戏引擎也可以保留原生渲染器，复用 Web SDK。
 
 | 模式 | 类 | 描述 | 适用场景 |
 |------|-----|------|----------|
 | **桌面** | `WebView` + `show()` | 独立窗口，拥有自己的事件循环 | 独立工具、桌面应用 |
-| **原生 (HWND)** | `WebView` + `parent=hwnd` | 通过 HWND 嵌入，无 Qt 依赖 | Blender、Unreal Engine、非 Qt 应用 |
+| **原生 (HWND)** | `WebView` + `parent=hwnd` | 使用原生父子或所有者关系 | 能提供有效父窗口句柄的 Windows 宿主 |
 | **Qt** | `QtWebView` | 作为 Qt widget 子控件嵌入 | Maya、Houdini、Nuke、3ds Max |
 
 ### 桌面模式
@@ -47,7 +50,7 @@ run_desktop(
 
 ### 原生模式 (HWND)
 
-**适用于：** Blender、Unreal Engine、非 Qt 应用
+适合能提供稳定父窗口句柄的 Windows 应用。
 
 通过 HWND 嵌入 WebView，无需 Qt 依赖。
 

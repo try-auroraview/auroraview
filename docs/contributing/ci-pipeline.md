@@ -75,7 +75,10 @@ Core's release-please configuration does not update the SDK package version.
 
 Core pins the SDK version in `.auroraview-sdk-version` and the independent commit,
 npm SHA-512 and GitHub archive SHA-256 in `.auroraview-sdk-assets.json`. Update
-both files together. Before uploading Core release assets, `verify-sdk-release.yml`
+both files together with the compatibility source and the exact published
+dependency in `gallery/package.json`. Gallery builds from its registry lock
+without a local SDK build or an SDK artifact download. Before uploading Core
+release assets, `verify-sdk-release.yml`
 runs `vx just check-sdk-release`. It uses `gh` to download the injection archive,
 compares all eight scripts with the Rust inputs, installs the public npm package
 with lifecycle scripts disabled and verifies npm signatures and provenance.

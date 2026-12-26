@@ -13,7 +13,7 @@ AuroraView 面板与 Agent 可以调用同一个显式注册的宿主能力。�
 | `dcc-mcp-core` | MCP/REST、Skills、发现与宿主执行桥 |
 | 宿主适配器 | 场景 API、宿主主线程调度、原生区域与应用生命周期 |
 
-契约包支持 Python 3.7+，Core 范围为 `>=0.20.25,<0.21`。导入时不加载 AuroraView
+契约包支持 Python 3.7+，Core 范围为 `>=0.20.25,<0.23`。导入时不加载 AuroraView
 原生扩展、Qt、Blender 或 Unreal 模块。渲染后端与原生插件各自保留实际支持版本。
 
 Schema 使用 JSON Schema Draft 7、2019-09 或 2020-12 的对象形式；省略 `$schema`
@@ -22,9 +22,13 @@ Schema 使用 JSON Schema Draft 7、2019-09 或 2020-12 的对象形式；省略
 
 ## 声明能力
 
+以下示例使用[共享工具包源码](https://github.com/try-auroraview/auroraview-mcp/tree/1a409fae4c3033d9e099a519fad580528d684505)。
+切到链接中的提交后，在该仓库运行 `vx uv build --wheel` 构建。PyPI 上同名的历史服务
+接口不同。旧预览包仍使用 `auroraview_dcc_mcp` 导入路径。只需读取项目资料时可使用
+[Companion](../dcc/ecosystem)。
+
 ```python
-# 固定的预览版使用旧导入路径，新版源码使用 auroraview_mcp。
-from auroraview_dcc_mcp import Tool, ToolSet
+from auroraview_mcp import Tool, ToolSet
 
 # host 由应用适配器提供，场景操作留在宿主主线程。
 # scene_snapshot 必须读取宿主实际状态。
@@ -210,8 +214,9 @@ dispatcher 仍由宿主拥有。面板在 UI 绑定前选定共享重命名 hand
 宿主 unsubscribe 必须同步完成，失败时抛异常；公开 session 不支持把 `False`
 或 awaitable 返回值作为清理结果。
 
-[Unity Core 消费者（draft PR #1）](https://github.com/try-auroraview/auroraview-unity/blob/ea25683aa9167ecc6c8156ec85422d91b35a6053/docs/core-runtime.md)
-在外部 Python 中使用公开 Core 0.20.41 与 preview.1 契约 wheel（元数据版本 0.1.0），不在 Unity 内嵌入 Python。
+[Unity 接入包](https://github.com/try-auroraview/auroraview-unity/blob/main/docs/core-runtime.md)
+使用独立 Python 进程。已发布的预览契约包要求 Core 0.20.x。
+新版共享工具源码可在单独的环境使用 Core 0.22.7 验证。
 当前用户命名管道调用与 WebView 共用 C# `SceneContracts`；Unity 仍在
 `EditorApplication.update` 中执行场景访问。先针对绑定的 Editor PID 创建 `SceneTools` 实例，
 再在已有服务注册的执行线程中调用 `tools.attach(existing_server)` 来借用它；

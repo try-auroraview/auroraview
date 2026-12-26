@@ -69,7 +69,9 @@ npm Trusted Publisher 归属于该仓库的 `release.yml` 和 `npm` environment�
 SDK 与 Core 独立维护版本，Core 的 release-please 不再修改 SDK 包版本。
 
 Core 在 `.auroraview-sdk-version` 固定版本，在 `.auroraview-sdk-assets.json`
-记录独立仓提交、npm 包 SHA-512 和 GitHub 归档 SHA-256。升级时同步更新两份文件。
+记录独立仓提交、npm 包 SHA-512 和 GitHub 归档 SHA-256。升级时同步更新两份文件、
+兼容构建源码和 `gallery/package.json` 中的精确版本。Gallery 直接安装锁定的 npm
+发布包，无需重新编译或下载主仓 SDK 构建产物。
 上传 Core Release 附件前，`verify-sdk-release.yml` 运行 `vx just check-sdk-release`。
 该命令通过 `gh` 下载归档，逐字节核对 Rust 嵌入的八份脚本，禁用安装脚本后从
 公开 registry 安装 npm 包，验证签名和构建来源，再用独立的 Node 环境测试

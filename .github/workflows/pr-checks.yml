@@ -372,18 +372,13 @@ jobs:
           # Install test dependencies (pytest + PyYAML for YAML guards; no Qt 3.7)
           pip install pytest pytest-cov pytest-timeout pyyaml
 
-          # Install the built wheel
+          # Exercise the optional integration declared by the built wheel.
           wheels=(dist/*.whl)
           [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]] || exit 1
           wheel_file="${wheels[0]}"
           echo "Installing wheel: $wheel_file"
-          pip install "$wheel_file"
-
-          # Install the optional dcc-mcp extra so the DCC-MCP integration tests
-          # actually execute on 3.7 instead of silently skipping. Without this
-          # the py37 gate is vacuous for that code path.
           echo "Installing dcc-mcp-core for the auroraview[dcc-mcp] extra"
-          pip install "dcc-mcp-core>=0.20.25,<0.21"
+          pip install "${wheel_file}[dcc-mcp]"
           python -c "import dcc_mcp_core, sys; print('dcc_mcp_core', dcc_mcp_core.__version__ if hasattr(dcc_mcp_core,'__version__') else 'ok', 'on', sys.version)"
 
           # Run unit tests (skip Qt tests as PySide6 doesn't support Python 3.7)
@@ -403,6 +398,7 @@ jobs:
           CI: 'true'
         run: |
           pytest tests/python/integration/test_dcc_mcp_registration.py \
+            tests/python/integration/test_dcc_mcp_service_context.py \
             tests/python/integration/test_dcc_mcp_coexistence.py \
             tests/python/integration/test_dcc_mcp_skill_isolation.py \
             tests/python/integration/test_dcc_mcp_tool_invocation.py \
@@ -874,17 +870,6 @@ jobs:
           cache: 'false'
           tools: 'just bun node'
 
-      - name: Download SDK package
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-package
-          path: packages/auroraview-sdk/dist/
-
-      - name: Build SDK (fallback)
-        if: needs.sdk-build.result == 'skipped'
-        run: vx just sdk-build
-
       - name: Build Gallery frontend
         run: |
           vx just gallery-ci-install
@@ -929,19 +914,6 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-
-      # Download pre-built SDK package if available
-      - name: Download SDK package
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-package
-          path: packages/auroraview-sdk/dist/
-
-      # Build SDK only if sdk-build was skipped (no SDK changes)
-      - name: Build SDK (fallback)
-        if: needs.sdk-build.result == 'skipped'
-        run: vx just sdk-build
 
       - name: Download Gallery frontend artifact
         uses: actions/download-artifact@v8
@@ -1148,24 +1120,11 @@ jobs:
         if: needs.cli-build.result == 'skipped' && runner.os != 'Windows'
         run: vx just ci-cli-build ${{ matrix.target }}
 
-      # Download pre-built SDK package if available
-      - name: Download SDK package
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-package
-          path: packages/auroraview-sdk/dist/
-
       - name: Download Gallery frontend artifact
         uses: actions/download-artifact@v8
         with:
           name: gallery-frontend-dist
           path: gallery/dist/
-
-      # Build SDK only if sdk-build was skipped
-      - name: Build SDK (fallback)
-        if: needs.sdk-build.result == 'skipped'
-        run: vx just sdk-build
 
       - name: Pack Gallery (generate executable)
         shell: bash

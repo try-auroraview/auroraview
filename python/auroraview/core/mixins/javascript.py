@@ -7,7 +7,6 @@ This module provides JavaScript interaction methods for the WebView class.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import threading
 import time
@@ -161,6 +160,8 @@ class WebViewJSMixin:
             core.eval_js(script)
             self._auto_process_events()
             return None
+
+        import asyncio
 
         # Start async execution
         callback_id = core.eval_js_future(script, timeout_ms)
