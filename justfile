@@ -22,7 +22,7 @@ import 'scripts/ci/native-bindings.just'
 
 windows_rust_target := "x86_64-pc-windows-msvc"
 rust_msrv := "1.95.0"
-host_test_python := env_var_or_default("AURORAVIEW_TEST_PYTHON", "python")
+host_test_python := env_var_or_default("AURORAVIEW_TEST_PYTHON", "3.11")
 
 # Source-only host and RPC contracts; no Qt application or native wheel.
 test-host-runtime:
@@ -67,6 +67,13 @@ test-webview2:
     vx cargo test --locked -p auroraview-core --features webview2-runtime --test webview2_runtime_tests
     vx cargo test --locked -p auroraview-pack --test webview2_bundle_tests
     vx cargo test --locked -p auroraview-cli --test webview2_env_tests
+
+# Explicit native recovery harness; honors the normal Runtime environment.
+build-webview2-recovery:
+    vx cargo build --locked -p auroraview-core --features webview2-runtime --example runtime_recovery
+
+format-webview2-recovery:
+    vx rustfmt --edition 2021 --config skip_children=true crates/auroraview-core/src/webview2_runtime.rs crates/auroraview-core/src/webview2_runtime/windows.rs crates/auroraview-core/src/webview2_runtime/recovery.rs crates/auroraview-core/src/webview2_runtime/dialog.rs crates/auroraview-core/tests/webview2_runtime_tests.rs crates/auroraview-core/examples/runtime_recovery.rs
 
 lint-webview2:
     vx cargo clippy --locked -p auroraview-core --features webview2-runtime --test webview2_runtime_tests -- -D warnings
@@ -118,11 +125,20 @@ lint-dcc-mcp-routing:
 test-dcc-mcp:
     vx uv run --extra dcc-mcp pytest tests/python/unit/test_dcc_mcp_view_routing.py tests/python/unit/test_dcc_mcp_adapter.py tests/python/unit/test_dcc_mcp_host.py tests/python/integration/test_dcc_mcp_registration.py tests/python/integration/test_dcc_mcp_coexistence.py tests/python/integration/test_dcc_mcp_skill_isolation.py tests/python/integration/test_dcc_mcp_tool_invocation.py -v
 
+# Plan hosted jobs using only the Git checkout and Python's standard library.
+ci-route:
+    vx python -m scripts.ci.route_changes
+
+# Exercise a real diff and validate job selection without building the workspace.
+test-ci-routing:
+    vx uv run --no-project --python 3.11 --with pyyaml --with pytest -m pytest -q --noconftest -o addopts="" scripts/ci/test_route_changes.py tests/python/unit/test_harness_changed.py tests/python/unit/test_mutation_in_diff_wiring.py tests/python/unit/test_aggregate_mutation_shards.py
+
 # Validate Gallery release boundaries and failure diagnostics without launching UI.
 gallery-ci-check:
     vx uvx ruff check --target-version py311 scripts/ci/test_gallery_ci.py scripts/ci/stage_gallery_wheel.py tests/test_gallery_cdp.py
     vx uvx ruff format --check --target-version py311 scripts/ci/test_gallery_ci.py scripts/ci/stage_gallery_wheel.py tests/test_gallery_cdp.py
     vx uv run --no-project --python 3.11 --with pytest --with pyyaml -m unittest discover -s scripts/ci -p test_gallery_ci.py -v
+    vx uv run --no-project --python 3.11 --with pytest --with pyyaml -m unittest discover -s scripts/ci -p test_release_workflows.py -v
 
 # Keep native wheel files beside the source package collected by Gallery pack.
 gallery-ci-stage-wheel wheel_dir:
@@ -136,6 +152,10 @@ test-sdk-release:
 
 check-sdk-release:
     vx uv run --no-project --python 3.11 scripts/ci/verify_sdk_release.py
+
+# Check previously downloaded GitHub and npm archives without registry access.
+check-sdk-artifacts directory *flags:
+    vx --cache-mode offline uv run --offline --no-project --python 3.11 scripts/ci/verify_sdk_release.py --offline {{quote(directory)}} {{flags}}
 
 # Check workflow scripts and a small real build; requires cargo-mutants and nextest.
 test-mutation-workflow:
@@ -359,6 +379,19 @@ lint-blender-loading-probe:
 [windows]
 measure-blender-loading-probe blender *ARGS:
     vx uv run --no-sync python examples/blender_loading_probe/measure.py "{{blender}}" {{ARGS}}
+
+test-ipc-bridge:
+    vx node --test scripts/ci/test_ipc_call_bridge.mjs
+
+test-ipc-call: test-ipc-bridge
+    vx cargo test --locked --test ipc_call_integration
+
+# Check both native call dispatch adapters without launching a window.
+check-ipc-call:
+    vx cargo check --locked -p auroraview --features python-bindings,win-webview2,runtime-desktop,runtime-dcc
+
+format-ipc-call *ARGS:
+    vx rustfmt --edition 2021 --config skip_children=true {{ARGS}} src/ipc/handler.rs src/webview/desktop/webview_builder.rs src/webview/backend/native.rs tests/rust/ipc_call_integration_tests.rs
 
 # Run all tests
 [unix]
@@ -623,6 +656,25 @@ test-pack:
     vx cargo clippy --locked -p auroraview-pack --features cli -- -D warnings
 
 # Test auroraview-cli crate (depends on core, pack)
+test-packed-startup:
+    vx cargo test --locked -p auroraview-cli --test packed_startup_tests
+    vx just test-packed-python
+
+test-packed-python python_version="3.11":
+    vx uv run --no-project --python "{{python_version}}" -m unittest discover -s tests/python/unit -p test_packed_liveness.py -v
+
+lint-packed-startup:
+    vx cargo clippy --locked -p auroraview-cli --lib --test packed_startup_tests -- -D warnings
+    vx just lint-packed-python
+
+lint-packed-python:
+    vx uvx ruff check python/auroraview/core/packed.py tests/python/unit/test_packed_liveness.py
+    vx uvx ruff format --check python/auroraview/core/packed.py tests/python/unit/test_packed_liveness.py
+
+format-packed-startup:
+    vx rustfmt --edition 2021 --config skip_children=true crates/auroraview-cli/src/packed/startup.rs crates/auroraview-cli/src/packed/backend.rs crates/auroraview-cli/src/packed/webview/mod.rs crates/auroraview-cli/src/packed/mod.rs crates/auroraview-cli/tests/packed_startup_tests.rs
+    vx uvx ruff format python/auroraview/core/packed.py tests/python/unit/test_packed_liveness.py
+
 test-cli:
     @echo "Testing auroraview-cli..."
     vx cargo test -p auroraview-cli
@@ -760,7 +812,7 @@ ci-assets-build: assets-build
 
 # Inject scripts for the Rust core and extensions. They are built and released by
 # try-auroraview/auroraview-web-sdk; this repo vendors a pinned, checksum-verified
-# copy (.auroraview-sdk-version + scripts/ci/sdk-assets.sha256).
+# copy (.auroraview-sdk-version + .auroraview-sdk-assets.json).
 sdk-assets:
     vx uv run --no-project --python 3.11 scripts/ci/fetch_sdk_assets.py
     @echo "[OK] SDK assets vendored!"
@@ -1884,7 +1936,11 @@ docs-serve: docs-dev
 
 # Build documentation (auto-generates examples docs + Python API)
 [unix]
-docs-build: docs-install docs-generate-examples docs-python-api
+docs-build: docs-python-api ci-docs-build
+
+# The package build generates example pages. CI does not need a native Python import.
+[unix]
+ci-docs-build: docs-install
     @echo "Building documentation..."
     mkdir -p docs/public
     cp assets/brand/exports/auroraview-icon-512.png docs/public/logo.png || echo "Logo not found, using placeholder"
@@ -1895,7 +1951,10 @@ docs-build: docs-install docs-generate-examples docs-python-api
     @echo "[OK] Documentation built in docs/.vitepress/dist/"
 
 [windows]
-docs-build: docs-install docs-generate-examples docs-python-api
+docs-build: docs-python-api ci-docs-build
+
+[windows]
+ci-docs-build: docs-install
     @echo "Building documentation..."
     New-Item -ItemType Directory -Path docs/public -Force | Out-Null
     if (Test-Path "assets/brand/exports/auroraview-icon-512.png") { Copy-Item "assets/brand/exports/auroraview-icon-512.png" "docs/public/logo.png" -Force } else { Write-Host "Logo not found, using placeholder" }
@@ -1904,9 +1963,6 @@ docs-build: docs-install docs-generate-examples docs-python-api
     if (Test-Path "assets/icons/auroraview.ico") { Copy-Item "assets/icons/auroraview.ico" "docs/public/favicon.ico" -Force }
     cd docs; vx bun run build
     @echo "[OK] Documentation built in docs/.vitepress/dist/"
-
-ci-docs-build: docs-build
-    @echo "[OK] CI docs build completed"
 
 # Preview built documentation
 [unix]
@@ -2252,7 +2308,7 @@ pack-tool *ARGS:
 
 # Registration contract uses no DCC SDK or native WebView.
 test-host-registration:
-    vx uv run --no-project --with pytest --with pytest-timeout --with pytest-asyncio python -m pytest tests/python/unit/test_dispatcher_registration.py tests/test_thread_dispatcher.py -o addopts="" -q
+    vx uv run --no-project --with pytest --with pytest-timeout --with pytest-asyncio python -m pytest tests/python/unit/test_host_packages.py tests/python/unit/test_dispatcher_registration.py tests/python/unit/test_adapter_contract.py tests/python/unit/test_host_discovery.py tests/test_thread_dispatcher.py -o addopts="" -q
 
 verify-standalone-client EXE:
     vx python scripts/check_standalone_client.py "{{EXE}}"

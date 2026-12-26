@@ -540,7 +540,7 @@ fn add_ipc_handler<'a>(
                             data: serde_json::Value::Object(payload),
                             id,
                         };
-                        let _ = ipc_handler.handle_message(ipc_message);
+                        ipc_handler.handle_call(ipc_message, &message_queue);
                     }
                 } else if msg_type == "invoke" {
                     // Handle plugin invoke commands

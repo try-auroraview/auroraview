@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://try-auroraview.github.io/auroraview/sitemap.xml

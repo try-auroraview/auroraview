@@ -281,6 +281,15 @@ class TestBackendRegistration:
         # So we just verify the cache was cleared
         assert len(backends) >= 1  # At least fallback should be registered
 
+    def test_clear_dispatcher_backends_keeps_isolated_builtins(self):
+        """Test clearing does not restore non-fallback built-ins in isolation."""
+        clear_dispatcher_backends()
+
+        backends = list_dispatcher_backends()
+
+        assert [(priority, name) for priority, name, _ in backends] == [(0, "Fallback")]
+        assert isinstance(get_dispatcher_backend(), FallbackDispatcherBackend)
+
     def test_list_dispatcher_backends(self):
         """Test listing all registered backends."""
         backends = list_dispatcher_backends()

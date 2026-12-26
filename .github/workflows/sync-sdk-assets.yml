@@ -55,6 +55,7 @@ jobs:
       - name: Vendor assets and update checksum pin
         if: steps.resolve.outputs.unchanged == 'false'
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           AURORAVIEW_SDK_ASSETS_VERSION: ${{ steps.resolve.outputs.target }}
         run: |
           python3 scripts/ci/fetch_sdk_assets.py \
@@ -78,7 +79,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
           git add .auroraview-sdk-version \
-            scripts/ci/sdk-assets.sha256 \
+            .auroraview-sdk-assets.json \
             crates/auroraview-core/src/assets/js/core \
             crates/auroraview-core/src/assets/js/plugins \
             crates/auroraview-extensions/src/assets/js

@@ -1,74 +1,32 @@
-# Documentation deployment workflow
-# - Deploys to GitHub Pages on push to main
-# - Builds preview for PRs
-# - Auto-generates Python API docs with pdoc
-#
-# IMPORTANT: Before first deployment, you must enable GitHub Pages in repository settings:
-# 1. Go to Settings → Pages
-# 2. Under "Build and deployment", select "GitHub Actions" as the source
-# This is required because GITHUB_TOKEN doesn't have permission to create Pages sites.
-
 name: Documentation
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'docs/**'
-      - 'python/**'
-      - '.github/workflows/docs.yml'
-  pull_request:
-    branches:
-      - main
-    paths:
-      - 'docs/**'
-      - 'python/**'
-      - '.github/workflows/docs.yml'
+  workflow_call:
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# Allow only one concurrent deployment
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Build job
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+      - name: Set up workflow tools
+        uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
-          fetch-depth: 0
-
-      - name: Setup vx
-        uses: loonghao/vx@vx-v0.9.33
-        with:
-          version: '0.9.33'
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Show installed tools
-        run: |
-          echo "=== Installed Tools ==="
-          vx python --version
-          vx node --version
-
-      - name: Generate Python API docs
-        run: |
-          # Generate HTML docs for auroraview package (pdoc generates HTML by default)
-          # We skip this step for now as pdoc output format doesn't match vitepress well
-          # The manual API docs in docs/api/ are sufficient
-          echo "Skipping pdoc generation - using manual API docs"
-
-      - name: Build documentation
-        run: vx just docs-build
+          version: '0.9.40'
+          github-token: ${{ github.token }}
+          cache: 'false'
+          tools: 'just bun node'
+      - name: Build VitePress and generated examples
+        # Pages retains optional generated API documentation.
+        run: vx just ${{ github.event_name == 'push' && 'docs-build' || 'ci-docs-build' }}
 
       - name: Upload artifact for deployment
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -76,17 +34,13 @@ jobs:
         with:
           path: docs/.vitepress/dist
 
-      - name: Upload artifact for PR preview
-        if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v7
-        with:
-          name: docs-preview-${{ github.event.pull_request.number }}
-          path: docs/.vitepress/dist
-          retention-days: 7
-
   # Deploy to GitHub Pages (only on main)
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -99,45 +53,3 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
-
-  # PR Preview comment
-  preview-comment:
-    # Fork PRs receive a read-only GITHUB_TOKEN, so the optional preview comment
-    # must not fail an otherwise successful docs build for external contributors.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    needs: build
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: write
-    steps:
-      - name: Find Comment
-        uses: peter-evans/find-comment@v4
-        id: fc
-        with:
-          issue-number: ${{ github.event.pull_request.number }}
-          comment-author: 'github-actions[bot]'
-          body-includes: '📚 Documentation Preview'
-
-      - name: Create or update comment
-        uses: peter-evans/create-or-update-comment@v5
-        with:
-          comment-id: ${{ steps.fc.outputs.comment-id }}
-          issue-number: ${{ github.event.pull_request.number }}
-          body: |
-            ## 📚 Documentation Preview
-
-            The documentation has been built successfully!
-
-            **Build Status:** ✅ Success
-
-            To preview the documentation locally:
-            1. Download the artifact from the [Actions run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
-            2. Extract and serve with any static file server
-
-            Or wait for the PR to be merged to see the changes on the live site.
-
-            ---
-            *This comment is automatically updated on each push to this PR.*
-          edit-mode: replace

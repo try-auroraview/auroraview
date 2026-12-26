@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import io
+import json
 import os
 import re
 import tarfile
@@ -17,9 +19,12 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_REPO = "try-auroraview/auroraview-web-sdk"
 VERSION_FILE = Path(".auroraview-sdk-version")
-CHECKSUM_FILE = Path("scripts/ci/sdk-assets.sha256")
+PIN_FILE = Path(".auroraview-sdk-assets.json")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 SHA256_LINE_RE = re.compile(r"^([0-9a-f]{64}) [ *](.+)$")
+COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
+SHA512_RE = re.compile(r"^[0-9a-f]{128}$")
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 REQUIRED_ASSETS = {
@@ -74,13 +79,16 @@ def read_pinned_version(root: Path = ROOT) -> str:
 
 
 def read_pinned_checksum(version: str, root: Path = ROOT) -> str:
-    checksum_path = root / CHECKSUM_FILE
-    if not checksum_path.is_file():
-        raise ValueError(f"Missing pinned checksum file: {checksum_path}")
-    return parse_checksum_file(
-        checksum_path.read_text(encoding="utf-8"),
-        archive_name(version),
-    )
+    pin_path = root / PIN_FILE
+    if not pin_path.is_file():
+        raise ValueError(f"Missing pinned SDK assets manifest: {pin_path}")
+    data = json.loads(pin_path.read_text(encoding="utf-8"))
+    digest = data.get("archive_sha256")
+    if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
+        raise ValueError(
+            f"Invalid or missing archive_sha256 in {PIN_FILE.as_posix()} for v{version}"
+        )
+    return digest
 
 
 def verify_archive_checksum(
@@ -183,12 +191,13 @@ def download_bytes(url: str, retries: int = 3, timeout: int = 30) -> bytes:
     if not url.startswith("https://"):
         raise ValueError(f"Refusing non-HTTPS URL: {url!r}")
     last_error: Exception | None = None
+    headers = {"User-Agent": "auroraview-sdk-assets-fetcher"}
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token and url.startswith("https://api.github.com/"):
+        headers["Authorization"] = f"Bearer {token}"
     for attempt in range(1, retries + 1):
         try:
-            request = urllib.request.Request(
-                url,
-                headers={"User-Agent": "auroraview-sdk-assets-fetcher"},
-            )
+            request = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return response.read()
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -204,11 +213,39 @@ def release_urls(repo: str, version: str) -> tuple[str, str]:
     return base, f"{base}.sha256"
 
 
+def resolve_release_commit(repo: str, version: str) -> str:
+    ref_url = f"https://api.github.com/repos/{repo}/git/ref/tags/sdk-v{version}"
+    ref = json.loads(download_bytes(ref_url).decode("utf-8"))
+    obj = ref["object"]
+    if obj.get("type") == "tag":
+        tag = json.loads(download_bytes(obj["url"]).decode("utf-8"))
+        sha = tag["object"]["sha"]
+    else:
+        sha = obj["sha"]
+    if not isinstance(sha, str) or not COMMIT_RE.fullmatch(sha):
+        raise ValueError(f"Invalid release commit SHA for sdk-v{version}: {sha!r}")
+    return sha
+
+
+def resolve_npm_sha512(version: str) -> str:
+    meta_url = f"https://registry.npmjs.org/@auroraview%2fsdk/{version}"
+    meta = json.loads(download_bytes(meta_url).decode("utf-8"))
+    integrity = meta.get("dist", {}).get("integrity", "")
+    if not isinstance(integrity, str) or not integrity.startswith("sha512-"):
+        raise ValueError(f"Missing sha512 integrity in npm metadata for @auroraview/sdk@{version}")
+    digest = base64.b64decode(integrity[len("sha512-") :], validate=True).hex()
+    if not SHA512_RE.fullmatch(digest):
+        raise ValueError(f"Invalid decoded npm sha512 for @auroraview/sdk@{version}")
+    return digest
+
+
 def run(
     *,
     root: Path = ROOT,
     version: str | None = None,
     repo: str | None = None,
+    commit: str | None = None,
+    npm_sha512: str | None = None,
     write_pin: bool = False,
     verify_only: bool = False,
 ) -> str:
@@ -244,13 +281,24 @@ def run(
 
     vendor_assets(assets, root)
     if write_pin:
+        resolved_commit = commit or resolve_release_commit(resolved_repo, resolved_version)
+        resolved_npm_sha512 = npm_sha512 or resolve_npm_sha512(resolved_version)
+        if not COMMIT_RE.fullmatch(resolved_commit):
+            raise ValueError(f"Invalid commit SHA: {resolved_commit!r}")
+        if not SHA512_RE.fullmatch(resolved_npm_sha512):
+            raise ValueError(f"Invalid npm SHA-512 digest: {resolved_npm_sha512!r}")
+        pin_payload = {
+            "commit": resolved_commit,
+            "archive_sha256": digest,
+            "npm_sha512": resolved_npm_sha512,
+        }
         _write_atomic(root / VERSION_FILE, f"{resolved_version}\n".encode("utf-8"))
         _write_atomic(
-            root / CHECKSUM_FILE,
-            f"{digest}  {archive_name(resolved_version)}\n".encode("utf-8"),
+            root / PIN_FILE,
+            (json.dumps(pin_payload, indent=2) + "\n").encode("utf-8"),
         )
         print(
-            f"Updated {VERSION_FILE.as_posix()} and {CHECKSUM_FILE.as_posix()} for v{resolved_version}"
+            f"Updated {VERSION_FILE.as_posix()} and {PIN_FILE.as_posix()} for v{resolved_version}"
         )
 
     print(f"Vendored SDK assets {resolved_version} into:")
@@ -264,10 +312,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", help="Override pinned Web SDK version")
     parser.add_argument("--repo", help="Override GitHub repository slug")
+    parser.add_argument("--commit", help="Override release commit SHA when using --write-pin")
+    parser.add_argument("--npm-sha512", help="Override npm tarball SHA-512 when using --write-pin")
     parser.add_argument(
         "--write-pin",
         action="store_true",
-        help="Update .auroraview-sdk-version and scripts/ci/sdk-assets.sha256 from verified release",
+        help="Update .auroraview-sdk-version and .auroraview-sdk-assets.json from verified release",
     )
     parser.add_argument(
         "--verify-only",
@@ -278,6 +328,8 @@ def main(argv: list[str] | None = None) -> int:
     run(
         version=args.version,
         repo=args.repo,
+        commit=args.commit,
+        npm_sha512=args.npm_sha512,
         write_pin=args.write_pin,
         verify_only=args.verify_only,
     )

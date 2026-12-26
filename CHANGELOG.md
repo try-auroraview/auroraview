@@ -5,6 +5,60 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.25](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.24...auroraview-v0.5.25) (2026-12-23)
+
+
+### Bug Fixes
+
+* roll back failed host and dispatcher registration ([2974687](https://github.com/try-auroraview/auroraview/commit/29746876cb27ca99dd66b82666696eac16956b38))
+* roll back failed host and dispatcher registration ([8b42b11](https://github.com/try-auroraview/auroraview/commit/8b42b1148ecfbe87bf3876f2a6f981d4d48fbb07))
+
+## [0.5.24](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.23...auroraview-v0.5.24) (2026-12-22)
+
+
+### Features
+
+* unify host and dispatcher registration and lookup ([#603](https://github.com/try-auroraview/auroraview/issues/603)) ([086e0ac](https://github.com/try-auroraview/auroraview/commit/086e0acf5149bf9f4da1f5704b5c55fd1bbb7947))
+
+## [0.5.23](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.22...auroraview-v0.5.23) (2026-12-20)
+
+
+### Bug Fixes
+
+* reject calls to unregistered IPC methods ([4971afa](https://github.com/try-auroraview/auroraview/commit/4971afa826d510c99431885f9b5b25428c4b4a49))
+
+## [0.5.22](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.21...auroraview-v0.5.22) (2026-12-20)
+
+
+### Features
+
+* expose host discovery and dispatch 3ds Max work on the Qt owner ([#578](https://github.com/try-auroraview/auroraview/issues/578)) ([5a7b910](https://github.com/try-auroraview/auroraview/commit/5a7b910d2a3972cc198a73e5cba4d60639322a34))
+
+
+### Bug Fixes
+
+* avoid WindowManager callback reentry deadlock ([#600](https://github.com/try-auroraview/auroraview/issues/600)) ([30d2d22](https://github.com/try-auroraview/auroraview/commit/30d2d220dcbacbeff5503321c4d17979ae330e28))
+
+## [0.5.21](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.20...auroraview-v0.5.21) (2026-12-20)
+
+
+### Features
+
+* add actionable WebView2 runtime recovery guidance ([906f9bf](https://github.com/try-auroraview/auroraview/commit/906f9bf5212b7ad0ffeb6f68d863ba81fadedf1c)), refs [#589](https://github.com/try-auroraview/auroraview/issues/589)
+
+
+### Documentation
+
+* **geo:** add ecosystem links and VitePress metadata ([#598](https://github.com/try-auroraview/auroraview/issues/598)) ([6baf7a3](https://github.com/try-auroraview/auroraview/commit/6baf7a35f05f0afe1112231371c6439aefe66861))
+
+## [0.5.20](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.19...auroraview-v0.5.20) (2026-12-19)
+
+
+### Bug Fixes
+
+* handle stdin closure and avoid nested test runtimes ([68fc97f](https://github.com/try-auroraview/auroraview/commit/68fc97f5992c39266ed6a127ae46be3343bffe37))
+* require a valid FullStack startup handshake ([0d6be63](https://github.com/try-auroraview/auroraview/commit/0d6be6377df0cc6a6e568d72517fac3c6dab5730))
+
 ## [0.5.19](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.18...auroraview-v0.5.19) (2026-12-19)
 
 

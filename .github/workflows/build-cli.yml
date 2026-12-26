@@ -36,13 +36,13 @@ jobs:
             target: x86_64-pc-windows-msvc
             artifact: auroraview-cli.exe
             archive: auroraview-cli-windows-x64.zip
-          # macOS Universal (build both archs on ARM runner)
+          # macOS ARM (native ARM runner)
           - os: macos-latest
             target: aarch64-apple-darwin
             artifact: auroraview-cli
             archive: auroraview-cli-macos-arm64.tar.gz
-          # macOS Intel (cross-compile on ARM runner)
-          - os: macos-latest
+          # macOS Intel (native Intel runner)
+          - os: macos-15-intel
             target: x86_64-apple-darwin
             artifact: auroraview-cli
             archive: auroraview-cli-macos-x64.tar.gz
@@ -102,10 +102,12 @@ jobs:
           if-no-files-found: error
 
   # Combine all artifacts into one
+  # Uses if: always() && !cancelled() to run even if some builds fail, ensuring partial releases
   combine-artifacts:
     name: Combine CLI Artifacts
     runs-on: ubuntu-latest
     needs: build
+    if: always() && !cancelled()
     steps:
       - name: Download all artifacts
         uses: actions/download-artifact@v8
@@ -113,13 +115,32 @@ jobs:
           pattern: cli-*
           path: artifacts
           merge-multiple: true
+        continue-on-error: true
 
       - name: List artifacts
-        run: ls -la artifacts/
+        run: |
+          echo "Available CLI artifacts:"
+          if [ -d artifacts ]; then
+            ls -la artifacts/ || echo "No artifacts found"
+          else
+            echo "artifacts directory does not exist"
+          fi
+
+      - name: Check if any artifacts exist
+        id: check
+        run: |
+          if [ -d artifacts ] && [ "$(ls -A artifacts 2>/dev/null)" ]; then
+            echo "has_artifacts=true" >> $GITHUB_OUTPUT
+            echo "Found CLI artifacts to upload"
+          else
+            echo "has_artifacts=false" >> $GITHUB_OUTPUT
+            echo "No CLI artifacts found"
+          fi
 
       - name: Upload combined artifact
+        if: steps.check.outputs.has_artifacts == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: cli-all-platforms
           path: artifacts/*
-          if-no-files-found: error
+          if-no-files-found: warn

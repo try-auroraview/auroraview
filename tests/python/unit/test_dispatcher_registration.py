@@ -20,24 +20,17 @@ class ExternalDispatcher(ThreadDispatcherBackend):
 
 
 @pytest.fixture(autouse=True)
-def isolated_registry():
-    entries = list(registry._DISPATCHER_BACKENDS)
-    cached = registry._cached_backend
-    builtins = registry._builtins_registered
-    registry.clear_dispatcher_backends()
-    yield
-    registry._DISPATCHER_BACKENDS[:] = entries
-    registry._cached_backend = cached
-    registry._builtins_registered = builtins
+def isolated_registry(monkeypatch):
+    dispatchers = registry.DispatcherRegistry()
+    dispatchers.register_builtins()
+    monkeypatch.setattr(registry, "get_dispatcher_registry", lambda: dispatchers)
 
 
 def test_external_registration_is_lazy_and_replaces_the_builtin_slot():
-    with patch.object(
-        registry.importlib, "import_module", side_effect=AssertionError("host import")
-    ):
+    with patch("importlib.import_module", side_effect=AssertionError("host import")):
         registry.register_dispatcher_backend(ExternalDispatcher, priority=200, name="Maya")
         registry.register_dispatcher_backend(ExternalDispatcher, priority=200, name="Maya")
-    entries = registry._DISPATCHER_BACKENDS
+    entries = registry.dispatcher_entries()
     assert len([entry for entry in entries if entry[2] == "Maya"]) == 1
     assert next(entry[1] for entry in entries if entry[2] == "Maya") is ExternalDispatcher
     assert {entry[2] for entry in entries} >= {"Maya", "Houdini", "Fallback"}
@@ -59,6 +52,6 @@ def test_replacement_invalidates_the_selected_dispatcher():
 
 def test_string_registration_retains_priority_and_slot_without_importing():
     registry.register_dispatcher_backend("external_host:Dispatcher", priority=999, name="Maya")
-    entries = registry._DISPATCHER_BACKENDS
+    entries = registry.dispatcher_entries()
     assert entries[0] == (999, "external_host:Dispatcher", "Maya")
     assert len(entries) == 8

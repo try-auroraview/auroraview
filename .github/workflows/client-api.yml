@@ -8,6 +8,9 @@ on:
       - 'Cargo.toml'
       - 'justfile'
       - '.github/workflows/client-api.yml'
+      - '!**/*.md'
+      - '!**/*.mdx'
+      - '!**/*.rst'
   push:
     branches: [main]
     paths:
@@ -16,6 +19,9 @@ on:
       - 'Cargo.toml'
       - 'justfile'
       - '.github/workflows/client-api.yml'
+      - '!**/*.md'
+      - '!**/*.mdx'
+      - '!**/*.rst'
   workflow_dispatch:
 
 permissions:
@@ -33,9 +39,10 @@ jobs:
       RUSTUP_TOOLCHAIN: '1.95.0'
     steps:
       - uses: actions/checkout@v7
-      - uses: loonghao/vx@vx-v0.9.33
+      - uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
         with:
-          version: '0.9.33'
+          version: '0.9.40'
+          cache: 'false'
           tools: 'just rust'
       - name: Install Clippy for the pinned Rust toolchain
         run: vx rustup component add --toolchain "${{ env.RUSTUP_TOOLCHAIN }}" clippy

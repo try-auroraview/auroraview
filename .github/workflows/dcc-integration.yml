@@ -1,24 +1,6 @@
 name: DCC Integration Tests
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'python/**'
-      - 'tests/**'
-      - 'examples/**'
-      - '.github/workflows/dcc-integration.yml'
-      - 'scripts/ci/run_blender_tests.py'
-      - 'justfile'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'python/**'
-      - 'tests/**'
-      - 'examples/**'
-      - '.github/workflows/dcc-integration.yml'
-      - 'scripts/ci/run_blender_tests.py'
-      - 'justfile'
   workflow_dispatch:
     inputs:
       dcc:
@@ -27,6 +9,15 @@ on:
         default: 'all'
         type: string
   workflow_call:
+    inputs:
+      dcc:
+        description: Host integration suite
+        type: string
+        default: all
+      wheel:
+        description: Linux wheel from this workflow run
+        type: string
+        default: ''
 
 concurrency:
   group: dcc-integration-${{ github.event.pull_request.number || github.ref }}
@@ -41,18 +32,11 @@ env:
 jobs:
   build-wheel:
     name: Build Wheel (Linux)
+    if: inputs.wheel == ''
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-
-      - name: Setup AuroraView Environment
-        uses: ./.github/actions/setup-auroraview
-        with:
-          python-version: '3.11'
-          cache-key-suffix: 'dcc-build'
-          # The wheel action owns build prerequisites; do not build editable Core first.
-          install-dependencies: 'false'
 
       - name: Build wheel
         uses: ./.github/actions/build-wheel
@@ -63,6 +47,7 @@ jobs:
           test-wheel: 'false'
           upload-wheel: 'true'
           artifact-name: 'dcc-test-wheel'
+          retention-days: '1'
 
   test-blender:
     name: Blender ${{ matrix.blender-version }}
@@ -70,8 +55,8 @@ jobs:
     timeout-minutes: 20
     needs: build-wheel
     if: |
-      inputs.dcc == 'all' || inputs.dcc == 'blender' || 
-      (inputs.dcc == '' && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'))
+      !cancelled() && (inputs.wheel != '' || needs.build-wheel.result == 'success') &&
+      (inputs.dcc == '' || inputs.dcc == 'all' || inputs.dcc == 'blender')
     strategy:
       fail-fast: false
       matrix:
@@ -93,7 +78,11 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup vx
-        uses: loonghao/vx@3bcef20521ac4836e5e56da55c09af90f320c564 # vx-v0.9.33
+        uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
+        with:
+          version: '0.9.40'
+          tools: 'just uv'
+          cache: 'false'
 
       - name: Setup Python ${{ matrix.python-version }}
         uses: actions/setup-python@v6
@@ -103,12 +92,14 @@ jobs:
       - name: Download pre-built wheel
         uses: actions/download-artifact@v8
         with:
-          name: dcc-test-wheel
+          name: ${{ inputs.wheel || 'dcc-test-wheel' }}
           path: dist/
 
       - name: Prepare isolated Blender test dependencies
         run: |
-          wheel_file=$(ls -t dist/*.whl | head -1)
+          wheels=(dist/*.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]] || exit 1
+          wheel_file="${wheels[0]}"
           vx just prepare-blender-test-site "$wheel_file" "$PWD/.blender-test-site" "${{ matrix.python-version }}"
 
       - name: Install native import dependencies
@@ -121,8 +112,9 @@ jobs:
           echo "Downloading Blender ${{ matrix.blender-version }}..."
           wget -q "${{ matrix.blender-url }}" -O blender.tar.xz
           tar -xf blender.tar.xz
-          BLENDER_DIR=$(ls -d blender-* | head -1)
-          echo "BLENDER_DIR=$BLENDER_DIR" >> $GITHUB_ENV
+          dirs=(blender-*/)
+          BLENDER_DIR=${dirs[0]%/}
+          echo "BLENDER_DIR=$BLENDER_DIR" >> "$GITHUB_ENV"
           echo "Blender extracted to: $BLENDER_DIR"
 
       - name: Verify Blender
@@ -139,8 +131,8 @@ jobs:
     timeout-minutes: 15
     needs: build-wheel
     if: |
-      inputs.dcc == 'all' || inputs.dcc == 'openscad' || 
-      (inputs.dcc == '' && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'))
+      !cancelled() && (inputs.wheel != '' || needs.build-wheel.result == 'success') &&
+      (inputs.dcc == '' || inputs.dcc == 'all' || inputs.dcc == 'openscad')
     steps:
       - uses: actions/checkout@v7
 
@@ -157,13 +149,15 @@ jobs:
       - name: Download pre-built wheel
         uses: actions/download-artifact@v8
         with:
-          name: dcc-test-wheel
+          name: ${{ inputs.wheel || 'dcc-test-wheel' }}
           path: dist/
 
       - name: Install wheel and test dependencies
         run: |
           python -m pip install --upgrade pip
-          wheel_file=$(ls -t dist/*.whl | head -1)
+          wheels=(dist/*.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]] || exit 1
+          wheel_file="${wheels[0]}"
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
           pip install pytest pytest-timeout
@@ -178,8 +172,8 @@ jobs:
     timeout-minutes: 20
     needs: build-wheel
     if: |
-      inputs.dcc == 'all' || inputs.dcc == 'godot' || 
-      (inputs.dcc == '' && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'))
+      !cancelled() && (inputs.wheel != '' || needs.build-wheel.result == 'success') &&
+      (inputs.dcc == '' || inputs.dcc == 'all' || inputs.dcc == 'godot')
     strategy:
       fail-fast: false
       matrix:
@@ -197,21 +191,24 @@ jobs:
         run: |
           wget -q "https://github.com/godotengine/godot/releases/download/${{ matrix.godot-version }}-stable/Godot_v${{ matrix.godot-version }}-stable_linux.x86_64.zip" -O godot.zip
           unzip -q godot.zip
-          GODOT_BIN=$(ls Godot_v* | head -1)
+          binaries=(Godot_v*)
+          GODOT_BIN=${binaries[0]}
           chmod +x "$GODOT_BIN"
-          echo "GODOT_BIN=$GODOT_BIN" >> $GITHUB_ENV
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
           echo "Godot binary: $GODOT_BIN"
 
       - name: Download pre-built wheel
         uses: actions/download-artifact@v8
         with:
-          name: dcc-test-wheel
+          name: ${{ inputs.wheel || 'dcc-test-wheel' }}
           path: dist/
 
       - name: Install wheel and test dependencies
         run: |
           python -m pip install --upgrade pip
-          wheel_file=$(ls -t dist/*.whl | head -1)
+          wheels=(dist/*.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]] || exit 1
+          wheel_file="${wheels[0]}"
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
           pip install pytest pytest-timeout
@@ -227,6 +224,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: build-wheel
+    if: ${{ !cancelled() && (inputs.wheel != '' || needs.build-wheel.result == 'success') }}
     steps:
       - uses: actions/checkout@v7
 
@@ -238,13 +236,15 @@ jobs:
       - name: Download pre-built wheel
         uses: actions/download-artifact@v8
         with:
-          name: dcc-test-wheel
+          name: ${{ inputs.wheel || 'dcc-test-wheel' }}
           path: dist/
 
       - name: Install wheel and test dependencies
         run: |
           python -m pip install --upgrade pip
-          wheel_file=$(ls -t dist/*.whl | head -1)
+          wheels=(dist/*.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]] || exit 1
+          wheel_file="${wheels[0]}"
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
           pip install pytest pytest-timeout
@@ -256,41 +256,31 @@ jobs:
   dcc-test-results:
     name: DCC Test Results
     runs-on: ubuntu-latest
-    needs: [test-blender, test-openscad, test-godot, test-cross-dcc]
+    needs: [build-wheel, test-blender, test-openscad, test-godot, test-cross-dcc]
     if: always()
     steps:
-      - name: Check results
+      - name: Require selected hosts and the cross-DCC pipeline
+        env:
+          HOST: ${{ inputs.dcc || 'all' }}
+          RESULTS: ${{ toJSON(needs) }}
+        shell: python
         run: |
-          echo "## DCC Integration Test Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
+          import json
+          import os
 
-          declare -A jobs=(
-            ["Blender"]="${{ needs.test-blender.result }}"
-            ["OpenSCAD"]="${{ needs.test-openscad.result }}"
-            ["Godot"]="${{ needs.test-godot.result }}"
-            ["Cross-DCC"]="${{ needs.test-cross-dcc.result }}"
-          )
-
-          failed=0
-          for job in "${!jobs[@]}"; do
-            result="${jobs[$job]}"
-            if [[ "$result" == "success" ]]; then
-              echo "- ✅ $job" >> $GITHUB_STEP_SUMMARY
-            elif [[ "$result" == "skipped" ]]; then
-              echo "- ⏭️ $job (skipped)" >> $GITHUB_STEP_SUMMARY
-            elif [[ "$result" == "cancelled" ]]; then
-              echo "- ⚠️ $job (cancelled)" >> $GITHUB_STEP_SUMMARY
-            else
-              echo "- ❌ $job ($result)" >> $GITHUB_STEP_SUMMARY
-              failed=1
-            fi
-          done
-
-          if [[ $failed -eq 1 ]]; then
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "❌ **Some DCC integration tests failed**" >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
-
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "✅ **All DCC integration tests passed!**" >> $GITHUB_STEP_SUMMARY
+          host = os.environ["HOST"]
+          hosts = {"blender", "openscad", "godot"}
+          if host not in hosts | {"all"}:
+              raise SystemExit(f"Unknown DCC selection: {host!r}")
+          selected = hosts if host == "all" else {host}
+          required = {"test-cross-dcc"} | {"test-" + name for name in selected}
+          results = json.loads(os.environ["RESULTS"])
+          failed = required.difference(results)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              for job, info in sorted(results.items()):
+                  result = info["result"]
+                  print(f"- {job} ({result})", file=summary)
+                  if result != "success" and (job in required or result != "skipped"):
+                      failed.add(job)
+          if failed:
+              raise SystemExit(f"DCC checks did not pass: {sorted(failed)}")

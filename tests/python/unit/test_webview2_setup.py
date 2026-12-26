@@ -63,6 +63,30 @@ class AdapterTests(unittest.TestCase):
         report.update(values)
         return subprocess.CompletedProcess([], status, json.dumps(report).encode("utf-8"), b"")
 
+    def test_startup_diagnostic_allows_host_owned_recovery(self):
+        diagnostic = {
+            "kind": "missing",
+            "guidance": "Install the Runtime",
+            "download_url": "https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download",
+        }
+        native = mock.Mock()
+        native.win_webview2_runtime_diagnostic.side_effect = [json.dumps(diagnostic), None]
+        with mock.patch.object(API, "import_module", return_value=native):
+            self.assertEqual(API.startup_diagnostic(), diagnostic)
+            self.assertIsNone(API.startup_diagnostic(retry=True))
+        self.assertEqual(native.win_webview2_runtime_diagnostic.call_count, 2)
+        self.assertEqual(
+            native.win_webview2_runtime_diagnostic.call_args_list,
+            [mock.call(False), mock.call(True)],
+        )
+
+    def test_startup_diagnostic_is_silent_outside_windows(self):
+        with mock.patch.object(API.sys, "platform", "linux"), mock.patch.object(
+            API, "import_module"
+        ) as load:
+            self.assertIsNone(API.startup_diagnostic())
+        load.assert_not_called()
+
     def test_setup_configures_current_ue_process_after_success(self):
         with mock.patch.object(API.subprocess, "run", return_value=self.result()) as run:
             report = API.setup(bundle_dir="D:/Tool Dependencies", repair=True)

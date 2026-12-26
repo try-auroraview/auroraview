@@ -840,7 +840,7 @@ impl TabManager {
     ///
     /// Reference: <https://github.com/MicrosoftEdge/WebView2Browser>
     pub fn run(&mut self) {
-        if let Err(err) = auroraview_core::webview2_runtime::ensure() {
+        if let Err(err) = auroraview_core::webview2_runtime::ensure_interactive() {
             tracing::error!("[TabManager] WebView2 runtime unavailable: {err}");
             return;
         }

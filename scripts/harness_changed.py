@@ -21,6 +21,14 @@ CI_FILES = {
     "noxfile.py",
     "pyproject.toml",
     "vx.toml",
+    "vx.lock",
+    "uv.lock",
+    ".python-version",
+    ".npmrc",
+    ".auroraview-sdk-version",
+    ".auroraview-sdk-assets.json",
+    "askama.toml",
+    "build.rs",
     ".config/nextest.toml",
     ".cargo/mutants.toml",
 }
@@ -47,6 +55,17 @@ def list_changed_files(base: str) -> List[str]:
     return _normalize_paths(committed + worktree + untracked)
 
 
+def is_documentation(path: str) -> bool:
+    """Keep embedded CLI skills and runtime icons on their product routes."""
+    if path.startswith(("skills/", "crates/auroraview-cli/skills/")):
+        return False
+    return (
+        path.startswith(("docs/", "website/", "assets/images/", "assets/brand/"))
+        or path in ("llms.txt", "llms-full.txt")
+        or path.lower().endswith((".md", ".mdx", ".rst"))
+    )
+
+
 def classify_changes(paths: Iterable[str]) -> Dict[str, bool]:
     flags = {
         "ci": False,
@@ -59,7 +78,10 @@ def classify_changes(paths: Iterable[str]) -> Dict[str, bool]:
     }
 
     for path in paths:
-        if path in CI_FILES or path.startswith(".github/"):
+        if is_documentation(path):
+            flags["docs"] = True
+            continue
+        if path in CI_FILES or path.startswith((".github/", ".cargo/", ".config/", "scripts/ci/")):
             flags["ci"] = True
         if (
             path.endswith(".rs")
@@ -78,11 +100,8 @@ def classify_changes(paths: Iterable[str]) -> Dict[str, bool]:
             flags["assets"] = True
         if path.startswith("gallery/"):
             flags["gallery"] = True
-        if path.startswith("docs/") or path.endswith(".md"):
-            flags["docs"] = True
 
     return flags
-
 
 
 def build_command_plan(paths: Iterable[str]) -> List[str]:
@@ -107,8 +126,10 @@ def build_command_plan(paths: Iterable[str]) -> List[str]:
         commands.append("vx just assets-ci")
     if flags["gallery"]:
         commands.append("vx just gallery-verify")
-    if flags["docs"] and not commands:
-        commands.append("vx just ci-docs-build")
+    if flags["docs"]:
+        commands.append("vx just check-repository-links")
+        if any(path.startswith(("docs/", "website/", "assets/brand/")) for path in path_list):
+            commands.append("vx just ci-docs-build")
     if not commands:
         commands.append("vx just harness-quick")
 
@@ -117,7 +138,6 @@ def build_command_plan(paths: Iterable[str]) -> List[str]:
         if command not in unique_commands:
             unique_commands.append(command)
     return unique_commands
-
 
 
 def run_plan(commands: Iterable[str]) -> int:

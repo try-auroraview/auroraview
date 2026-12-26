@@ -43,7 +43,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.5.19" # x-release-please-version
+version = "0.5.25" # x-release-please-version
 edition = "2021"
 rust-version = "1.95"
 authors = ["Hal Long <hal.long@outlook.com>"]
@@ -321,6 +321,10 @@ path = "tests/rust/config_integration_tests.rs"
 [[test]]
 name = "ipc_json_integration"
 path = "tests/rust/ipc_json_integration_tests.rs"
+
+[[test]]
+name = "ipc_call_integration"
+path = "tests/rust/ipc_call_integration_tests.rs"
 
 [[test]]
 name = "ipc_roundtrip_integration"

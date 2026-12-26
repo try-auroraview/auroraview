@@ -18,5 +18,7 @@ jobs:
         qt: ['PySide6==6.5.3', 'PySide6']
     steps:
       - uses: actions/checkout@v4
-      - uses: loonghao/vx@vx-v0.9.39
+      - uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
+        with:
+          version: '0.9.40'
       - run: vx just test-qt-owner '${{ matrix.qt }}'

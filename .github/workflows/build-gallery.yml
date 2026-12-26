@@ -163,7 +163,7 @@ jobs:
             artifact: auroraview-gallery.exe
             archive: auroraview-gallery-windows-x64.zip
             wheel-artifact: gallery-wheels-windows-x64
-          # macOS ARM
+          # macOS ARM (native ARM runner)
           - os: macos-latest
             target: aarch64-apple-darwin
             artifact: auroraview-gallery

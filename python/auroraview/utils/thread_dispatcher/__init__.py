@@ -39,6 +39,9 @@ from .base import (
 # Registry functions
 from .registry import (
     DispatcherPriority,
+    DispatcherRegistry,
+    dispatcher_entries,
+    get_dispatcher_registry,
     clear_dispatcher_backends,
     get_current_dcc_name,
     get_dispatcher_backend,
@@ -84,6 +87,9 @@ __all__ = [
     "ThreadDispatcherBackend",
     # Priority constants
     "DispatcherPriority",
+    "DispatcherRegistry",
+    "dispatcher_entries",
+    "get_dispatcher_registry",
     # Registry functions
     "register_dispatcher_backend",
     "unregister_dispatcher_backend",
