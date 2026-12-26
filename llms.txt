@@ -2,6 +2,7 @@
 
 ## Host discovery for agents
 
+- Run `vx python -m auroraview hosts --ecosystem --host godot` for an offline DCC Buddy route. A catalogued host has no implied connection or tool permission. See [host coverage](docs/dcc/ecosystem.md).
 - Run `vx python -m auroraview hosts` for JSON metadata. Add `--host 3dsmax` to select one ID.
 - Add `--probe` only in the target Python process. A registered adapter is not evidence of a running DCC.
 - Use `auroraview.adapter.register_host_package(Host, Dispatcher)` for paired activation.

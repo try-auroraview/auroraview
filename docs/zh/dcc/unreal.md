@@ -1,6 +1,10 @@
 # Unreal Engine 集成
 
-AuroraView 通过 Python 脚本和原生 HWND 嵌入与 Unreal Engine 集成。
+新项目推荐使用独立的 [auroraview-unreal](https://github.com/try-auroraview/auroraview-unreal)。
+插件使用 Unreal 自带的 WebBrowser/CEF，在游戏线程分派调用，编辑器与运行时模块
+共用 AuroraView Web SDK。请按引擎版本分别构建插件，验收范围见[宿主覆盖](./ecosystem)。
+
+以下 Python 和 HWND 示例保留给已有的 Windows 编辑器项目。打包后的游戏需要单独验证。
 
 ## 架构
 

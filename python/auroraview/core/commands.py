@@ -26,7 +26,6 @@ Example:
 
 from __future__ import annotations
 
-import asyncio
 import inspect
 import logging
 import traceback
@@ -368,7 +367,9 @@ class CommandRegistry:
             handler = self._commands[command_name]
 
             # Handle async functions
-            if asyncio.iscoroutinefunction(handler):
+            if inspect.iscoroutinefunction(handler):
+                import asyncio
+
                 try:
                     asyncio.get_running_loop()
                     asyncio.ensure_future(handler(**args))

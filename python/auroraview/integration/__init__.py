@@ -24,48 +24,41 @@ Example:
 
 from __future__ import annotations
 
+from importlib import import_module
+from typing import TYPE_CHECKING
+
+from . import framework as framework
 from .framework import AuroraView
 
-# Bridge for DCC integration (optional - requires websockets)
-_BRIDGE_IMPORT_ERROR = None
-try:
-    from .bridge import Bridge
-except ImportError as e:
-    _BRIDGE_IMPORT_ERROR = str(e)
+if TYPE_CHECKING:
+    from . import bridge as bridge
+    from . import browser_extension as browser_extension
+    from .bridge import Bridge as Bridge
+    from .browser_extension import BrowserExtensionBridge as BrowserExtensionBridge
+    from .browser_extension import create_browser_bridge as create_browser_bridge
 
-    class Bridge:  # type: ignore
-        """Bridge placeholder - websockets not available."""
-
-        def __init__(self, *_args, **_kwargs):
-            raise ImportError(
-                "Bridge requires websockets library. "
-                "Install with: pip install websockets\n"
-                f"Original error: {_BRIDGE_IMPORT_ERROR}"
-            )
+# Some embedded Python builds omit asyncio's Windows event loop. The
+# WebSocket modules handle their own optional dependencies when requested.
+_NETWORK_EXPORTS = {
+    "Bridge": "bridge",
+    "BrowserExtensionBridge": "browser_extension",
+    "create_browser_bridge": "browser_extension",
+}
 
 
-# Browser Extension Bridge (optional - requires websockets)
-_BROWSER_BRIDGE_IMPORT_ERROR = None
-try:
-    from .browser_extension import BrowserExtensionBridge, create_browser_bridge
-except ImportError as e:
-    _BROWSER_BRIDGE_IMPORT_ERROR = str(e)
+def __getattr__(name):
+    if name in ("bridge", "browser_extension"):
+        return import_module("." + name, __name__)
+    module = _NETWORK_EXPORTS.get(name)
+    if module is None:
+        raise AttributeError("module {!r} has no attribute {!r}".format(__name__, name))
+    value = getattr(import_module("." + module, __name__), name)
+    globals()[name] = value
+    return value
 
-    class BrowserExtensionBridge:  # type: ignore
-        """BrowserExtensionBridge placeholder - websockets not available."""
 
-        def __init__(self, *_args, **_kwargs):
-            raise ImportError(
-                "BrowserExtensionBridge requires websockets library. "
-                "Install with: pip install websockets\n"
-                f"Original error: {_BROWSER_BRIDGE_IMPORT_ERROR}"
-            )
-
-    def create_browser_bridge(*_args, **_kwargs):
-        raise ImportError(
-            "create_browser_bridge requires websockets library. "
-            "Install with: pip install websockets"
-        )
+def __dir__():
+    return sorted(set(globals()) | set(__all__))
 
 
 # Qt backend placeholder class (for testing and when Qt is not available)
@@ -88,16 +81,6 @@ except ImportError as e:
     _QT_IMPORT_ERROR = str(e)
     QtWebView = _QtWebViewPlaceholder  # type: ignore
 
-
-# Import submodules for attribute access
-from . import bridge as bridge
-from . import framework as framework
-
-# Browser extension module (optional)
-try:
-    from . import browser_extension as browser_extension
-except ImportError:
-    browser_extension = None  # type: ignore
 
 # Qt module is optional
 try:

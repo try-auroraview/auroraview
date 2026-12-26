@@ -1,6 +1,13 @@
 # Unreal Engine Integration
 
-AuroraView integrates with Unreal Engine through Python scripting and native HWND embedding.
+For new projects use [auroraview-unreal](https://github.com/try-auroraview/auroraview-unreal).
+The native plugin uses Unreal's WebBrowser/CEF and GameThread dispatch. Its
+Editor and Runtime modules share the AuroraView Web SDK. Build the plugin
+for the exact engine version. Check [host coverage](./ecosystem) before
+choosing the renderer or deploying to a packaged game.
+
+The Python and HWND examples below describe the older Windows Editor route.
+They do not establish support in a cooked Game.
 
 ## Architecture
 

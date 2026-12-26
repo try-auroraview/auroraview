@@ -1,5 +1,12 @@
 # Inspect registered hosts
 
+For external editors and DCC Buddy companions use the separate offline command
+`vx python -m auroraview hosts --ecosystem [--host ID]`. Its report has
+`source=dcc-buddy` and records with `id`, `display_name`, `aliases`, `surface`,
+`dcc_repository`, nullable `view_repository` and `status=catalogued`.
+It refuses both `--probe` and `--plugins`. It never changes the Python registry.
+See [host coverage](../dcc/ecosystem.md) for the meaning of each route.
+
 Use the Python entry point in the environment that owns the adapter.
 
 ~~~sh
@@ -36,8 +43,8 @@ rows = registry.catalog("blender", probe=True)
 
 An external interpreter cannot detect another process this way. Check the
 actual renderer, parent, SDK version and owner thread before UI work. For an
-inventory from an installed Windows wheel, set AURORAVIEW_DISABLE_WARMUP=1
-before importing AuroraView to suppress normal WebView2 startup warmup.
+inventory, the Windows `auroraview hosts` entry point skips WebView2 startup
+warmup. Standalone scripts can set AURORAVIEW_DISABLE_WARMUP=1 before import.
 
 ## External adapters
 

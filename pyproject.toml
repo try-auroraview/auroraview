@@ -42,7 +42,7 @@ qt = [
 # Optional: AuroraView keeps its "no mandatory third-party dependency" guarantee.
 dcc-mcp = [
     # Pinned to the range we actually test against; 0.x may break on minor.
-    "dcc-mcp-core>=0.20.25,<0.21",
+    "dcc-mcp-core>=0.20.25,<0.23",
 ]
 
 [dependency-groups]

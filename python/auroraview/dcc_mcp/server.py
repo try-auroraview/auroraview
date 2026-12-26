@@ -132,7 +132,11 @@ def start_server(
     adapter_ref = weakref.ref(adapter)
 
     class AuroraViewServer(DccServerBase):
+        _retry_transport = False
+
         def start(self, **kwargs):
+            if self._retry_transport:
+                raise RuntimeError("Retry stop() before starting a new AuroraView session")
             live = self._adapter or adapter_ref()
             if live is None:
                 raise RuntimeError("AuroraView adapter was released before server startup")
@@ -142,28 +146,32 @@ def start_server(
                 return super().start(**kwargs)
             except BaseException:
                 try:
-                    super().stop()
+                    self.stop()
                 except BaseException:
-                    self._adapter = live
-                    adapter_registry.register(live)
                     logger.exception(
                         "Server startup cleanup failed; adapter retained for stop retry"
                     )
-                else:
-                    adapter_registry.unregister(live)
-                    self._adapter = None
                 raise
 
         def stop(self):
             live = self._adapter or adapter_ref()
             try:
                 result = super().stop()
+                if self._retry_transport and self.is_running:
+                    # Core 0.22 makes stop() a no-op once teardown has begun,
+                    # even when the previous transport shutdown raised. Use
+                    # its existing handle cleanup only for that failed retry.
+                    self._runtime.shutdown_server_handle()
+                    if self.is_running:
+                        raise RuntimeError("AuroraView transport is still running")
             except BaseException:
+                self._retry_transport = self.is_running
                 if live is not None:
                     self._adapter = live
                     adapter_registry.register(live)
                 raise
             else:
+                self._retry_transport = False
                 if live is not None:
                     adapter_registry.unregister(live)
                 self._adapter = None

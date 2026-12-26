@@ -68,6 +68,9 @@ AuroraView 同时服务于 **独立 Python 桌面应用** 与 **专业 DCC 软�
 
 查看 **[DCC 集成指南](./docs/zh/dcc/index.md)** 与 **[快速开始文档](./docs/zh/guide/getting-started.md)** 获取完整教程。
 
+在安装当前构建的环境执行 `vx python -m auroraview hosts --ecosystem` 可离线查询
+DCC Buddy 的接入方式。详见[宿主覆盖与验收](./docs/zh/dcc/ecosystem.md)。
+
 ---
 
 ## 架构概览
@@ -690,8 +693,11 @@ strategy = "standalone"  # standalone | embedded | portable | pyoxidizer
 | **3ds Max** | `QtWebView` / HWND | 已支持 | [3ds Max 指南](./docs/zh/dcc/3dsmax.md) |
 | **Blender** | 独立 / 悬浮工具窗 | 已支持 | [Blender 指南](./docs/zh/dcc/blender.md) |
 | **Nuke** | `QtWebView` | 已支持 | [DCC 总览](./docs/zh/dcc/index.md) |
-| **Unreal Engine** | HWND（`auroraview-ue`） | 开发中 | [Unreal 指南](./docs/zh/dcc/unreal.md) |
-| **Photoshop / Substance** | 外部 / 插件 | 实验性 | [Photoshop](./docs/zh/dcc/photoshop.md) • [Substance Painter](./docs/zh/dcc/substance-painter.md) |
+| **Unity Editor** | Win64 WebView2 与 C# | 编辑器预览 | [Unity 适配器](https://github.com/try-auroraview/auroraview-unity) |
+| **Godot** | 独立场景检查窗口 | 只读示例 | [Godot 验证](./docs/zh/dcc/ecosystem.md#godot) |
+| **Unreal Engine** | 原生 WebBrowser/CEF | 按引擎版本构建插件 | [Unreal 指南](./docs/zh/dcc/unreal.md) |
+| **MotionBuilder、Designer、Photoshop、ZBrush、SpeedTree** | 独立窗口 | 仅限服务公开的上下文，待逐宿主验收 | [宿主覆盖](./docs/zh/dcc/ecosystem.md) |
+| **Substance Painter** | Qt 插件 | 实验性 | [Substance Painter](./docs/zh/dcc/substance-painter.md) |
 
 ---
 

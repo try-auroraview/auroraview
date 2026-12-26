@@ -333,7 +333,7 @@ from .api import create_webview, run_app
 # - Use QtWebView for Qt-based DCC apps (Maya, Houdini, Nuke)
 # - Use AuroraView for HWND-based apps (Unreal Engine)
 # - Use run_desktop() for standalone desktop applications
-from .integration import AuroraView, Bridge, QtWebView
+from .integration import AuroraView, QtWebView
 from .core.retained_window import RetainedWindow
 from .ui import Element, ElementCollection, Menu, MenuBar, MenuItem, MenuItemType
 from .utils import (
@@ -355,8 +355,9 @@ from .utils import (
 # Runtime diagnostics (host, dispatcher, thread, Qt)
 from .diagnostics import diagnostics, format_diagnostics
 
-# Browser and feature modules are resolved on first access (see __getattr__).
+# A synchronous host must not need the optional WebSocket event loop.
 _LAZY_EXPORTS = {
+    "Bridge": "integration",
     "Browser": "browser",
     "TabContainer": "browser",
     "TabState": "browser",
@@ -378,7 +379,7 @@ _LAZY_SUBMODULES = ("browser", "features")
 
 
 def __getattr__(name):
-    """Import ``browser`` / ``features`` and their symbols on first use."""
+    """Load optional APIs on first use."""
     import importlib
 
     if name in _LAZY_SUBMODULES:
@@ -740,7 +741,16 @@ __all__ = [
 # Environment variables:
 #   AURORAVIEW_DISABLE_WARMUP=1 - Disable auto-warmup (useful for CI/testing)
 _disable_warmup = _os.environ.get("AURORAVIEW_DISABLE_WARMUP", "").lower() in ("1", "true", "yes")
-if _sys.platform == "win32" and start_warmup is not None and not _disable_warmup:
+# Python imports this package before __main__ can select the metadata command.
+_argv = getattr(_sys, "argv", None) or []
+_host_inventory = _argv[1:2] == ["hosts"] and (
+    _argv[0] == "-m" or _Path(_argv[0]).stem.lower() in ("auroraview", "auroraview-script")
+)
+if (
+    _sys.platform == "win32"
+    and start_warmup is not None
+    and not (_disable_warmup or _host_inventory)
+):
     try:
         start_warmup()
     except Exception:

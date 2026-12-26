@@ -39,12 +39,14 @@ from . import server as server  # noqa: E402
 from .adapter import AuroraViewAdapter, WebViewToolSpec  # noqa: E402
 from .host import AuroraViewQtHost  # noqa: E402
 from .adapter_registry import current_adapter  # noqa: E402
+from .companion import Companion  # noqa: E402
 from .host_detect import detect_host_dcc  # noqa: E402
 from .server import start_server  # noqa: E402
 
 __all__ = [
     "DCC_MCP_CORE_IMPORT_ERROR",
     "AuroraViewAdapter",
+    "Companion",
     "current_adapter",
     "detect_host_dcc",
     "AuroraViewQtHost",
