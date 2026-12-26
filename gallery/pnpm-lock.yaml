@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@auroraview/sdk':
-        specifier: file:../packages/auroraview-sdk
-        version: file:../packages/auroraview-sdk(react@19.2.3)
+        specifier: 0.5.17
+        version: 0.5.17(react@19.2.3)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -91,8 +91,8 @@ packages:
     resolution: {integrity: sha512-UrcABB+4bUrFABwbluTIBErXwvbsU/V7TZWfmbgJfbkwiBuziS9gxdODUyuiecfdGQ85jglMW6juS3+z5TsKLw==}
     engines: {node: '>=10'}
 
-  '@auroraview/sdk@file:../packages/auroraview-sdk':
-    resolution: {directory: ../packages/auroraview-sdk, type: directory}
+  '@auroraview/sdk@0.5.17':
+    resolution: {integrity: sha512-n+3oLF807/Djr5iM2j2nQwiQMMosNdjY0stX2A+lrguhgNiyIYii455isLodtwSfkbiSQKTW+Ggh6wGg46JCsw==}
     peerDependencies:
       react: '>=16.8.0'
       vue: '>=3.0.0'
@@ -1360,7 +1360,7 @@ snapshots:
 
   '@alloc/quick-lru@5.2.0': {}
 
-  '@auroraview/sdk@file:../packages/auroraview-sdk(react@19.2.3)':
+  '@auroraview/sdk@0.5.17(react@19.2.3)':
     optionalDependencies:
       react: 19.2.3
 

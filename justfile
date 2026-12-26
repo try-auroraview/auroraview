@@ -1537,7 +1537,7 @@ gallery-ci-install:
     @echo "[OK] Gallery dependencies installed!"
 
 # Build gallery frontend using bun (CI/local parity path)
-gallery-ci-build: sdk-build gallery-ci-install
+gallery-ci-build: gallery-ci-install
     @echo "Building gallery frontend (bun)..."
     cd gallery; vx bun run build
     @echo "[OK] Gallery built in gallery/dist/"
@@ -1550,7 +1550,7 @@ gallery-ci-playwright-install:
 
 
 # Build gallery frontend (builds SDK first)
-gallery-build: sdk-build
+gallery-build:
     @echo "Building gallery frontend..."
     cd gallery; vx bun install; vx bun run build
     @echo "[OK] Gallery built in gallery/dist/"

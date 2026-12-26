@@ -874,17 +874,6 @@ jobs:
           cache: 'false'
           tools: 'just bun node'
 
-      - name: Download SDK package
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-package
-          path: packages/auroraview-sdk/dist/
-
-      - name: Build SDK (fallback)
-        if: needs.sdk-build.result == 'skipped'
-        run: vx just sdk-build
-
       - name: Build Gallery frontend
         run: |
           vx just gallery-ci-install
@@ -929,19 +918,6 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-
-      # Download pre-built SDK package if available
-      - name: Download SDK package
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-package
-          path: packages/auroraview-sdk/dist/
-
-      # Build SDK only if sdk-build was skipped (no SDK changes)
-      - name: Build SDK (fallback)
-        if: needs.sdk-build.result == 'skipped'
-        run: vx just sdk-build
 
       - name: Download Gallery frontend artifact
         uses: actions/download-artifact@v8
@@ -1148,24 +1124,11 @@ jobs:
         if: needs.cli-build.result == 'skipped' && runner.os != 'Windows'
         run: vx just ci-cli-build ${{ matrix.target }}
 
-      # Download pre-built SDK package if available
-      - name: Download SDK package
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-package
-          path: packages/auroraview-sdk/dist/
-
       - name: Download Gallery frontend artifact
         uses: actions/download-artifact@v8
         with:
           name: gallery-frontend-dist
           path: gallery/dist/
-
-      # Build SDK only if sdk-build was skipped
-      - name: Build SDK (fallback)
-        if: needs.sdk-build.result == 'skipped'
-        run: vx just sdk-build
 
       - name: Pack Gallery (generate executable)
         shell: bash

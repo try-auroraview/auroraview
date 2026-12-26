@@ -32,6 +32,8 @@ let mockBridgeOn: ReturnType<typeof vi.fn>;
 let mockBridgeWhenReady: ReturnType<typeof vi.fn>;
 let mockBridgeTrigger: ReturnType<typeof vi.fn>;
 let mockBridgeSetConfig: ReturnType<typeof vi.fn>;
+let mockBridgeCommand: ReturnType<typeof vi.fn>;
+let mockBridgeStartResize: ReturnType<typeof vi.fn>;
 
 function makeMockBridge(overrides: AnyRecord = {}): AnyRecord {
   mockBridgeCall = vi.fn().mockResolvedValue({ result: 'ok' });
@@ -41,6 +43,8 @@ function makeMockBridge(overrides: AnyRecord = {}): AnyRecord {
   mockBridgeWhenReady = vi.fn().mockResolvedValue(undefined);
   mockBridgeTrigger = vi.fn();
   mockBridgeSetConfig = vi.fn();
+  mockBridgeCommand = vi.fn();
+  mockBridgeStartResize = vi.fn();
 
   return {
     _ready: true,
@@ -55,6 +59,8 @@ function makeMockBridge(overrides: AnyRecord = {}): AnyRecord {
     whenReady: mockBridgeWhenReady,
     isReady: () => true,
     setConfig: mockBridgeSetConfig,
+    command: mockBridgeCommand,
+    startResize: mockBridgeStartResize,
     fs: { readFile: vi.fn() },
     dialog: { openFile: vi.fn() },
     clipboard: { readText: vi.fn() },
@@ -201,6 +207,34 @@ describe('AuroraViewClient.emit', () => {
     const client = createAuroraView();
     client.emit('ev');
     expect(mockBridgeSendEvent).toHaveBeenCalledWith('ev', undefined);
+  });
+});
+
+// ============================================================================
+// Native window commands
+// ============================================================================
+
+describe('AuroraViewClient native window commands', () => {
+  it('delegates command to the raw bridge', () => {
+    installBridge(makeMockBridge());
+    const client = createAuroraView();
+    client.command('window.start_resize', { direction: 'se' });
+    expect(mockBridgeCommand).toHaveBeenCalledWith('window.start_resize', { direction: 'se' });
+  });
+
+  it('delegates startResize to the raw bridge', () => {
+    installBridge(makeMockBridge());
+    const client = createAuroraView();
+    client.startResize('nw');
+    expect(mockBridgeStartResize).toHaveBeenCalledWith('nw');
+  });
+
+  it('does not throw when native command support is absent', () => {
+    const bridge = makeMockBridge({ command: undefined, startResize: undefined });
+    installBridge(bridge);
+    const client = createAuroraView();
+    expect(() => client.command('window.start_drag')).not.toThrow();
+    expect(() => client.startResize('n')).not.toThrow();
   });
 });
 

@@ -42,6 +42,7 @@ export {
   createWindow,
   closeCurrentWindow,
   startDrag,
+  startResize,
 } from './window';
 export type {
   WindowOptions,
@@ -68,6 +69,7 @@ export type {
   CallMessage,
   EventMessage,
   InvokeMessage,
+  CommandMessage,
   CallResult,
   CallErrorInfo,
 
@@ -94,6 +96,7 @@ export type {
   // Window types
   WindowEventType,
   WindowEventData,
+  ResizeDirection,
 
   // Bridge types
   AuroraViewBridge,

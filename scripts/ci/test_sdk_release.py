@@ -33,6 +33,17 @@ class SdkReleaseTests(unittest.TestCase):
     def test_independent_sdk_release_is_accepted(self):
         release.validate(self.package(), "1.2.3")
 
+    def test_gallery_can_install_without_the_in_tree_sdk(self):
+        gallery = {"dependencies": {release.PACKAGE: "1.2.3"}}
+        release.validate_consumers("1.2.3", self.package(), gallery)
+        with self.assertRaisesRegex(ValueError, "Core SDK"):
+            release.validate_consumers("1.2.3", self.package(version="1.2.2"), gallery)
+        for spec in ("file:../packages/auroraview-sdk", "^1.2.3", "1.2.2", None):
+            with self.subTest(spec=spec), self.assertRaisesRegex(ValueError, "Gallery"):
+                release.validate_consumers(
+                    "1.2.3", self.package(), {"dependencies": {release.PACKAGE: spec}}
+                )
+
     def test_wrong_package_or_release_is_rejected(self):
         for metadata in (self.package(name="another-package"), self.package(version="1.2.4")):
             with self.subTest(metadata=metadata), self.assertRaises(ValueError):
