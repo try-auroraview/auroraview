@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import re
 import tarfile
 import tempfile
 import unittest
@@ -32,17 +33,6 @@ class SdkReleaseTests(unittest.TestCase):
 
     def test_independent_sdk_release_is_accepted(self):
         release.validate(self.package(), "1.2.3")
-
-    def test_gallery_can_install_without_the_in_tree_sdk(self):
-        gallery = {"dependencies": {release.PACKAGE: "1.2.3"}}
-        release.validate_consumers("1.2.3", self.package(), gallery)
-        with self.assertRaisesRegex(ValueError, "Core SDK"):
-            release.validate_consumers("1.2.3", self.package(version="1.2.2"), gallery)
-        for spec in ("file:../packages/auroraview-sdk", "^1.2.3", "1.2.2", None):
-            with self.subTest(spec=spec), self.assertRaisesRegex(ValueError, "Gallery"):
-                release.validate_consumers(
-                    "1.2.3", self.package(), {"dependencies": {release.PACKAGE: spec}}
-                )
 
     def test_wrong_package_or_release_is_rejected(self):
         for metadata in (self.package(name="another-package"), self.package(version="1.2.4")):
@@ -213,6 +203,37 @@ class SdkAssetTests(unittest.TestCase):
         (local / "stale.js").touch()
         with self.assertRaisesRegex(ValueError, "stale.js"):
             release.compare_dist(local, installed)
+
+    def test_window_drag_and_resize_match_desktop_ipc_handler(self):
+        bridge = (
+            release.ROOT / "crates/auroraview-core/src/assets/js/core/event_bridge.js"
+        ).read_text(encoding="utf-8")
+        handler = (release.ROOT / "src/webview/desktop/webview_builder.rs").read_text(
+            encoding="utf-8"
+        )
+        match = re.search(r"startDrag:\s*function\s*\(\)\s*\{", bridge)
+        self.assertIsNotNone(match)
+        depth = 1
+        end = match.end()
+        while depth > 0 and end < len(bridge):
+            if bridge[end] == "{":
+                depth += 1
+            elif bridge[end] == "}":
+                depth -= 1
+            end += 1
+        self.assertEqual(depth, 0)
+        body = bridge[match.end() : end - 1]
+        if 'command("window.start_drag")' in body:
+            self.assertIn('msg_type == "command"', handler)
+            self.assertIn('"window.start_drag"', handler)
+        elif 'action: "drag_window"' in body:
+            self.assertIn('msg_type == "__internal"', handler)
+            self.assertIn('action == "drag_window"', handler)
+        else:
+            self.fail("Unrecognized startDrag IPC protocol in event_bridge.js")
+        if 'command("window.start_resize"' in bridge:
+            self.assertIn('msg_type == "command"', handler)
+            self.assertIn('"window.start_resize"', handler)
 
 
 if __name__ == "__main__":

@@ -31,7 +31,7 @@ def document(artwork):
     logo, tokens, profiles = (verified(artwork / path, sha) for path, sha in ARTWORK.items())
     sdk = verified(
         ROOT / "packages/auroraview-sdk/dist/auroraview.js",
-        "25cd7bbe69f85b7a7a7c24aa7e94af5a063508fbe0f4d56e33677e5166fc7fcd",
+        "0da93c663e26c0393ed2de21dfc44c1b57b8c0bade1de325e455fcfd3dacb367",
     )
     data = json.loads(profiles)
     host = next(item for item in data["hosts"] if item["id"] == "godot")

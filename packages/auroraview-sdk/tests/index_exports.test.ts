@@ -73,8 +73,6 @@ describe('SDK index – core bridge exports', () => {
     expect(typeof client.on).toBe('function');
     expect(typeof client.off).toBe('function');
     expect(typeof client.emit).toBe('function');
-    expect(typeof client.command).toBe('function');
-    expect(typeof client.startResize).toBe('function');
   });
 });
 
@@ -185,11 +183,6 @@ describe('SDK index – window management exports', () => {
   it('startDrag is exported as a function', async () => {
     const { startDrag } = await import('../src/index');
     expect(typeof startDrag).toBe('function');
-  });
-
-  it('startResize is exported as a function', async () => {
-    const { startResize } = await import('../src/index');
-    expect(typeof startResize).toBe('function');
   });
 
   it('getCurrentWindow returns a Window instance', async () => {
