@@ -1,12 +1,7 @@
 // Consume the npm archive outside the checkout; do not import SDK source files.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
-  rmSync, statSync, writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -20,24 +15,6 @@ const inside = (parent, child) => {
   return relative === '' || (!relative.startsWith(`..${path.sep}`)
     && relative !== '..' && !path.isAbsolute(relative));
 };
-
-function run(args, cwd, timeout = 60_000) {
-  return execFileSync(process.execPath, args, {
-    cwd, encoding: 'utf8', timeout, maxBuffer: 4 * 1024 * 1024,
-    env: { ...process.env, NODE_PATH: '' },
-  });
-}
-
-function npm(args, cwd) {
-  // Use npm from the same managed Node distribution, independent of PATH.
-  const directory = path.dirname(process.execPath);
-  const cli = [
-    path.join(directory, 'node_modules/npm/bin/npm-cli.js'),
-    path.resolve(directory, '../lib/node_modules/npm/bin/npm-cli.js'),
-  ].find(file => existsSync(file));
-  assert(cli, 'The managed Node distribution must include npm');
-  return run([cli, ...args], cwd);
-}
 
 async function consume() {
   const require = createRequire(import.meta.url);
@@ -127,7 +104,9 @@ async function consume() {
     setInterval() { throw new Error('Unexpected heartbeat interval'); },
     clearInterval() {},
   });
-  const bridgeFile = fileURLToPath(import.meta.resolve('@auroraview/sdk/inject/event-bridge'));
+  const bridgeFile = process.argv[2] === 'core'
+    ? fileURLToPath(new URL('./core-bridge.js', import.meta.url))
+    : fileURLToPath(import.meta.resolve('@auroraview/sdk/inject/event-bridge'));
   try {
     new vm.Script(readFileSync(bridgeFile, 'utf8'), { filename: bridgeFile })
       .runInContext(context, { timeout: 1_000 });
@@ -238,83 +217,5 @@ async function consumeBrowser(file) {
     owned_signals: true, typed_events: true, reinjection: true, native_cef: false };
 }
 
-function pack() {
-  const outputIndex = process.argv.indexOf('--output');
-  const output = path.resolve(outputIndex < 0 ? 'package-artifacts' : process.argv[outputIndex + 1]);
-  mkdirSync(output, { recursive: true });
-  const receiptFile = path.join(output, 'sdk-package-receipt.json');
-  const receipt = { generated_utc: new Date().toISOString(), status: 'failed',
-    stage: 'initializing', node: process.version,
-    offline_install: true, native_host: false, ui: false,
-    native_cancellation_validated: false };
-  // Invalidate any previous success before build checks, packing or temp setup.
-  writeFileSync(receiptFile, `${JSON.stringify(receipt, null, 2)}\n`);
-  let failure;
-  let temporaryRoot;
-  let consumer;
-  try {
-    receipt.stage = 'build-check';
-    const repository = realpathSync(path.resolve(path.dirname(script), '../../..'));
-    const packageRoot = path.join(repository, 'packages/auroraview-sdk');
-    assert(existsSync(path.join(packageRoot, 'dist/inject/event_bridge.js')), 'Build SDK first');
-    receipt.stage = 'pack';
-    receipt.npm = npm(['--version'], packageRoot).trim();
-    const packed = JSON.parse(npm(['pack', '--ignore-scripts', '--json',
-      '--pack-destination', output], packageRoot))[0];
-    const tarball = path.join(output, packed.filename);
-    assert(inside(output, tarball));
-    receipt.tarball = { filename: packed.filename, size: statSync(tarball).size,
-      sha256: sha256(tarball), integrity: packed.integrity, shasum: packed.shasum };
-    receipt.packed_files = packed.files.map((file) => file.path);
-    receipt.stage = 'consumer-setup';
-    temporaryRoot = realpathSync(tmpdir());
-    consumer = mkdtempSync(path.join(temporaryRoot, 'auroraview-sdk-consumer-'));
-    receipt.consumer_directory = consumer;
-    assert(!inside(repository, realpathSync(consumer)), 'Consumer must be outside the checkout');
-    writeFileSync(path.join(consumer, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
-    receipt.stage = 'offline-install';
-    npm(['install', '--offline', '--ignore-scripts', '--legacy-peer-deps',
-      '--no-audit', '--no-fund', '--no-package-lock', tarball], consumer);
-    copyFileSync(script, path.join(consumer, 'consumer.mjs'));
-    receipt.stage = 'consumer-check';
-    receipt.consumer = JSON.parse(run(['consumer.mjs', '--consumer'], consumer, 20_000));
-  } catch (error) {
-    failure = error;
-    receipt.error = error.message;
-  } finally {
-    if (consumer) {
-      try {
-        // Delete only the resolved, newly-created directory owned by this run.
-        const target = realpathSync(consumer);
-        assert(inside(temporaryRoot, target) && target !== temporaryRoot);
-        assert(path.basename(target).startsWith('auroraview-sdk-consumer-'));
-        rmSync(target, { recursive: true, force: true });
-        receipt.consumer_removed = !existsSync(target);
-        assert(receipt.consumer_removed, 'Consumer cleanup did not complete');
-      } catch (error) {
-        if (!failure) receipt.stage = 'cleanup';
-        failure ??= error;
-        receipt.cleanup_error = error.message;
-        receipt.consumer_removed = false;
-      }
-    }
-    receipt.status = failure ? 'failed' : 'passed';
-    if (!failure) receipt.stage = 'complete';
-    try {
-      writeFileSync(receiptFile, `${JSON.stringify(receipt, null, 2)}\n`);
-    } catch (error) {
-      // The initial failed receipt remains if final persistence fails.
-      failure ??= error;
-      receipt.status = 'failed';
-      receipt.receipt_error = error.message;
-    }
-  }
-  console.log(JSON.stringify(receipt, null, 2));
-  if (failure) throw failure;
-}
-
-if (process.argv.includes('--consumer')) {
-  console.log(JSON.stringify(await consume()));
-} else {
-  pack();
-}
+const report = await consume();
+console.log(JSON.stringify(report, null, 2));

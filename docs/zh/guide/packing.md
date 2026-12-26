@@ -145,12 +145,13 @@ LOG_LEVEL = "info"
 
 ### 使用 Just 命令
 
-```bash
-# 构建并打包 Gallery
-just gallery-pack
+在 [Gallery 独立仓库](https://github.com/try-auroraview/auroraview-gallery) 中执行以下命令。
 
-# 使用自定义配置打包
-just pack --config path/to/config.toml
+```sh
+vx just install
+vx just build
+vx just pack
+vx just verify-pack
 ```
 
 ### 直接使用 CLI

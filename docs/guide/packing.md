@@ -269,16 +269,13 @@ The `module_search_paths` configuration controls Python's import path at runtime
 
 ### Using Just Commands
 
-```bash
-# Build and pack Gallery
-just gallery-pack
+Run these commands in the [Gallery checkout](https://github.com/try-auroraview/auroraview-gallery).
 
-# Pack with custom config
-just pack --config path/to/config.toml
-
-# Build frontend first, then pack
-just gallery-build
-just gallery-pack
+```sh
+vx just install
+vx just build
+vx just pack
+vx just verify-pack
 ```
 
 ### Using CLI Directly

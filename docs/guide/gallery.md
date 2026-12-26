@@ -4,11 +4,9 @@ AuroraView Gallery is a comprehensive showcase application that demonstrates all
 
 ## Download
 
-Get the latest Gallery release:
-
-| Platform | Download |
-|----------|----------|
-| Windows | [auroraview-gallery-windows.zip](https://github.com/try-auroraview/auroraview/releases/latest) |
+Find packages and per-platform CI artifacts in [the Gallery repository](https://github.com/try-auroraview/auroraview-gallery).
+Until the first standalone release, the [Core 0.5.25 archive](https://github.com/try-auroraview/auroraview/releases/tag/auroraview-v0.5.25)
+also provides historical Windows and Linux packages.
 
 > **Note**: Gallery is a standalone application packaged with `auroraview-cli`. It includes all dependencies and does not require Python installation.
 
@@ -81,24 +79,18 @@ Interactive demonstration of window effects:
 
 ## Running from Source
 
-If you want to run Gallery from source:
+On Windows and macOS the development host can use the published PyPI wheel.
+The sample browser and AI panel share the React entry of the [Web SDK](https://github.com/try-auroraview/auroraview-web-sdk).
+On Linux, replace the final command with `vx just pack` and `vx just verify-pack`
+to use Gallery's pinned Linux wheel.
 
-```bash
-# Clone the repository
-git clone https://github.com/try-auroraview/auroraview.git
-cd auroraview
-
-# Install dependencies
-pip install -e .
-cd gallery
-npm install
-
-# Build frontend
-npm run build
-
-# Run Gallery
-cd ..
-python gallery/main.py
+```sh
+vx git clone https://github.com/try-auroraview/auroraview-gallery.git
+cd auroraview-gallery
+vx just install
+vx just build
+vx just test-sdk
+vx uv run --no-project --python 3.11 --with-requirements requirements.txt python main.py
 ```
 
 ## Gallery Architecture
@@ -110,7 +102,7 @@ Gallery is built with:
 - **Packaging**: auroraview-cli pack system
 
 ```
-gallery/
+auroraview-gallery/
 ├── src/                 # React frontend
 │   ├── components/      # UI components
 │   ├── hooks/           # Custom React hooks
@@ -165,10 +157,10 @@ gallery/
 
 To add a new sample to Gallery:
 
-1. Create your example in `examples/` directory
-2. Add sample metadata to `gallery/backend/samples.py`
-3. Test with `python gallery/main.py`
-4. Submit a pull request
+1. Add the example under `examples/` in Gallery or set `AURORAVIEW_EXAMPLES_DIR` to your working samples directory.
+2. Check discovery in `backend/samples.py`.
+3. Run `vx just test-source` and `vx just test-sdk` in Gallery.
+4. Submit the change to the repository that owns the sample.
 
 Sample metadata format:
 

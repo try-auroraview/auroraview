@@ -35,8 +35,8 @@ links. No package release or new host package publication is part of this change
 | AI runtime | [auroraview-ai](https://github.com/try-auroraview/auroraview-ai) | Gallery consumes a revision and SHA-256 pinned Python archive. For local AI development, install the same requirement from the Gallery pack manifest in the Gallery interpreter. |
 | CDP adapter and tool contracts | [auroraview-mcp](https://github.com/try-auroraview/auroraview-mcp) | The standalone package provides `auroraview_mcp` and the `auroraview_dcc_mcp` import shim. Core retains its existing backend session implementation and panel routing. |
 | Offscreen transport | [auroraview-offscreen](https://github.com/try-auroraview/auroraview-offscreen) | The renderer and portable bundle are independent of the Core wheel. |
-| Web SDK | [auroraview-web-sdk](https://github.com/try-auroraview/auroraview-web-sdk) | npm publication is independent. Keep the in-tree SDK until the released browser bundle, signal and injection contracts match. |
-| Gallery | [auroraview-gallery](https://github.com/try-auroraview/auroraview-gallery) | Core still builds and tests the release binaries while standalone packaging is under review. |
+| Web SDK | [auroraview-web-sdk](https://github.com/try-auroraview/auroraview-web-sdk) | Publishes the npm client and injection archive. Core verifies the same client against both bridge builds and checks the eight embedded scripts. |
+| Gallery | [auroraview-gallery](https://github.com/try-auroraview/auroraview-gallery) | Builds the sample browser and AI panel from locked packages. Its own CI packages and verifies the app. |
 
 ## Shared contracts and core ownership
 
@@ -48,11 +48,11 @@ registry. They must not introduce another host registration or permission system
 Rust adapters must use the contract re-export through `auroraview_core::contract` so
 core and adapters share one contract type.
 
-The WebView engine, native bindings, Qt integration, shared thread dispatch
-contracts, common bridge, SDK, and shared packaging infrastructure remain in the
-main repository. Host packages depend on core. Source extraction alone does not
-remove the current built-in host implementations or change discovery precedence.
-Replacing core imports with compatibility facades is a later reviewed change.
+Core owns the WebView engine, native bindings, Qt integration, thread dispatch,
+native bridge and shared packaging libraries. Each adapter owns its host lifecycle.
+The browser client and the demo application have independent release cycles.
+Moving a repository leaves the existing Python dispatchers and discovery order
+intact until a replacement has been verified in the relevant host.
 
 ## Host source boundaries
 

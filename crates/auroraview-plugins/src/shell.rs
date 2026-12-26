@@ -367,7 +367,7 @@ impl PluginHandler for ShellPlugin {
                 let restart_cmd = std::env::var("AURORAVIEW_RESTART_CMD").ok();
 
                 let mut cmd = if let Some(cmd_str) = restart_cmd {
-                    // Use the provided restart command (e.g., "python gallery/main.py")
+                    // Use the provided restart command (e.g., "python main.py")
                     #[cfg(windows)]
                     let shell = "cmd";
                     #[cfg(not(windows))]

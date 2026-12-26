@@ -9140,37 +9140,33 @@ from __future__ import annotations
 
 import importlib
 import os
+import subprocess
 import sys
-from pathlib import Path
 from threading import Event, Thread
-
-# Add project root to path so demos can reuse Gallery utilities (dependency installer, etc.)
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+from typing import Optional
 
 # Check for Qt framework
 try:
-    from PySide6.QtCore import Qt, Signal, Slot, QThread
+    from PySide6.QtCore import Q_ARG, QMetaObject, Qt, QThread, Signal, Slot
+    from PySide6.QtGui import QColor, QPalette
     from PySide6.QtWidgets import (
         QApplication,
-        QMainWindow,
-        QWidget,
-        QVBoxLayout,
+        QComboBox,
+        QDoubleSpinBox,
+        QFormLayout,
+        QGroupBox,
         QHBoxLayout,
-        QSplitter,
         QLabel,
         QLineEdit,
-        QPushButton,
-        QTextEdit,
-        QGroupBox,
-        QFormLayout,
-        QSpinBox,
-        QDoubleSpinBox,
-        QComboBox,
+        QMainWindow,
         QMessageBox,
+        QPushButton,
+        QSpinBox,
+        QSplitter,
+        QTextEdit,
+        QVBoxLayout,
+        QWidget,
     )
-    from PySide6.QtGui import QFont, QPalette, QColor
 
     HAS_QT = True
 except ImportError:
@@ -9179,8 +9175,32 @@ except ImportError:
     print("Please run: pip install PySide6>=6.5.0")
 
 # OpenAI client (DeepSeek compatible)
-# NOTE: do NOT hard-fail at import time; we support auto-install via docstring requirements.
+# Keep the model client optional until the user enables chat.
 OpenAI = None
+OPENAI_REQUIREMENT = "openai>=1.0.0"
+
+
+def _install_openai(on_progress, cancel_event):
+    """Run the same managed installer in a checkout and an offline host."""
+    executable = os.environ.get("AURORAVIEW_VX_PATH") or "vx"
+    args = [executable, "uv", "pip", "install", "--python", sys.executable]
+    if os.environ.get("AURORAVIEW_OFFLINE") or os.environ.get("AURORAVIEW_VX_PATH"):
+        args.append("--offline")
+    args.append(OPENAI_REQUIREMENT)
+    with subprocess.Popen(
+        args,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf-8",
+        errors="replace",
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    ) as process:
+        for line in process.stdout:
+            if cancel_event.is_set():
+                process.terminate()
+                return {"success": False, "cancelled": True}
+            on_progress({"line": line.rstrip()})
+        return {"success": process.wait() == 0}
 
 
 # Chat HTML template for WebView
@@ -9193,7 +9213,7 @@ CHAT_HTML = """
     <title>AI Chat Assistant</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        
+
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
@@ -9202,7 +9222,7 @@ CHAT_HTML = """
             display: flex;
             flex-direction: column;
         }
-        
+
         .header {
             padding: 16px 20px;
             background: rgba(0, 0, 0, 0.2);
@@ -9211,7 +9231,7 @@ CHAT_HTML = """
             align-items: center;
             gap: 12px;
         }
-        
+
         .header .icon {
             width: 32px;
             height: 32px;
@@ -9222,22 +9242,22 @@ CHAT_HTML = """
             justify-content: center;
             font-size: 18px;
         }
-        
+
         .header .title {
             font-size: 16px;
             font-weight: 600;
             color: #00d4ff;
         }
-        
+
         .header .status {
             margin-left: auto;
             font-size: 12px;
             color: #888;
         }
-        
+
         .header .status.connected { color: #00cc66; }
         .header .status.error { color: #ff6b6b; }
-        
+
         .messages {
             flex: 1;
             overflow-y: auto;
@@ -9246,7 +9266,7 @@ CHAT_HTML = """
             flex-direction: column;
             gap: 16px;
         }
-        
+
         .message {
             max-width: 85%;
             padding: 12px 16px;
@@ -9254,24 +9274,24 @@ CHAT_HTML = """
             line-height: 1.5;
             animation: fadeIn 0.3s ease;
         }
-        
+
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        
+
         .message.user {
             align-self: flex-end;
             background: linear-gradient(135deg, #0066cc 0%, #0099ff 100%);
             color: white;
         }
-        
+
         .message.assistant {
             align-self: flex-start;
             background: rgba(255, 255, 255, 0.08);
             border: 1px solid rgba(255, 255, 255, 0.1);
         }
-        
+
         .message.system {
             align-self: center;
             background: rgba(255, 193, 7, 0.15);
@@ -9279,7 +9299,7 @@ CHAT_HTML = """
             font-size: 13px;
             border: 1px solid rgba(255, 193, 7, 0.3);
         }
-        
+
         .message.error {
             align-self: center;
             background: rgba(255, 107, 107, 0.15);
@@ -9287,7 +9307,7 @@ CHAT_HTML = """
             font-size: 13px;
             border: 1px solid rgba(255, 107, 107, 0.3);
         }
-        
+
         .message pre {
             background: rgba(0, 0, 0, 0.3);
             padding: 12px;
@@ -9297,13 +9317,13 @@ CHAT_HTML = """
             font-family: 'Monaco', 'Menlo', monospace;
             font-size: 13px;
         }
-        
+
         .typing {
             display: flex;
             gap: 4px;
             padding: 8px 12px;
         }
-        
+
         .typing span {
             width: 8px;
             height: 8px;
@@ -9311,15 +9331,15 @@ CHAT_HTML = """
             border-radius: 50%;
             animation: typing 1.4s infinite ease-in-out;
         }
-        
+
         .typing span:nth-child(2) { animation-delay: 0.2s; }
         .typing span:nth-child(3) { animation-delay: 0.4s; }
-        
+
         @keyframes typing {
             0%, 80%, 100% { transform: scale(0.8); opacity: 0.5; }
             40% { transform: scale(1); opacity: 1; }
         }
-        
+
         .input-area {
             padding: 16px 20px;
             background: rgba(0, 0, 0, 0.2);
@@ -9327,7 +9347,7 @@ CHAT_HTML = """
             display: flex;
             gap: 12px;
         }
-        
+
         .input-area input {
             flex: 1;
             padding: 12px 16px;
@@ -9339,14 +9359,14 @@ CHAT_HTML = """
             outline: none;
             transition: all 0.3s;
         }
-        
+
         .input-area input:focus {
             border-color: #00d4ff;
             background: rgba(255, 255, 255, 0.08);
         }
-        
+
         .input-area input::placeholder { color: #666; }
-        
+
         .input-area button {
             width: 44px;
             height: 44px;
@@ -9358,7 +9378,7 @@ CHAT_HTML = """
             cursor: pointer;
             transition: all 0.3s;
         }
-        
+
         .input-area button:hover { transform: scale(1.05); }
         .input-area button:disabled { opacity: 0.5; cursor: not-allowed; }
     </style>
@@ -9369,42 +9389,42 @@ CHAT_HTML = """
         <span class="title">DeepSeek Assistant</span>
         <span class="status" id="status">Connecting...</span>
     </div>
-    
+
     <div class="messages" id="messages">
         <div class="message system">
             Welcome! I'm your AI assistant powered by DeepSeek.
             Configure your API key in the left panel to start chatting.
         </div>
     </div>
-    
+
     <div class="input-area">
-        <input type="text" id="input" placeholder="Type your message..." 
+        <input type="text" id="input" placeholder="Type your message..."
                onkeypress="if(event.key==='Enter')sendMessage()">
         <button onclick="sendMessage()" id="sendBtn">→</button>
     </div>
-    
+
     <script>
         const messagesEl = document.getElementById('messages');
         const inputEl = document.getElementById('input');
         const statusEl = document.getElementById('status');
         const sendBtn = document.getElementById('sendBtn');
-        
+
         let isProcessing = false;
-        
+
         // Initialize AuroraView connection
         if (window.auroraview) {
             window.auroraview.whenReady().then(() => {
                 statusEl.textContent = 'Connected';
                 statusEl.className = 'status connected';
             });
-            
+
             // Listen for responses from Python
             let streamingEl = null;
             let streamingText = '';
 
             function formatMessageHtml(content) {
                 // Handle code blocks
-                content = content.replace(/```(\w*)\n([\s\S]*?)```/g,
+                content = content.replace(/```(\\w*)\n([\\s\\S]*?)```/g,
                     '<pre><code>$2</code></pre>');
                 content = content.replace(/`([^`]+)`/g, '<code>$1</code>');
                 content = content.replace(/\n/g, '<br>');
@@ -9446,7 +9466,7 @@ CHAT_HTML = """
                 isProcessing = false;
                 updateUI();
             });
-            
+
             window.auroraview.on('chat:error', (data) => {
                 removeTypingIndicator();
                 if (streamingEl) {
@@ -9458,29 +9478,29 @@ CHAT_HTML = """
                 isProcessing = false;
                 updateUI();
             });
-            
+
             window.auroraview.on('chat:status', (data) => {
                 statusEl.textContent = data.status;
                 statusEl.className = 'status ' + (data.ok ? 'connected' : 'error');
             });
         }
-        
+
         function addMessage(content, type) {
             const div = document.createElement('div');
             div.className = 'message ' + type;
-            
+
             // Handle code blocks
-            content = content.replace(/```(\\w*)\\n([\\s\\S]*?)```/g, 
+            content = content.replace(/```(\\w*)\\n([\\s\\S]*?)```/g,
                 '<pre><code>$2</code></pre>');
             content = content.replace(/`([^`]+)`/g, '<code>$1</code>');
             content = content.replace(/\\n/g, '<br>');
-            
+
             div.innerHTML = content;
             messagesEl.appendChild(div);
             messagesEl.scrollTop = messagesEl.scrollHeight;
             return div;
         }
-        
+
         function addTypingIndicator() {
             const div = document.createElement('div');
             div.className = 'message assistant typing';
@@ -9489,27 +9509,27 @@ CHAT_HTML = """
             messagesEl.appendChild(div);
             messagesEl.scrollTop = messagesEl.scrollHeight;
         }
-        
+
         function removeTypingIndicator() {
             const typing = document.getElementById('typing');
             if (typing) typing.remove();
         }
-        
+
         function updateUI() {
             inputEl.disabled = isProcessing;
             sendBtn.disabled = isProcessing;
         }
-        
+
         function sendMessage() {
             const message = inputEl.value.trim();
             if (!message || isProcessing) return;
-            
+
             addMessage(message, 'user');
             inputEl.value = '';
             isProcessing = true;
             updateUI();
             addTypingIndicator();
-            
+
             // Send to Python backend - chat.send is fire-and-forget for now
             if (window.auroraview) {
                 // Note: We don't await because chat.send is designed as fire-and-forget
@@ -9818,7 +9838,7 @@ class AIChatWindow(QMainWindow):
             missing_deps = (
                 ", ".join(self._missing_requirements)
                 if self._missing_requirements
-                else "openai>=1.0.0"
+                else OPENAI_REQUIREMENT
             )
             if self.webview:
                 self.webview.emit(
@@ -9911,20 +9931,13 @@ class AIChatWindow(QMainWindow):
             QMessageBox.critical(self, "Error", f"Connection failed:\n{e}")
 
     def _refresh_dependency_status(self) -> None:
-        """Refresh missing dependency list from the demo docstring Requirements."""
+        """The Qt UI has already loaded. Only the model client is optional."""
+        global OpenAI
         try:
-            from gallery.backend.dependency_installer import (
-                get_missing_requirements,
-                parse_requirements_from_docstring,
-            )
-        except Exception as e:
-            # If gallery isn't available, just leave as-is.
-            print(f"Warning: Could not check dependencies: {e}")
-            return
-
-        docstring = __doc__ or ""
-        reqs = parse_requirements_from_docstring(docstring)
-        missing = get_missing_requirements(reqs)
+            OpenAI = importlib.import_module("openai").OpenAI
+        except (ImportError, AttributeError):
+            OpenAI = None
+        missing = [OPENAI_REQUIREMENT] if OpenAI is None else []
         self._missing_requirements = missing
 
         # Update button state based on missing requirements
@@ -9941,14 +9954,7 @@ class AIChatWindow(QMainWindow):
             self._update_status("All dependencies satisfied", ok=True)
 
     def _install_missing_dependencies(self):
-        """Install missing dependencies defined in the demo docstring asynchronously."""
-        try:
-            from gallery.backend.dependency_installer import install_requirements
-            from threading import Event
-        except Exception as exc:
-            QMessageBox.critical(self, "Error", f"Dependency installer not available: {exc}")
-            return
-
+        """Install the optional model client in this example's interpreter."""
         # Always refresh before installing
         self._refresh_dependency_status()
         if not self._missing_requirements:
@@ -9965,7 +9971,7 @@ class AIChatWindow(QMainWindow):
 
         def on_progress(p: dict):
             # Ensure UI updates happen in main thread
-            from PySide6.QtCore import QMetaObject, Qt, Q_ARG
+            from PySide6.QtCore import Q_ARG, QMetaObject, Qt
 
             msg = p.get("message") or p.get("line") or str(p)
             # Use signal-slot mechanism to update UI safely
@@ -9976,11 +9982,7 @@ class AIChatWindow(QMainWindow):
         def install_worker():
             """Run installation in background thread to avoid blocking UI."""
             try:
-                result = install_requirements(
-                    self._missing_requirements,
-                    on_progress=on_progress,
-                    cancel_event=self._install_cancel_event,
-                )
+                result = _install_openai(on_progress, self._install_cancel_event)
 
                 # Schedule UI update in main thread
                 QMetaObject.invokeMethod(
@@ -14073,12 +14075,11 @@ async def demo_gallery_testing():
 
     from auroraview.testing.midscene import MidsceneAgent
 
-    # Check if Gallery is built
-    project_root = Path(__file__).parent.parent
-    gallery_dist = project_root / "gallery" / "dist" / "index.html"
-
-    if not gallery_dist.exists():
-        print("Gallery not built. Run 'just gallery-build' first.")
+    # The example can target a separate Gallery build without a sibling checkout.
+    dist = os.environ.get("AURORAVIEW_GALLERY_DIST")
+    gallery_dist = Path(dist).expanduser().resolve() / "index.html" if dist else None
+    if gallery_dist is None or not gallery_dist.is_file():
+        print("Set AURORAVIEW_GALLERY_DIST to the independent Gallery dist directory.")
         print("Skipping Gallery demo.")
         return
 
@@ -14116,7 +14117,7 @@ async def demo_gallery_testing():
             window.dispatchEvent(new CustomEvent('auroraviewready'));
         """)
 
-        await page.goto(f"file://{gallery_dist}")
+        await page.goto(gallery_dist.as_uri())
         await page.wait_for_timeout(1500)
 
         async with MidsceneAgent(page) as agent:

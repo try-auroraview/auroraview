@@ -37,8 +37,9 @@ vx just harness-quick
 # Full validation aligned with CI
 vx just harness-verify
 
-# Gallery packed E2E validation
-vx just harness-gallery-e2e
+# Verify the published SDK with the checked-in native scripts
+vx just test-sdk-release
+vx just check-sdk-release
 ```
 
 ## Development Workflow

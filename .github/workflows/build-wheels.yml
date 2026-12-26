@@ -40,71 +40,18 @@ permissions:
   actions: write # Required for uploading artifacts
 
 jobs:
-  # ============================================================================
-  # Build SDK assets first (shared by all wheel builds)
-  # Build assets directly instead of calling sdk-ci.yml to avoid artifact conflicts
-  # ============================================================================
-  sdk-assets:
-    name: Build SDK Assets
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup vx helpers
-        uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
-        with:
-          version: '0.9.40'
-          github-token: ${{ github.token }}
-          tools: 'just bun'
-          cache: 'false'
-
-      - name: Build SDK assets
-        run: vx just ci-sdk-assets
-
-      - name: Verify assets outputs
-        run: |
-          echo "Checking generated assets..."
-          ls -la crates/auroraview-core/src/assets/js/core/
-          ls -la crates/auroraview-core/src/assets/js/plugins/
-
-          # Verify core files
-          test -f crates/auroraview-core/src/assets/js/core/event_bridge.js || (echo "Missing event_bridge.js" && exit 1)
-          test -f crates/auroraview-core/src/assets/js/core/state_bridge.js || (echo "Missing state_bridge.js" && exit 1)
-
-          echo "All SDK assets verified!"
-
-      - name: Upload SDK assets artifact
-        uses: actions/upload-artifact@v7
-        with:
-          # Use 'build-' prefix instead of 'wheels-' to avoid being matched by
-          # 'pattern: wheels-*' in release.yml PyPI publish step
-          name: build-sdk-assets
-          path: |
-            crates/auroraview-core/src/assets/js/core/
-            crates/auroraview-core/src/assets/js/plugins/
-          retention-days: 7
-
-  # ============================================================================
   # ABI3 builds (Python 3.8+) - Single wheel works for all Python 3.8+ versions
   # ============================================================================
 
   # Linux builds (abi3)
   linux:
     runs-on: ubuntu-latest
-    needs: [sdk-assets]
     strategy:
       matrix:
         target: [x86_64]
 
     steps:
       - uses: actions/checkout@v7
-
-      - name: Download SDK assets
-        uses: actions/download-artifact@v8
-        with:
-          name: build-sdk-assets
-          path: crates/auroraview-core/src/assets/js/
 
       - name: Build and Test Wheel
         uses: ./.github/actions/build-wheel
@@ -117,19 +64,12 @@ jobs:
   # Windows builds (abi3)
   windows:
     runs-on: windows-latest
-    needs: [sdk-assets]
     strategy:
       matrix:
         target: [x64]
 
     steps:
       - uses: actions/checkout@v7
-
-      - name: Download SDK assets
-        uses: actions/download-artifact@v8
-        with:
-          name: build-sdk-assets
-          path: crates/auroraview-core/src/assets/js/
 
       - name: Build and Test Wheel
         uses: ./.github/actions/build-wheel
@@ -143,7 +83,6 @@ jobs:
   # macOS builds (abi3)
   macos:
     runs-on: macos-latest
-    needs: [sdk-assets]
     strategy:
       matrix:
         # Only build universal2 on macos-latest (ARM64 runner)
@@ -153,12 +92,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-
-      - name: Download SDK assets
-        uses: actions/download-artifact@v8
-        with:
-          name: build-sdk-assets
-          path: crates/auroraview-core/src/assets/js/
 
       - name: Build and Test Wheel
         uses: ./.github/actions/build-wheel
@@ -186,7 +119,7 @@ jobs:
   # ARM64 users should:
   # - Install from source: pip install . (requires Rust toolchain)
   # - Download pre-built wheels from GitHub Releases (if available)
-  # - Use CLI/Gallery ARM64 binaries which are pure Rust and don't need Python
+  # - Use CLI ARM64 binaries which are pure Rust and don't need Python
 
   # ============================================================================
   # Python 3.7 builds (non-abi3) - Separate wheel for each platform
@@ -196,19 +129,12 @@ jobs:
   # Linux Python 3.7 build
   linux-py37:
     runs-on: ubuntu-22.04  # Use Ubuntu 22.04 for Python 3.7 availability
-    needs: [sdk-assets]
     strategy:
       matrix:
         target: [x86_64]
 
     steps:
       - uses: actions/checkout@v7
-
-      - name: Download SDK assets
-        uses: actions/download-artifact@v8
-        with:
-          name: build-sdk-assets
-          path: crates/auroraview-core/src/assets/js/
 
       - name: Build Python 3.7 Wheel
         uses: ./.github/actions/build-wheel
@@ -227,19 +153,12 @@ jobs:
   # Windows Python 3.7 build
   windows-py37:
     runs-on: windows-2022  # windows-2019 removed; use windows-2022 for Python 3.7
-    needs: [sdk-assets]
     strategy:
       matrix:
         target: [x64]
 
     steps:
       - uses: actions/checkout@v7
-
-      - name: Download SDK assets
-        uses: actions/download-artifact@v8
-        with:
-          name: build-sdk-assets
-          path: crates/auroraview-core/src/assets/js/
 
       - name: Build Python 3.7 Wheel
         uses: ./.github/actions/build-wheel

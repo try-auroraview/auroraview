@@ -9,98 +9,88 @@ Background: a suite can silently leave the CI run set. `testpaths` in
 
 ## Summary
 
-- pytest invocations found in workflows: **13**
-- test files collected under `tests`: **89**
-- executed by at least one CI job: **84**
-- allowlisted (justified, see drift-allowlist.md): **5**
+- pytest invocations found in workflows **12**
+- test files collected under `tests` **137**
+- executed by at least one CI job **135**
+- allowlisted with a reason **2**
 
 ## Paths each CI job passes to pytest
 
-### `build-gallery.yml::e2e-test::Run CDP E2E tests`
-
-- include: `tests/test_gallery_cdp.py`
-
-### `dcc-integration.yml::test-blender::Run Blender integration tests`
-
-- include: `tests/python/integration/test_blender_integration.py`
-
 ### `dcc-integration.yml::test-openscad::Run OpenSCAD integration tests`
 
-- include: `tests/python/integration/test_openscad_integration.py`
+- include `tests/python/integration/test_openscad_integration.py`
 
 ### `dcc-integration.yml::test-godot::Run Godot integration tests`
 
-- include: `tests/python/integration/test_godot_integration.py`
+- include `tests/python/integration/test_godot_integration.py`
 
 ### `dcc-integration.yml::test-cross-dcc::Run cross-DCC pipeline tests`
 
-- include: `tests/python/integration/test_cross_dcc.py`
+- include `tests/python/integration/test_cross_dcc.py`
 
 ### `pr-checks.yml::python37-test::Run Python 3.7 Unit Tests`
 
-- include: `python`
+- include `python`
 
 ### `pr-checks.yml::python37-test::Run Python 3.7 Unit Tests`
 
-- include: `tests/python/unit/`
-- include: `tests/test_thread_dispatcher.py`
-- include: `tests/test_thread_safety_diagnosis.py`
-- exclude: `tests/python/unit/test_qt_signals.py`
+- include `tests/python/unit/`
+- include `tests/test_thread_dispatcher.py`
+- include `tests/test_thread_safety_diagnosis.py`
+- exclude `tests/python/unit/test_qt_signals.py`
 
 ### `pr-checks.yml::python37-test::Run Python 3.7 DCC-MCP Integration Tests`
 
-- include: `tests/python/integration/test_dcc_mcp_registration.py`
-- include: `tests/python/integration/test_dcc_mcp_coexistence.py`
-- include: `tests/python/integration/test_dcc_mcp_skill_isolation.py`
-- include: `tests/python/integration/test_dcc_mcp_tool_invocation.py`
-- include: `python`
+- include `tests/python/integration/test_dcc_mcp_registration.py`
+- include `tests/python/integration/test_dcc_mcp_service_context.py`
+- include `tests/python/integration/test_dcc_mcp_coexistence.py`
+- include `tests/python/integration/test_dcc_mcp_skill_isolation.py`
+- include `tests/python/integration/test_dcc_mcp_tool_invocation.py`
+- include `python`
 
 ### `pr-checks.yml::python-tests::Run tests`
 
-- include: `tests/python/unit/`
-- include: `tests/test_thread_dispatcher.py`
-- include: `tests/test_thread_safety_diagnosis.py`
+- include `tests/python/unit/`
+- include `tests/test_thread_dispatcher.py`
+- include `tests/test_thread_safety_diagnosis.py`
+
+### `pr-checks.yml::python-tests::Test process plugins and host lifecycle contracts`
+
+- include `tests/python/integration/test_process_plugin_api.py`
+- include `tests/python/test_backend_session.py`
+- include `tests/hosted_gtk_source/test_close_admission.py`
 
 ### `pr-checks.yml::qt-tests::Run Qt tests (headless)`
 
-- include: `tests/python/integration/test_qt_backend.py`
-- include: `tests/python/integration/test_qt_lifecycle.py`
+- include `tests/python/integration/test_qt_backend.py`
+- include `tests/python/integration/test_qt_lifecycle.py`
 
 ### `python-ci.yml::unit-tests::Run unit tests`
 
-- include: `tests/python/unit/`
-- include: `tests/test_install_scripts.py`
-- include: `tests/test_ipc_channel.py`
-- include: `tests/test_thread_dispatcher.py`
-- include: `tests/test_thread_safety_diagnosis.py`
+- include `tests/python/unit/`
+- include `tests/test_install_scripts.py`
+- include `tests/test_ipc_channel.py`
+- include `tests/test_thread_dispatcher.py`
+- include `tests/test_thread_safety_diagnosis.py`
 
 ### `python-ci.yml::integration-tests::Run integration tests`
 
-- include: `tests/python/integration/`
-- exclude: `tests/python/integration/test_gallery_e2e.py`
-- exclude: `tests/python/integration/test_gallery_real_e2e.py`
-- exclude: `tests/python/integration/test_gallery_contract.py`
-- exclude: `tests/python/integration/test_gallery_plugin_api.py`
+- include `tests/python/integration/`
 
 ### `python-ci.yml::python37-compat::Install and test`
 
-- include: `tests/python/unit/`
-- exclude: `tests/python/unit/test_qt_signals.py`
+- include `tests/python/unit/`
+- exclude `tests/python/unit/test_qt_signals.py`
 
 ## Collected files never executed by any job
 
-(i.e. the drift the check fails on, minus the allowlist)
-
-- (none)
+No unassigned suites.
 
 ## Allowlisted suites
 
-- `tests/python/integration/test_gallery_contract.py`
-- `tests/python/integration/test_gallery_plugin_api.py`
-- `tests/python/integration/test_gallery_real_e2e.py`
 - `tests/test_child.py`
 - `tests/test_examples_startup.py`
 
 ## Collection notes
 
-- tests/python/integration/test_context_menu.py
+The verification run collected all test files without import errors.

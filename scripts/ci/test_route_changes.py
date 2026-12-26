@@ -28,7 +28,7 @@ class Selection(unittest.TestCase):
             "assets/images/gallery_e2e.png",
             "llms.txt",
             "crates/auroraview-pack/README.md",
-            "packages/auroraview-sdk/README.md",
+            "packages/auroraview-node/README.md",
             "examples/static_client/README.md",
         ]
         self.assertEqual(route.plan(paths)["jobs"], ["commitlint"])
@@ -63,7 +63,7 @@ class Selection(unittest.TestCase):
         self.assertIn("auroraview-core", plugin["crates"])
         self.assertIn("pre-build", plugin["jobs"])
         self.assertIn("cli-build", plugin["jobs"])
-        self.assertNotIn("sdk-build", plugin["jobs"])
+        self.assertNotIn("verify-sdk-release", plugin["jobs"])
 
     def test_python_matrix_and_windows_dependencies(self):
         test = route.plan(["tests/python/unit/test_backend.py"])
@@ -93,10 +93,10 @@ class Selection(unittest.TestCase):
         self.assertNotIn("python-tests", result["jobs"])
 
     def test_sdk_and_mixed_union(self):
-        sdk = ["packages/auroraview-sdk/src/index.ts"]
+        sdk = ["examples/godot_companion/panel.py"]
         docs = ["docs/zh/guide/api.md"]
         sdk_jobs = set(route.plan(sdk)["jobs"])
-        self.assertTrue({"sdk-build", "gallery-pack", "pre-build"} <= sdk_jobs)
+        self.assertTrue({"verify-sdk-release", "dcc", "pre-build"} <= sdk_jobs)
         self.assertNotIn("rust-tests", sdk_jobs)
         self.assertEqual(set(route.plan(docs + sdk)["jobs"]), sdk_jobs | {"docs-build"})
         self.assertIn("vx just ci-docs-build", build_command_plan(docs + sdk))
@@ -124,7 +124,7 @@ class Selection(unittest.TestCase):
                 self.assertTrue(result["full"])
                 self.assertIn("auroraview-core", result["crates"])
                 self.assertTrue(
-                    {"pre-build", "sdk-build", "rust-crates", "docs-build", "dcc"}
+                    {"pre-build", "verify-sdk-release", "rust-crates", "docs-build", "dcc"}
                     <= set(result["jobs"])
                 )
         self.assertTrue(route.plan([], "workflow_dispatch")["full"])
@@ -215,11 +215,13 @@ class Wiring(unittest.TestCase):
         verify = release["check-pr-artifacts"]["steps"][-1]["with"]["script"]
         self.assertIn("source.tree.sha === target.tree.sha", verify)
         self.assertIn("wheelNames.every(hasArtifact)", verify)
-        self.assertIn("sdkJobs.every", verify)
-        self.assertIn("job.conclusion === 'success'", verify)
+        self.assertIn("run.conclusion !== 'success'", verify)
         self.assertIn("wheels-macos-universal2-apple-darwin", verify)
-        self.assertIn("pr-sdk-npm-consumer", verify)
-        self.assertNotIn("sdk-build", route.plan([], "push")["jobs"])
+        self.assertNotIn("pr-sdk-npm-consumer", verify)
+        for job in ("pypi-publish", "upload-release-assets"):
+            self.assertIn("verify-sdk-release", release[job]["needs"])
+            self.assertIn("needs.verify-sdk-release.result == 'success'", release[job]["if"])
+        self.assertNotIn("verify-sdk-release", route.plan([], "push")["jobs"])
         self.assertIn("artifacts-available != 'true'", release["build-wheels"]["if"])
 
     def test_pr_cache_and_artifact_scope(self):
@@ -231,20 +233,26 @@ class Wiring(unittest.TestCase):
                 self.assertNotIn("target/", step["with"]["path"])
                 self.assertNotIn("dist/", step["with"]["path"])
         self.assertIn("wheels-linux-x86_64", self.jobs["dcc"]["with"]["wheel"])
-        self.assertNotIn("Upload pack artifact", str(self.jobs["gallery-pack"]))
-        self.assertIn("gallery-pack", self.jobs["cli-build"]["steps"][-1]["if"])
-
-    def test_gallery_pack_only_downloads_wheels_built_for_its_os(self):
-        plan = route.plan(["examples/simple_decorator.py", "gallery/src/App.tsx"])
-        self.assertTrue({"pre-build", "gallery-pack"} <= set(plan["jobs"]))
-        self.assertEqual(plan["platforms"], [route.LINUX])
-        steps = {step.get("name"): step for step in self.jobs["gallery-pack"]["steps"]}
-        expected_if = (
-            "needs.pre-build.result == 'success' && "
-            "contains(fromJSON(needs.path-filter.outputs.platforms), matrix.os)"
+        self.assertFalse(
+            any("upload-artifact" in s.get("uses", "") for s in self.jobs["cli-build"]["steps"])
         )
-        for name in ("Download pre-built auroraview wheel", "Install auroraview wheel"):
-            self.assertEqual(steps[name]["if"], expected_if)
+
+    def test_native_inputs_require_the_installed_sdk_contract(self):
+        for path in (
+            "crates/auroraview-core/src/assets/js/core/event_bridge.js",
+            "crates/auroraview-core/src/assets/js/plugins/fs.js",
+            "crates/auroraview-extensions/src/assets/js/chrome_polyfill.js",
+            ".auroraview-sdk-assets.json",
+            ".auroraview-sdk-version",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("verify-sdk-release", route.plan([path])["jobs"])
+                self.assertIn("vx just check-sdk-release", build_command_plan([path]))
+        self.assertIn("verify-sdk-release", self.jobs["pr-ready"]["needs"])
+        self.assertEqual(
+            self.jobs["verify-sdk-release"]["uses"], "./.github/workflows/verify-sdk-release.yml"
+        )
+        self.assertNotIn("pull_request", workflow("verify-sdk-release")[True])
 
     def test_host_output_and_dcc_gate(self):
         job = workflow("dcc-integration")["jobs"]["dcc-test-results"]

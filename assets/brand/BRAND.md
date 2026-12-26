@@ -55,4 +55,4 @@ This automatically regenerates:
 - Multi-resolution PNGs (`16`, `24`, `32`, `48`, `64`, `128`, `256`, `512`, `1024`) in `assets/brand/exports/`
 - Multi-resolution Windows `auroraview.ico` (`16, 24, 32, 48, 64, 128, 256`)
 - `apple-touch-icon.png` (`180×180`), horizontal/stacked PNGs, and `social-banner.png` (`1280×640`)
-- Synced runtime & documentation icons in `assets/icons/`, `assets/images/`, `crates/auroraview-desktop/assets/icons/`, `docs/public/`, and `gallery/public/`
+- Synced runtime & documentation icons in `assets/icons/`, `assets/images/`, `crates/auroraview-desktop/assets/icons/`, `docs/public/`, and the independent [Gallery](https://github.com/try-auroraview/auroraview-gallery) checkout

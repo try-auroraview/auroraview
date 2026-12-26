@@ -51,13 +51,16 @@ def test_build_command_plan_runs_assets_ci_for_assets_changes():
     ]
 
 
-def test_build_command_plan_combines_sdk_and_gallery_checks():
-    assert build_command_plan(
-        [
-            "packages/auroraview-sdk/src/core/bridge.ts",
-            "gallery/src/main.ts",
-        ]
-    ) == ["vx just sdk-ci", "vx just gallery-verify"]
+def test_build_command_plan_verifies_public_sdk_once():
+    files = [
+        "crates/auroraview-core/src/assets/js/core/event_bridge.js",
+        "crates/auroraview-extensions/src/assets/js/chrome_polyfill.js",
+    ]
+    assert build_command_plan(files) == [
+        "vx just test-rust-fast",
+        "vx just test-sdk-release",
+        "vx just check-sdk-release",
+    ]
 
 
 def test_classify_changes_marks_docs_for_markdown_files():

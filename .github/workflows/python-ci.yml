@@ -109,7 +109,13 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          wheel_file=$(ls -t dist/*.whl | head -1)
+          shopt -s nullglob
+          wheels=(dist/*.whl)
+          if (( ${#wheels[@]} != 1 )); then
+            echo "Expected exactly one wheel, found ${#wheels[@]}" >&2
+            exit 1
+          fi
+          wheel_file="${wheels[0]}"
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
           pip install pyright
@@ -171,7 +177,13 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          wheel_file=$(ls -t dist/*.whl | head -1)
+          shopt -s nullglob
+          wheels=(dist/*.whl)
+          if (( ${#wheels[@]} != 1 )); then
+            echo "Expected exactly one wheel, found ${#wheels[@]}" >&2
+            exit 1
+          fi
+          wheel_file="${wheels[0]}"
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
           pip install pytest pytest-cov pytest-timeout pyyaml
@@ -244,7 +256,13 @@ jobs:
       - name: Install wheel and test dependencies
         run: |
           python -m pip install --upgrade pip
-          wheel_file=$(ls -t dist/*.whl | head -1)
+          shopt -s nullglob
+          wheels=(dist/*.whl)
+          if (( ${#wheels[@]} != 1 )); then
+            echo "Expected exactly one wheel, found ${#wheels[@]}" >&2
+            exit 1
+          fi
+          wheel_file="${wheels[0]}"
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
           pip install pytest pytest-cov pytest-timeout qtpy "PySide6<6.7" pyyaml
@@ -256,11 +274,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           QT_OPENGL: software
         run: |
-          pytest tests/python/integration/ -v --tb=short --timeout=60 \
-            --ignore=tests/python/integration/test_gallery_e2e.py \
-            --ignore=tests/python/integration/test_gallery_real_e2e.py \
-            --ignore=tests/python/integration/test_gallery_contract.py \
-            --ignore=tests/python/integration/test_gallery_plugin_api.py
+          pytest tests/python/integration/ -v --tb=short --timeout=60
 
       # Blocking gate: fail when pytest collects a suite that no CI job ever
       # executes. `testpaths` cannot catch this -- it is only read by a bare
@@ -305,7 +319,13 @@ jobs:
 
       - name: Install and test
         run: |
-          wheel_file=$(ls -t dist/*.whl | head -1)
+          shopt -s nullglob
+          wheels=(dist/*.whl)
+          if (( ${#wheels[@]} != 1 )); then
+            echo "Expected exactly one wheel, found ${#wheels[@]}" >&2
+            exit 1
+          fi
+          wheel_file="${wheels[0]}"
           echo "Installing wheel: $wheel_file"
           pip install "$wheel_file"
           pip install pytest pytest-timeout pyyaml
@@ -323,8 +343,9 @@ jobs:
     steps:
       - name: Check results
         run: |
-          echo "## Python CI Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
+          exec >> "$GITHUB_STEP_SUMMARY"
+          echo "## Python CI Results"
+          echo ""
 
           declare -A jobs=(
             ["lint"]="${{ needs.lint.result }}"
@@ -338,22 +359,22 @@ jobs:
           for job in "${!jobs[@]}"; do
             result="${jobs[$job]}"
             if [[ "$result" == "success" ]]; then
-              echo "- ✅ $job" >> $GITHUB_STEP_SUMMARY
+              echo "- ✅ $job"
             elif [[ "$result" == "skipped" ]]; then
-              echo "- ⏭️ $job (skipped)" >> $GITHUB_STEP_SUMMARY
+              echo "- ⏭️ $job (skipped)"
             elif [[ "$result" == "cancelled" ]]; then
-              echo "- ⚠️ $job (cancelled)" >> $GITHUB_STEP_SUMMARY
+              echo "- ⚠️ $job (cancelled)"
             else
-              echo "- ❌ $job ($result)" >> $GITHUB_STEP_SUMMARY
+              echo "- ❌ $job ($result)"
               failed=1
             fi
           done
 
           if [[ $failed -eq 1 ]]; then
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "❌ **Python CI failed**" >> $GITHUB_STEP_SUMMARY
+            echo ""
+            echo "❌ **Python CI failed**"
             exit 1
           fi
 
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "✅ **Python CI passed!**" >> $GITHUB_STEP_SUMMARY
+          echo ""
+          echo "✅ **Python CI passed!**"

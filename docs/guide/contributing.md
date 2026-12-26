@@ -8,7 +8,7 @@ Thank you for your interest in contributing to AuroraView! This guide will help 
 
 - **Rust**: 1.75 or higher
 - **Python**: 3.7 or higher
-- **Node.js**: 18 or higher (for SDK and Gallery)
+- **Node.js** via `vx` for the isolated SDK consumer and documentation builds
 - **just**: Command runner (install via `cargo install just`)
 
 ### Clone and Setup
@@ -24,10 +24,8 @@ rustup update stable
 # Install Python development dependencies
 pip install -e ".[dev]"
 
-# Install Node.js dependencies for SDK
-cd packages/auroraview-sdk
-npm install
-cd ../..
+# Check the pinned browser and native SDK inputs
+vx just check-sdk-release
 
 # Verify setup
 just check
@@ -47,9 +45,8 @@ auroraview/
 │   └── auroraview-cli/     # CLI tool
 ├── python/                 # Python bindings
 │   └── auroraview/         # Python package
-├── packages/               # JavaScript packages
-│   └── auroraview-sdk/     # TypeScript SDK
-├── gallery/                # Gallery application
+├── packages/               # Language bindings
+│   └── auroraview-node/    # Node.js binding
 ├── examples/               # Example scripts
 ├── tests/                  # Test suites
 │   ├── python/             # Python tests
@@ -68,9 +65,8 @@ cargo build
 # Build Python wheel (development)
 maturin develop
 
-# Build TypeScript SDK
-cd packages/auroraview-sdk
-npm run build
+# Check the installed Web SDK without compiling TypeScript
+vx just check-sdk-release
 ```
 
 ### Testing
@@ -85,9 +81,8 @@ cargo test
 # Python tests only
 pytest tests/python/
 
-# SDK tests only
-cd packages/auroraview-sdk
-npm test
+# Offline release-contract tests
+vx just test-sdk-release
 ```
 
 ### Linting
@@ -104,9 +99,8 @@ cargo fmt --check
 ruff check python/
 ruff format --check python/
 
-# TypeScript linting
-cd packages/auroraview-sdk
-npm run lint
+# Validate repository metadata
+vx just check-repository-links
 ```
 
 ### Documentation
@@ -243,7 +237,7 @@ def test_webview_title(webview):
 Use Vitest:
 
 ```typescript
-// packages/auroraview-sdk/tests/client.test.ts
+// In the independent Web SDK checkout, tests/client.test.ts
 import { describe, it, expect } from 'vitest';
 import { createAuroraView } from '../src';
 
@@ -386,35 +380,12 @@ Description of the new feature.
 
 ### Adding a New SDK Feature
 
-1. Add TypeScript implementation:
-
-```typescript
-// packages/auroraview-sdk/src/features/new-feature.ts
-export async function newFeature(param: string): Promise<string> {
-  const av = getAuroraView();
-  return av.call('api.new_feature', { param });
-}
-```
-
-2. Export from index:
-
-```typescript
-// packages/auroraview-sdk/src/index.ts
-export { newFeature } from './features/new-feature';
-```
-
-3. Add tests:
-
-```typescript
-// packages/auroraview-sdk/tests/new-feature.test.ts
-describe('newFeature', () => {
-  it('should work', async () => {
-    const result = await newFeature('test');
-    expect(result).toBe('expected');
-  });
-});
-```
-
+Implement and test the public API in [auroraview-web-sdk](https://github.com/try-auroraview/auroraview-web-sdk).
+After its release, update the Core pins and injection inputs as described in
+[the CI guide](../contributing/ci-pipeline.md). Test with both the npm
+injection and the embedded Rust bridge. If the feature affects React consumers,
+exercise the sample browser and AI hooks with `vx just test-sdk` in
+[auroraview-gallery](https://github.com/try-auroraview/auroraview-gallery).
 ## Release Process
 
 Releases are automated via GitHub Actions:
@@ -424,7 +395,7 @@ Releases are automated via GitHub Actions:
 3. Merge release PR to trigger release
 4. CI builds and publishes:
    - Python wheels to PyPI
-   - TypeScript SDK to npm
+   - Native binaries and wheel archives to the Core GitHub release
    - Documentation to GitHub Pages
 
 ## Getting Help

@@ -51,8 +51,8 @@ crates/
   auroraview-cli/       CLI tools and embedded Skills
   auroraview-plugins/   Plugin system
 python/auroraview/      Python package (AuroraView base class, DCC host layer)
-packages/auroraview-sdk/  TypeScript frontend SDK
-gallery/                Gallery demo app (E2E validation baseline)
+Web SDK (independently released)  https://github.com/try-auroraview/auroraview-web-sdk
+Gallery (independent app and CI)  https://github.com/try-auroraview/auroraview-gallery
 examples/               Code examples
 docs/                   VitePress documentation
 submodules/             Git submodules (pack, protect, signals, extensions)
@@ -608,7 +608,7 @@ vx just e2e-snapshot       # Manual exploration
 ```
 
 Self-improvement loop:
-1. Build: `vx just gallery-pack-debug`
+1. Build the [standalone Gallery](https://github.com/try-auroraview/auroraview-gallery) with `vx just build` and `vx just pack` in its checkout.
 2. Start: `vx just e2e-start`
 3. Verify: `vx just e2e-snapshot` / `vx just e2e-screenshot`
 4. Analyze: Review screenshots, console errors, SUMMARY.md
