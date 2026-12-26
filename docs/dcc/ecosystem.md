@@ -87,6 +87,24 @@ adapter with no context endpoint. Its result includes `metadata_source=registry`
 which describes a registration and may lag scene changes. A missing or duplicate
 ID, a different process or an unavailable service invalidates the read.
 
+## Share one SDK between a panel and the assistant
+
+The [Web SDK](https://github.com/try-auroraview/auroraview-web-sdk) publishes the npm client and native injection scripts.
+The [Gallery](https://github.com/try-auroraview/auroraview-gallery) sample browser and AI panel
+both obtain the client from `@auroraview/sdk/react`. Other frontends can import
+`createAuroraView` from `@auroraview/sdk`. Pin the same release in each application's lockfile.
+
+Offline Unity, Unreal and Godot clients can bundle the public `@auroraview/sdk/browser` export.
+In Core, `vx just check-sdk-release` stages a verified copy at `target/web-sdk/auroraview.js`.
+It exposes `AuroraViewSDK.createAuroraView()`. The injected bridge connects the host.
+The browser client handles calls, subscriptions and cancellation. Wait for readiness,
+call only the methods bound by the host and dispose subscriptions on close.
+
+The [DCC Buddy host](https://github.com/dcc-mcp/dcc-assistant-host) checks document and
+instance identity before connecting the assistant through a scoped client.
+Keep scene permissions, main-thread dispatch and window ownership in the host.
+Keep general command execution, session credentials and service ports out of the page.
+
 ## Godot
 
 Install Godot 4 on PATH or pass its executable to `vx just test-godot`.
@@ -98,7 +116,7 @@ window. Run the optional inspector with a matching wheel and the
 
 ```sh
 vx just test-godot
-vx just sdk-build-all
+vx just check-sdk-release
 vx just build-wheel
 vx just godot-panel PATH_TO_WHEEL PATH_TO_ARTWORK
 ```

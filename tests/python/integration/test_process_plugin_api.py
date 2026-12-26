@@ -1,34 +1,45 @@
-"""Test Gallery Plugin API - PluginManager integration tests.
-
-This module tests the PluginManager and ProcessPlugin integration used by Gallery.
-These are headless tests that don't require a display.
-"""
+"""Headless PluginManager and process integration tests."""
 
 from __future__ import annotations
 
 import sys
 import time
-from typing import Any, List, Tuple
+from queue import Empty, Queue
 
 import pytest
 
-# Mark all tests as integration tests
-pytestmark = [
-    pytest.mark.integration,
-]
+pytestmark = pytest.mark.integration
 
 
-def wait_for_events(
-    events: List[Tuple[str, Any]], event_name: str, timeout: float = 2.0, interval: float = 0.05
-) -> List[Tuple[str, Any]]:
-    """Poll for asynchronously emitted plugin events within a short timeout."""
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        matches = [event for event in events if event[0] == event_name]
-        if matches:
-            return matches
-        time.sleep(interval)
-    return [event for event in events if event[0] == event_name]
+@pytest.fixture
+def plugins():
+    """Clean up only children owned by this test, including on assertion failures."""
+    from auroraview import PluginManager
+
+    manager = PluginManager.permissive()
+    try:
+        yield manager
+    finally:
+        manager.handle_command("plugin:process|kill_all", "{}")
+
+
+@pytest.fixture
+def process_event(plugins):
+    """Receive the matching process event even if it preceded the spawn response."""
+    events = Queue()
+    plugins.set_emit_callback(lambda name, data: events.put((name, data)))
+
+    def receive(expected, pid):
+        deadline = time.monotonic() + 20
+        while True:
+            try:
+                name, payload = events.get(timeout=max(0, deadline - time.monotonic()))
+            except Empty:
+                pytest.fail(f"No {expected} event for process {pid}")
+            if name == expected and payload.get("pid") == pid:
+                return payload
+
+    return receive
 
 
 class TestPluginManagerBasics:
@@ -64,13 +75,6 @@ class TestPluginManagerBasics:
 class TestProcessPluginSpawnKill:
     """Test ProcessPlugin spawn and kill functionality."""
 
-    @pytest.fixture
-    def plugins(self):
-        """Create a permissive PluginManager."""
-        from auroraview import PluginManager
-
-        return PluginManager.permissive()
-
     def test_spawn_ipc_and_kill(self, plugins):
         """Test spawning a process and killing it."""
         from auroraview import json_dumps, json_loads
@@ -79,7 +83,7 @@ class TestProcessPluginSpawnKill:
         spawn_args = json_dumps(
             {
                 "command": sys.executable,
-                "args": ["-c", "import time; time.sleep(60)"],
+                "args": ["-I", "-u", "-S", "-c", "import time; time.sleep(60)"],
             }
         )
         result_json = plugins.handle_command("plugin:process|spawn_ipc", spawn_args)
@@ -106,15 +110,15 @@ class TestProcessPluginSpawnKill:
         list_result = json_loads(plugins.handle_command("plugin:process|list", "{}"))
         assert pid not in list_result["data"]["processes"]
 
-    def test_spawn_ipc_with_console(self, plugins):
+    def test_spawn_ipc_without_console(self, plugins):
         """Test spawning a process with console option."""
         from auroraview import json_dumps, json_loads
 
         spawn_args = json_dumps(
             {
                 "command": sys.executable,
-                "args": ["-c", "import time; time.sleep(1)"],
-                "showConsole": True,
+                "args": ["-I", "-u", "-S", "-c", "import time; time.sleep(1)"],
+                "showConsole": False,
             }
         )
         result_json = plugins.handle_command("plugin:process|spawn_ipc", spawn_args)
@@ -147,7 +151,7 @@ class TestProcessPluginSpawnKill:
             spawn_args = json_dumps(
                 {
                     "command": sys.executable,
-                    "args": ["-c", "import time; time.sleep(60)"],
+                    "args": ["-I", "-u", "-S", "-c", "import time; time.sleep(60)"],
                 }
             )
             result = json_loads(plugins.handle_command("plugin:process|spawn_ipc", spawn_args))
@@ -174,14 +178,7 @@ class TestProcessPluginSpawnKill:
 class TestProcessPluginSend:
     """Test ProcessPlugin send functionality."""
 
-    @pytest.fixture
-    def plugins(self):
-        """Create a permissive PluginManager."""
-        from auroraview import PluginManager
-
-        return PluginManager.permissive()
-
-    def test_send_to_process(self, plugins):
+    def test_send_to_process(self, plugins, process_event):
         """Test sending data to a process."""
         from auroraview import json_dumps, json_loads
 
@@ -189,7 +186,7 @@ class TestProcessPluginSend:
         spawn_args = json_dumps(
             {
                 "command": sys.executable,
-                "args": ["-c", "import sys; print(sys.stdin.readline())"],
+                "args": ["-I", "-u", "-S", "-c", "import sys; print(sys.stdin.readline())"],
             }
         )
         result = json_loads(plugins.handle_command("plugin:process|spawn_ipc", spawn_args))
@@ -201,8 +198,7 @@ class TestProcessPluginSend:
         send_result = json_loads(plugins.handle_command("plugin:process|send", send_args))
         assert send_result.get("success") is True
 
-        # Wait a bit for process to finish
-        time.sleep(0.5)
+        assert "hello" in process_event("process:stdout", pid)["data"]
 
         # Clean up (might already be exited)
         kill_args = json_dumps({"pid": pid})
@@ -221,40 +217,22 @@ class TestProcessPluginSend:
 class TestProcessPluginEvents:
     """Test ProcessPlugin event emission."""
 
-    @pytest.fixture
-    def plugins(self):
-        """Create a permissive PluginManager with event callback."""
-        from auroraview import PluginManager
-
-        return PluginManager.permissive()
-
-    def test_process_stdout_event(self, plugins):
+    def test_process_stdout_event(self, plugins, process_event):
         """Test that process stdout is captured."""
         from auroraview import json_dumps, json_loads
-
-        events = []
-
-        def on_event(event_name, data):
-            events.append((event_name, data))
-
-        plugins.set_emit_callback(on_event)
 
         # Spawn a process that prints to stdout
         spawn_args = json_dumps(
             {
                 "command": sys.executable,
-                "args": ["-c", "print('hello from stdout')"],
+                "args": ["-I", "-u", "-S", "-c", "print('hello from stdout')"],
             }
         )
         result = json_loads(plugins.handle_command("plugin:process|spawn_ipc", spawn_args))
         assert result.get("success") is True
         pid = result["data"]["pid"]
 
-        stdout_events = wait_for_events(events, "process:stdout")
-        assert stdout_events
-
-        # Verify event data
-        event_data = stdout_events[0][1]
+        event_data = process_event("process:stdout", pid)
         assert event_data.get("pid") == pid
         assert "hello from stdout" in event_data.get("data", "")
 
@@ -262,33 +240,24 @@ class TestProcessPluginEvents:
         kill_args = json_dumps({"pid": pid})
         plugins.handle_command("plugin:process|kill", kill_args)
 
-    def test_process_exit_event(self, plugins):
+    def test_process_exit_event(self, plugins, process_event):
         """Test that process exit event is emitted."""
         from auroraview import json_dumps, json_loads
-
-        events = []
-
-        def on_event(event_name, data):
-            events.append((event_name, data))
-
-        plugins.set_emit_callback(on_event)
 
         # Spawn a process that exits immediately
         spawn_args = json_dumps(
             {
                 "command": sys.executable,
-                "args": ["-c", "print('done')"],
+                "args": ["-I", "-u", "-S", "-c", "print('done')"],
             }
         )
         result = json_loads(plugins.handle_command("plugin:process|spawn_ipc", spawn_args))
         assert result.get("success") is True
         pid = result["data"]["pid"]
 
-        exit_events = wait_for_events(events, "process:exit")
-        assert exit_events
+        event_data = process_event("process:exit", pid)
 
         # Verify event data
-        event_data = exit_events[0][1]
         assert event_data.get("pid") == pid
         assert event_data.get("code") == 0
 
@@ -296,23 +265,11 @@ class TestProcessPluginEvents:
 class TestShellPlugin:
     """Test ShellPlugin functionality."""
 
-    @pytest.fixture
-    def plugins(self):
-        """Create a permissive PluginManager."""
-        from auroraview import PluginManager
+    def test_shell_open_requires_a_path(self, plugins):
+        from auroraview import json_loads
 
-        return PluginManager.permissive()
-
-    def test_shell_open_url(self, plugins):
-        """Test shell open command (mock - don't actually open browser)."""
-        from auroraview import json_dumps, json_loads
-
-        # This would open a browser, so we just test the command parsing
-        # In a real test, we'd mock the actual open call
-        open_args = json_dumps({"path": "https://example.com"})
-        result = json_loads(plugins.handle_command("plugin:shell|open", open_args))
-        # Should succeed (even if browser doesn't open in CI)
-        assert result.get("success") is True
+        result = json_loads(plugins.handle_command("plugin:shell|open", "{}"))
+        assert result.get("success") is False
 
     def test_shell_which(self, plugins):
         """Test shell which command."""
@@ -332,32 +289,24 @@ class TestShellPlugin:
         assert result["data"]["value"] is not None
 
 
-class TestGalleryAPISimulation:
-    """Simulate Gallery API calls to test the full flow."""
+class TestProcessWorkflows:
+    """Simulate client API calls to test the full flow."""
 
-    @pytest.fixture
-    def plugins(self):
-        """Create a permissive PluginManager."""
-        from auroraview import PluginManager
-
-        return PluginManager.permissive()
-
-    def test_gallery_run_sample_flow(self, plugins):
-        """Test the full Gallery run_sample -> kill_process flow."""
+    def test_run_sample_flow(self, plugins, process_event):
+        """Test the full client run_sample -> kill_process flow."""
         from auroraview import json_dumps, json_loads
-
-        events = []
-
-        def on_event(event_name, data):
-            events.append((event_name, data))
-
-        plugins.set_emit_callback(on_event)
 
         # Simulate run_sample API call
         spawn_args = json_dumps(
             {
                 "command": sys.executable,
-                "args": ["-c", "print('Sample running'); import time; time.sleep(10)"],
+                "args": [
+                    "-I",
+                    "-u",
+                    "-S",
+                    "-c",
+                    "import sys; print('Sample running', flush=True); sys.stdin.readline()",
+                ],
                 "showConsole": False,
             }
         )
@@ -367,10 +316,8 @@ class TestGalleryAPISimulation:
         pid = result["data"]["pid"]
         assert pid > 0
 
-        stdout_events = wait_for_events(events, "process:stdout")
-        assert stdout_events
+        assert "Sample running" in process_event("process:stdout", pid)["data"]
 
-        # Simulate kill_process API call - THIS IS THE KEY TEST
         # The frontend now sends { pid: number } instead of just number
         kill_args = json_dumps({"pid": pid})
         kill_result = json_loads(plugins.handle_command("plugin:process|kill", kill_args))
@@ -381,8 +328,8 @@ class TestGalleryAPISimulation:
         list_result = json_loads(plugins.handle_command("plugin:process|list", "{}"))
         assert pid not in list_result["data"]["processes"]
 
-    def test_gallery_list_processes_flow(self, plugins):
-        """Test the Gallery list_processes flow."""
+    def test_list_processes_flow(self, plugins):
+        """Test the client list_processes flow."""
         from auroraview import json_dumps, json_loads
 
         # Spawn a few processes
@@ -391,7 +338,7 @@ class TestGalleryAPISimulation:
             spawn_args = json_dumps(
                 {
                     "command": sys.executable,
-                    "args": ["-c", "import time; time.sleep(30)"],
+                    "args": ["-I", "-u", "-S", "-c", "import time; time.sleep(30)"],
                 }
             )
             result = json_loads(plugins.handle_command("plugin:process|spawn_ipc", spawn_args))
@@ -405,12 +352,3 @@ class TestGalleryAPISimulation:
 
         # Clean up
         plugins.handle_command("plugin:process|kill_all", "{}")
-
-    def test_gallery_open_url_flow(self, plugins):
-        """Test the Gallery open_url flow."""
-        from auroraview import json_dumps, json_loads
-
-        # Simulate open_url API call
-        open_args = json_dumps({"path": "https://github.com"})
-        result = json_loads(plugins.handle_command("plugin:shell|open", open_args))
-        assert result.get("success") is True

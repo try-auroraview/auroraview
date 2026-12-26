@@ -154,9 +154,9 @@ jobs:
           tools: 'just python uv'
           cache: 'false'
 
-      - name: Check Gallery and release contracts
-        if: contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-frontend') || needs.path-filter.outputs.full == 'true'
-        run: vx just gallery-ci-check
+      - name: Check release contracts
+        if: needs.path-filter.outputs.full == 'true'
+        run: vx just test-release-workflows
 
       - uses: ./.github/actions/cache-setup
         if: needs.path-filter.outputs.crates != '[]'
@@ -283,16 +283,13 @@ jobs:
           cargo clippy "${args[@]}" --all-targets --all-features -- -D warnings
 
   # =============================================================================
-  # SDK Build - TypeScript SDK (parallel, no dependencies)
+  # Verify the public SDK and all checked-in injection scripts.
   # =============================================================================
-  sdk-build:
-    name: SDK CI
+  verify-sdk-release:
+    name: Verify published Web SDK
     needs: [path-filter]
-    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'sdk-build')
-    uses: ./.github/workflows/sdk-ci.yml
-    with:
-      artifact-prefix: 'pr-'
-    secrets: inherit
+    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'verify-sdk-release')
+    uses: ./.github/workflows/verify-sdk-release.yml
 
   # =============================================================================
   # Pre-build Wheels - Build ABI3 wheels for all platforms
@@ -302,24 +299,16 @@ jobs:
     name: Pre-build Wheel (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
-    needs: [path-filter, sdk-build]
+    needs: [path-filter]
     if: |
       !cancelled() && needs.path-filter.result == 'success' &&
-      contains(fromJSON(needs.path-filter.outputs.jobs), 'pre-build') &&
-      (needs.sdk-build.result == 'success' || needs.sdk-build.result == 'skipped')
+      contains(fromJSON(needs.path-filter.outputs.jobs), 'pre-build')
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(needs.path-filter.outputs.platforms) }}
     steps:
       - uses: actions/checkout@v7
-
-      - name: Download SDK assets
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-assets
-          path: crates/auroraview-core/src/assets/js/
 
       - name: Build and Test Wheel
         uses: ./.github/actions/build-wheel
@@ -643,6 +632,19 @@ jobs:
             tests/test_thread_safety_diagnosis.py \
             -v --tb=short --cov=auroraview --cov-report=xml --timeout=60
 
+      - name: Test process plugins and host lifecycle contracts
+        if: matrix.python-version == '3.11'
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_API: pyside6
+          CI: 'true'
+        run: |
+          pytest tests/python/integration/test_process_plugin_api.py \
+            tests/python/test_backend_session.py \
+            tests/hosted_gtk_source/test_close_admission.py \
+            -q --tb=short --timeout=60
+
       - name: Upload coverage (3.11 on ubuntu only)
         if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
         uses: codecov/codecov-action@v6
@@ -788,7 +790,6 @@ jobs:
 
   # =============================================================================
   # CLI Build Test - Ensures CLI releases will work (parallel)
-  # Uploads artifacts for reuse by gallery-pack job
   # =============================================================================
   cli-build:
     name: CLI Build (${{ matrix.os }})
@@ -802,11 +803,9 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            artifact-name: cli-linux-x86_64
             exe-name: auroraview-cli
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            artifact-name: cli-windows-x64
             exe-name: auroraview-cli.exe
     steps:
       - uses: actions/checkout@v7
@@ -837,420 +836,13 @@ jobs:
       - name: Test CLI (--help)
         run: vx just ci-cli-smoke ${{ matrix.target }} ${{ matrix.exe-name }}
 
-      # Upload CLI artifact for reuse by gallery-pack
-      - name: Upload CLI artifact
-        if: contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-pack')
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.artifact-name }}
-          path: target/${{ matrix.target }}/release/${{ matrix.exe-name }}
-          retention-days: 1
-
-  # =============================================================================
-  # Gallery Frontend Build - Fast-fail frontend validation
-  # Builds gallery/dist once and uploads it for reuse by downstream jobs
-  # =============================================================================
-  gallery-frontend:
-    name: Gallery Frontend Build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs: [path-filter, sdk-build]
-    if: |
-      !cancelled() && needs.path-filter.result == 'success' &&
-      contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-frontend') &&
-      (needs.sdk-build.result == 'success' || needs.sdk-build.result == 'skipped')
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up workflow tools
-        uses: vx-org/vx@b642d13c7df30fba2f90bb4b3a71b880553e9dab # v0.9.40
-        with:
-          version: '0.9.40'
-          github-token: ${{ github.token }}
-          cache: 'false'
-          tools: 'just bun node'
-
-      - name: Build Gallery frontend
-        run: |
-          vx just gallery-ci-install
-          cd gallery
-          vx bun run build
-
-      - name: Upload Gallery frontend artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: gallery-frontend-dist
-          path: gallery/dist/
-          retention-days: 1
-
-  # =============================================================================
-  # Gallery E2E Tests - Playwright tests
-  # Reuses SDK build artifacts to avoid duplicate builds
-  # =============================================================================
-  gallery-e2e:
-    name: Gallery E2E Tests
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: write
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    needs: [path-filter, sdk-build, gallery-frontend]
-    if: |
-      !cancelled() && needs.path-filter.result == 'success' &&
-      contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-e2e') &&
-      (needs.sdk-build.result == 'success' || needs.sdk-build.result == 'skipped') &&
-      needs.gallery-frontend.result == 'success'
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup AuroraView Environment
-        uses: ./.github/actions/setup-auroraview
-        with:
-          install-dependencies: 'false'
-          cache-key-suffix: 'pr-gallery-e2e'
-
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-
-      - name: Download Gallery frontend artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: gallery-frontend-dist
-          path: gallery/dist/
-
-      - name: Install Gallery Playwright dependencies
-        run: vx just gallery-ci-playwright-install
-
-      - name: Run Gallery Playwright E2E tests
-        run: vx just gallery-test-playwright
-
-
-      - name: Upload test screenshots
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: gallery-e2e-screenshots
-          path: test-screenshots/
-          retention-days: 7
-
-      - name: Post screenshots to PR
-        if: github.event_name == 'pull_request' && always() && github.event.pull_request.head.repo.full_name == github.repository
-        continue-on-error: true
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const fs = require('fs');
-            const path = require('path');
-
-            const screenshotsDir = 'test-screenshots';
-            if (!fs.existsSync(screenshotsDir)) {
-              console.log('No screenshots directory found');
-              return;
-            }
-
-            const files = fs.readdirSync(screenshotsDir).filter(f => f.endsWith('.png'));
-            if (files.length === 0) {
-              console.log('No screenshots found');
-              return;
-            }
-
-            // Get artifact URL
-            const runId = context.runId;
-            const artifactUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${runId}`;
-
-            // Build comment body
-            let body = '## 📸 Gallery E2E Screenshots\n\n';
-            body += `Screenshots from this PR's E2E tests. [View all artifacts](${artifactUrl})\n\n`;
-            body += '| Page | Screenshot |\n';
-            body += '|------|------------|\n';
-
-            const pageNames = {
-              'gallery_home': '🏠 Home',
-              'gallery_getting_started': '🚀 Getting Started',
-              'gallery_api_patterns': '💻 API Patterns',
-              'gallery_window_features': '🪟 Window Features',
-              'gallery_settings': '⚙️ Settings'
-            };
-
-            for (const file of files) {
-              const name = file.replace('.png', '');
-              const displayName = pageNames[name] || name;
-              body += `| ${displayName} | [View](${artifactUrl}) |\n`;
-            }
-
-            body += '\n<details><summary>ℹ️ How to view screenshots</summary>\n\n';
-            body += '1. Click "View all artifacts" above\n';
-            body += '2. Scroll to "Artifacts" section\n';
-            body += '3. Download `gallery-e2e-screenshots`\n';
-            body += '</details>';
-
-            // Find existing comment
-            const { data: comments } = await github.rest.issues.listComments({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number
-            });
-
-            const botComment = comments.find(c =>
-              c.user.type === 'Bot' &&
-              c.body.includes('Gallery E2E Screenshots')
-            );
-
-            if (botComment) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: botComment.id,
-                body: body
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body: body
-              });
-            }
-
-  # =============================================================================
-  # Gallery Pack Build Test - Ensures gallery packaging works
-  # Reuses CLI and SDK build artifacts to avoid duplicate builds
-  # =============================================================================
-  gallery-pack:
-    name: Gallery Pack Build (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    needs: [path-filter, cli-build, pre-build, sdk-build, gallery-frontend]
-    if: |
-      !cancelled() && needs.path-filter.result == 'success' &&
-      contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-pack') &&
-      (needs.cli-build.result == 'success' || needs.cli-build.result == 'skipped') &&
-      (needs.pre-build.result == 'success' || needs.pre-build.result == 'skipped') &&
-      needs.gallery-frontend.result == 'success'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            exe-ext: .exe
-            exe-name: auroraview-cli.exe
-            wheel-artifact: wheels-windows-x64
-            cli-artifact: cli-windows-x64
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            exe-ext: ''
-            exe-name: auroraview-cli
-            wheel-artifact: wheels-linux-x86_64
-            cli-artifact: cli-linux-x86_64
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup AuroraView Environment
-        uses: ./.github/actions/setup-auroraview
-        with:
-          install-dependencies: 'false'
-          cache-key-suffix: 'pr-gallery-pack-${{ matrix.target }}'
-
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-
-      - name: Download pre-built auroraview wheel
-        if: needs.pre-build.result == 'success' && contains(fromJSON(needs.path-filter.outputs.platforms), matrix.os)
-        uses: actions/download-artifact@v8
-        with:
-          name: ${{ matrix.wheel-artifact }}
-          # dist/ is restored from the build cache and may contain older wheels.
-          path: test-results/gallery-wheel/input/
-
-      - name: Install auroraview wheel
-        if: needs.pre-build.result == 'success' && contains(fromJSON(needs.path-filter.outputs.platforms), matrix.os)
-        shell: bash
-        env:
-          GALLERY_SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-          GALLERY_WHEEL_ARTIFACT: ${{ matrix.wheel-artifact }}
-        run: |
-          vx just gallery-ci-stage-wheel test-results/gallery-wheel/input
-
-      # Download pre-built CLI from cli-build job
-      - name: Download pre-built CLI
-        if: needs.cli-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: ${{ matrix.cli-artifact }}
-          path: cli-bin/
-
-      - name: Setup pre-built CLI
-        if: needs.cli-build.result == 'success'
-        shell: bash
-        run: |
-          mkdir -p target/${{ matrix.target }}/release
-          cp cli-bin/${{ matrix.exe-name }} target/${{ matrix.target }}/release/
-          chmod +x target/${{ matrix.target }}/release/${{ matrix.exe-name }} || true
-          echo "Using pre-built CLI:"
-          ls -la target/${{ matrix.target }}/release/${{ matrix.exe-name }}
-
-      # Install runtime libraries for Linux (always needed to run CLI)
-      - name: Install Linux runtime dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0
-
-      # Fallback: Build CLI only if cli-build was skipped
-      - name: Build CLI (fallback, Windows)
-        if: needs.cli-build.result == 'skipped' && runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          vx just ci-assets-build
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-          $installPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $installPath) {
-            throw 'Visual Studio installation with MSVC tools not found'
-          }
-          $vsDevCmd = Join-Path $installPath 'Common7\Tools\VsDevCmd.bat'
-          cmd /c "`"$vsDevCmd`" -arch=x64 -host_arch=x64 && rustup target add ${{ matrix.target }} && cargo build -p auroraview-cli --release --target ${{ matrix.target }}"
-
-      - name: Build CLI (fallback, Non-Windows)
-        if: needs.cli-build.result == 'skipped' && runner.os != 'Windows'
-        run: vx just ci-cli-build ${{ matrix.target }}
-
-      - name: Download Gallery frontend artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: gallery-frontend-dist
-          path: gallery/dist/
-
-      - name: Pack Gallery (generate executable)
-        shell: bash
-        env:
-          LD_LIBRARY_PATH: /usr/lib/x86_64-linux-gnu:${{ env.LD_LIBRARY_PATH }}
-        run: |
-          ./target/${{ matrix.target }}/release/auroraview-cli${{ matrix.exe-ext }} pack \
-            --config gallery/auroraview.pack.toml \
-            --output-dir target/pack
-
-      - name: Verify pack output
-        shell: bash
-        run: |
-          echo "Checking pack output..."
-          ls -la target/pack/
-          # Pack now outputs executable directly, not a project directory
-          if [[ "${{ runner.os }}" == "Windows" ]]; then
-            expected_exe="target/pack/auroraview-gallery.exe"
-          else
-            expected_exe="target/pack/auroraview-gallery"
-          fi
-          if [ -f "$expected_exe" ]; then
-            echo "Pack executable generated successfully: $expected_exe"
-            ls -la "$expected_exe"
-          else
-            echo "ERROR: Pack executable not found: $expected_exe"
-            exit 1
-          fi
-
-      # Test that the packed executable can start and Python backend initializes correctly
-      # This catches issues like missing _core.pyd that only manifest at runtime
-      - name: Test packed executable startup
-        if: runner.os == 'Windows'
-        shell: pwsh
-        timeout-minutes: 2
-        run: |
-          $exe = "target/pack/auroraview-gallery.exe"
-          Write-Host "Testing packed executable startup: $exe"
-
-          # Start the process
-          $process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
-
-          # Wait up to 15 seconds for startup
-          $timeout = 15
-          for ($i = 0; $i -lt $timeout; $i++) {
-            Start-Sleep -Seconds 1
-            Write-Host "Waiting for startup... ($i/$timeout seconds)"
-
-            # Check if process exited with error
-            if ($process.HasExited) {
-              if ($process.ExitCode -ne 0) {
-                Write-Host "ERROR: Process exited with code $($process.ExitCode)"
-                exit 1
-              }
-              Write-Host "Process exited normally"
-              break
-            }
-          }
-
-          # If still running after timeout, consider it a success and kill it
-          if (-not $process.HasExited) {
-            Write-Host "SUCCESS: Packed executable started and running for $timeout seconds"
-            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-          }
-
-      - name: Test packed executable startup (Unix)
-        if: runner.os != 'Windows'
-        shell: bash
-        timeout-minutes: 2
-        run: |
-          exe="target/pack/auroraview-gallery"
-          echo "Testing packed executable startup: $exe"
-
-          # Make executable
-          chmod +x "$exe"
-
-          # On Linux, we need a virtual display for GTK
-          if [[ "${{ runner.os }}" == "Linux" ]]; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq xvfb || true
-            xvfb-run --auto-servernum "$exe" &
-            PID=$!
-          else
-            # macOS - run directly
-            "$exe" &
-            PID=$!
-          fi
-
-          # Wait up to 15 seconds
-          for i in {1..15}; do
-            sleep 1
-            echo "Waiting for startup... ($i/15 seconds)"
-
-            if ! kill -0 $PID 2>/dev/null; then
-              wait $PID || EXIT_CODE=$?
-              if [ "${EXIT_CODE:-0}" -ne 0 ]; then
-                echo "ERROR: Process exited with code $EXIT_CODE"
-                exit 1
-              fi
-              echo "Process exited normally"
-              break
-            fi
-          done
-
-          # If still running, success
-          if kill -0 $PID 2>/dev/null; then
-            echo "SUCCESS: Packed executable started and running for 15 seconds"
-            kill $PID 2>/dev/null || true
-          fi
-
-      - name: Upload native wheel staging receipt
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: gallery-native-wheel-${{ matrix.target }}
-          path: test-results/gallery-wheel/receipt.json
-          retention-days: 3
-          if-no-files-found: ignore
-
   pr-ready:
     name: PR Ready
     runs-on: ubuntu-latest
     timeout-minutes: 3
     needs: [path-filter, commitlint, docs-build, codeql, audit, rust-crates, dcc,
             pre-build, python37-test, quick-checks, clippy, python-tests, rust-tests,
-            wheel-build, qt-tests, cli-build, gallery-frontend, gallery-e2e,
-            gallery-pack, sdk-build, benchmark]
+            wheel-build, qt-tests, cli-build, verify-sdk-release, benchmark]
     if: always() && github.event_name != 'push'
     steps:
       - name: Require every planned job to succeed

@@ -126,8 +126,6 @@ def plan(paths: list[str], event: str = "pull_request") -> dict:
     python = [p for p in code if p.startswith(("python/", "tests/")) and p not in rust]
     # Scoped contract workflows cover native bindings and the external skill.
     scoped = (
-        "packages/auroraview-sdk/",
-        "gallery/",
         "bindings/",
         "packages/auroraview-node/",
         "examples/",
@@ -139,7 +137,6 @@ def plan(paths: list[str], event: str = "pull_request") -> dict:
     root = full or "auroraview" in production
     cli = full or "auroraview-cli" in production
     sdk = full or flags["sdk"]
-    gallery = sdk or flags["gallery"] or any("test_gallery" in p for p in python)
     site = full or any(
         p.startswith(("docs/", "website/", "assets/brand/", "examples/"))
         and (not p.startswith("examples/") or p.endswith(".py"))
@@ -187,7 +184,7 @@ def plan(paths: list[str], event: str = "pull_request") -> dict:
             jobs.add("codeql")
         if full or any(p.endswith(("Cargo.toml", "Cargo.lock")) for p in code):
             jobs.add("audit")
-        if crates or python or gallery:
+        if crates or python:
             jobs.add("quick-checks")
         if crates:
             jobs.add("clippy")
@@ -198,12 +195,10 @@ def plan(paths: list[str], event: str = "pull_request") -> dict:
         if cli:
             jobs.add("cli-build")
         if sdk:
-            jobs.add("sdk-build")
-        if gallery:
-            jobs.update(("gallery-frontend", "gallery-e2e", "gallery-pack"))
-        if root or python or sdk or dcc:
+            jobs.add("verify-sdk-release")
+        if root or python or dcc:
             jobs.add("pre-build")
-        if root or py_source or sdk:
+        if root or py_source:
             jobs.add("wheel-build")
         if root or (python and host == "all"):
             jobs.add("python-tests")

@@ -350,12 +350,11 @@ async def demo_gallery_testing():
 
     from auroraview.testing.midscene import MidsceneAgent
 
-    # Check if Gallery is built
-    project_root = Path(__file__).parent.parent
-    gallery_dist = project_root / "gallery" / "dist" / "index.html"
-
-    if not gallery_dist.exists():
-        print("Gallery not built. Run 'just gallery-build' first.")
+    # The example can target a separate Gallery build without a sibling checkout.
+    dist = os.environ.get("AURORAVIEW_GALLERY_DIST")
+    gallery_dist = Path(dist).expanduser().resolve() / "index.html" if dist else None
+    if gallery_dist is None or not gallery_dist.is_file():
+        print("Set AURORAVIEW_GALLERY_DIST to the independent Gallery dist directory.")
         print("Skipping Gallery demo.")
         return
 
@@ -393,7 +392,7 @@ async def demo_gallery_testing():
             window.dispatchEvent(new CustomEvent('auroraviewready'));
         """)
 
-        await page.goto(f"file://{gallery_dist}")
+        await page.goto(gallery_dist.as_uri())
         await page.wait_for_timeout(1500)
 
         async with MidsceneAgent(page) as agent:

@@ -314,11 +314,10 @@ auroraview/
 │   └── ...
 ├── python/              # Python 绑定
 │   └── auroraview/
-├── packages/            # 前端包
-│   └── auroraview-sdk/  # TypeScript SDK
+├── packages/            # 语言绑定
+│   └── auroraview-node/ # Node.js 绑定
 ├── docs/                # 文档
 ├── examples/            # 示例
-├── gallery/             # Gallery 应用
 └── tests/               # 测试
 ```
 

@@ -3,10 +3,8 @@
 This package contains example scripts demonstrating AuroraView usage in various DCC applications.
 
 Quick Start:
-    # Run the interactive gallery
-    python gallery/main.py
-    # or via just:
-    just gallery
+    # Interactive Gallery and standalone distribution
+    # https://github.com/try-auroraview/auroraview-gallery
 
     # Or run individual examples
     python examples/simple_decorator.py

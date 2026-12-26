@@ -14,15 +14,12 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-
 UNSAFE_CONSTRUCT_RE = re.compile(r"\bunsafe\s*(?:\{|impl\b|fn\b|extern\b|trait\b)")
 EXCLUDED_DIRS = {
     ".git",
     ".venv",
     "dist",
-    "gallery/dist",
     "node_modules",
-    "packages/auroraview-sdk/coverage",
     "submodules",
     "target",
 }

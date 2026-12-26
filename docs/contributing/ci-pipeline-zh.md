@@ -16,8 +16,7 @@
 | VitePress 页面、配置、站点资源和示例源码 | 构建一次站点，包含示例生成 |
 | Rust 包 | 按 Cargo 清单追踪下游，包括可选依赖和平台依赖。只改测试时检查所属包。 |
 | Python 包 | Python、wheel、兼容性和相关宿主测试 |
-| Web SDK | SDK 工作流、wheel 验证和 Gallery |
-| Gallery | 前端构建、浏览器测试和打包冒烟测试 |
+| Web SDK | 校验独立发布包、内嵌脚本和浏览器客户端 |
 
 每个 PR 都会运行 **Commit Lint** 和 **PR Ready**。后者核对计划和实际结果，
 意外跳过、失败或取消都会阻止通过。宿主和 ABI 专项工作流继续按各自的输入触发。
@@ -28,7 +27,7 @@
 
 PR 从主分支恢复 Cargo 下载缓存。构建目录和虚拟环境只保留在当前运行器上。
 DCC 测试复用本次 PR 的 Linux wheel。只有主分支 Pages 部署上传站点。
-发布前会核对源码树、所需制品和 SDK 任务结果，并独立构建缺少的制品。
+仅在 Git 源码树相同且所有必需的 wheel 都可用时复用构建产物。发布前会独立校验 Web SDK。
 
 ## 发布工作流
 
@@ -37,7 +36,7 @@ DCC 测试复用本次 PR 的 Linux wheel。只有主分支 Pages 部署上传�
 1. **版本管理**: 使用 `release-please` 自动化版本升级和变更日志生成
 2. **Wheel 构建**: 为所有支持的平台构建平台特定的 wheel
 3. **包发布**: 发布 Python wheel 到 PyPI，并验证独立 Web SDK 的发布结果
-4. **GitHub 发布**: 创建包含 CLI 二进制文件和 Gallery 可执行文件的发布资源
+4. **GitHub 发布**: 上传 CLI、wheel、源码包和 WebView2 运行时
 
 release-please 同步更新 `Cargo.toml`、`pyproject.toml` 和 `Cargo.lock` 中的工作区版本。
 独立维护版本的 contract、workspace-hack crate 保留自身版本，发布 PR 继续使用严格的
@@ -50,14 +49,14 @@ Cargo 锁文件检查。
 | Windows | x64 (amd64) | ✅ 是 | ✅ 是 | ✅ 是 |
 | macOS | universal2 (x64+ARM64) | ✅ 是 | ✅ 是 | ✅ 是 |
 | Linux | x86_64 | ✅ 是 | ❌ 否 | ✅ 是 |
-| Windows | ARM64 | ❌ 否 | ❌ 否 | 仅 CLI/Gallery |
-| Linux | ARM64 | ❌ 否 | ❌ 否 | 仅 CLI/Gallery |
+| Windows | ARM64 | ❌ 否 | ❌ 否 | 从源码构建 |
+| Linux | ARM64 | ❌ 否 | ❌ 否 | 从源码构建 |
 
 **为什么没有 ARM64 Python wheel？**
 
 - **Linux ARM64**：`wry` 依赖 `webkit2gtk`，需要原生 ARM64 系统库（`libwebkit2gtk-4.1-dev`）。从 x86_64 交叉编译需要完整的 ARM64 sysroot 及这些库，极其复杂且不可靠。`pkg-config` 在没有正确配置交叉编译 sysroot 的情况下无法解析 ARM64 库路径。
 - **Windows ARM64**：`maturin` 需要与目标架构匹配的 Python 解释器来确定正确的 wheel 文件名和 ABI 标签。GitHub Actions 运行器仅提供 x86_64 Python 解释器。
-- **解决方法**：ARM64 用户可以从源码构建（`pip install .`，需要 Rust 工具链），或使用 CLI/Gallery ARM64 二进制文件（纯 Rust 构建，不依赖 Python）。
+- **解决方法**：ARM64 用户可以从源码构建（`pip install .`，需要 Rust 工具链）。
 
 注意：Linux x86_64 wheel 不会上传到 PyPI，因为它们需要系统库（webkit2gtk）并使用非标准平台标签。Linux 用户应从 GitHub 发布页面安装或从源代码构建。
 
@@ -68,14 +67,12 @@ Cargo 锁文件检查。
 npm Trusted Publisher 归属于该仓库的 `release.yml` 和 `npm` environment。
 SDK 与 Core 独立维护版本，Core 的 release-please 不再修改 SDK 包版本。
 
-Core 在 `.auroraview-sdk-version` 固定版本，在 `.auroraview-sdk-assets.json`
-记录独立仓提交、npm 包 SHA-512 和 GitHub 归档 SHA-256。升级时同步更新两份文件、
-兼容构建源码和 `gallery/package.json` 中的精确版本。Gallery 直接安装锁定的 npm
-发布包，无需重新编译或下载主仓 SDK 构建产物。
-上传 Core Release 附件前，`verify-sdk-release.yml` 运行 `vx just check-sdk-release`。
-该命令通过 `gh` 下载归档，逐字节核对 Rust 嵌入的八份脚本，禁用安装脚本后从
-公开 registry 安装 npm 包，验证签名和构建来源，再用独立的 Node 环境测试
-ESM/CJS、信号和浏览器包。检查保留主仓构建流程和嵌入文件。
+Core 在 `.auroraview-sdk-version` 固定 Web SDK 版本，在 `.auroraview-sdk-assets.json`
+记录发布提交、npm 包 SHA-512、脚本归档 SHA-256 和浏览器文件 SHA-256。
+升级时同步更新这两份文件及 Rust 内嵌的八个脚本。常规 Core 构建直接读取这些脚本。
+PR 和发布工作流通过 `vx just check-sdk-release` 核对脚本内容、npm 签名和构建来源。
+同一个客户端分别测试 npm 与 Rust 两种事件脚本，验证 ESM、CommonJS、信号和浏览器接口。
+成功后才会将浏览器脚本写入 `target/web-sdk/auroraview.js`，供 Godot 等离线宿主使用。
 
 离线复验前请先缓存工具，并在线运行前两条命令。将 `VERSION` 替换为固定版本，
 将 `DIR` 替换为同一个已有目录。
@@ -87,14 +84,14 @@ vx --cache-mode offline just check-sdk-artifacts DIR
 ```
 
 离线模式校验固定摘要并执行相同的消费测试，跳过 npm 在线签名复核。
-运行 `vx just sdk-build-all` 后，可在第三条命令末尾加上 `--compare-dist`，
-逐字节对比本地 SDK 构建与已安装发布包的所有 dist 文件。Node VM 测试不覆盖原生 CEF。
+如需逐字节比较独立 SDK 仓库的构建结果，在第三条命令后加上
+`--compare-dist PATH_TO_SDK_DIST`。Node VM 测试不覆盖原生 CEF 渲染。
 
-### macOS Intel Gallery
+### Gallery
 
-x64 Gallery 使用原生 `macos-15-intel` runner。cryptography 49+ 等 Python 依赖已不再
-提供 Intel macOS wheel，改由原生 runner 使用架构校验后的静态 OpenSSL 编译扩展，
-保证便携产物不依赖构建机器上的 Homebrew 安装。
+[独立 Gallery 仓库](https://github.com/try-auroraview/auroraview-gallery)
+维护前端、AI 面板、宿主注册测试和各平台发布包。它单独锁定 npm 版本及完整性摘要。
+升级 Web SDK 时，分别在两个仓库验证对同一版本的兼容性。
 
 ### PyPI 发布
 
@@ -137,4 +134,4 @@ ARM64 Python wheel 构建已从 CI 中移除，原因是根本性的交叉编译
 - **Linux ARM64**：`wry`/`webkit2gtk` 在没有完整 ARM64 sysroot 的情况下无法交叉编译。`pkg-config` 报错 "not been configured to support cross-compilation"，因为 x86_64 运行器上没有 ARM64 开发库。
 - **Windows ARM64**：`maturin` 找不到匹配的 Python 解释器。错误："Need a Python interpreter to compile for Windows without PyO3's generate-import-lib feature"。即使启用 `generate-import-lib`，maturin 仍需要解释器来生成 wheel 打包元数据。
 
-CLI 和 Gallery 的 ARM64 二进制文件（纯 Rust，无 Python 依赖）仍通过交叉编译构建，可在 GitHub Releases 中获取。
+CLI 的 ARM64 产物面向 Apple Silicon。请核对目标版本的发布附件。

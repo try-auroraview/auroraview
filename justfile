@@ -145,7 +145,7 @@ audit-host-routes *options:
 test-godot godot="godot":
     vx uv run --no-project --python 3.11 --with dcc-mcp-core==0.22.7 --with dcc-mcp-godot==0.16.1 scripts/check_godot_companion.py --godot "{{godot}}"
 
-# Requires a local Core wheel, built Web SDK and the pinned Artwork checkout.
+# Requires a local Core wheel, verified Web SDK and the pinned Artwork checkout.
 godot-panel wheel artwork godot="godot" *options:
     vx uv run --no-project --python 3.11 --with "{{wheel}}" --with dcc-mcp-core==0.22.7 --with dcc-mcp-godot==0.16.1 scripts/check_godot_companion.py --godot "{{godot}}" --artwork "{{artwork}}" {{options}}
 
@@ -157,16 +157,9 @@ test-host-routes core="0.22.7":
 test-ci-routing:
     vx uv run --no-project --python 3.11 --with pyyaml --with pytest -m pytest -q --noconftest -o addopts="" scripts/ci/test_route_changes.py tests/python/unit/test_harness_changed.py tests/python/unit/test_mutation_in_diff_wiring.py tests/python/unit/test_aggregate_mutation_shards.py
 
-# Validate Gallery release boundaries and failure diagnostics without launching UI.
-gallery-ci-check:
-    vx uvx ruff check --target-version py311 scripts/ci/test_gallery_ci.py scripts/ci/stage_gallery_wheel.py tests/test_gallery_cdp.py
-    vx uvx ruff format --check --target-version py311 scripts/ci/test_gallery_ci.py scripts/ci/stage_gallery_wheel.py tests/test_gallery_cdp.py
-    vx uv run --no-project --python 3.11 --with pytest --with pyyaml -m unittest discover -s scripts/ci -p test_gallery_ci.py -v
+# Validate native release jobs and aggregation without publishing anything.
+test-release-workflows:
     vx uv run --no-project --python 3.11 --with pytest --with pyyaml -m unittest discover -s scripts/ci -p test_release_workflows.py -v
-
-# Keep native wheel files beside the source package collected by Gallery pack.
-gallery-ci-stage-wheel wheel_dir:
-    vx uv run --no-project --python 3.11 "{{justfile_directory()}}/scripts/ci/stage_gallery_wheel.py" "{{wheel_dir}}"
 
 # Core consumes a signed SDK release owned by the independent Web SDK repository.
 test-sdk-release:
@@ -175,11 +168,11 @@ test-sdk-release:
     vx uv run --no-project --python 3.11 -m unittest discover -s scripts/ci -p test_sdk_release.py -v
 
 check-sdk-release:
-    vx uv run --no-project --python 3.11 scripts/ci/verify_sdk_release.py
+    vx uv run --no-project --python 3.11 scripts/ci/verify_sdk_release.py --browser-out target/web-sdk/auroraview.js
 
 # Check previously downloaded GitHub and npm archives without registry access.
 check-sdk-artifacts directory *flags:
-    vx --cache-mode offline uv run --offline --no-project --python 3.11 scripts/ci/verify_sdk_release.py --offline {{quote(directory)}} {{flags}}
+    vx --cache-mode offline uv run --offline --no-project --python 3.11 scripts/ci/verify_sdk_release.py --browser-out target/web-sdk/auroraview.js --offline {{quote(directory)}} {{flags}}
 
 # Check workflow scripts and a small real build; requires cargo-mutants and nextest.
 test-mutation-workflow:
@@ -282,12 +275,12 @@ install:
 
 # Build the extension module
 [unix]
-build: assets-build sdk-build-assets
+build: assets-build
     @echo "Building extension module..."
     vx uv run maturin develop --features "ext-module,python-bindings,abi3-py38,win-webview2"
 
 [windows]
-build: assets-build sdk-build-assets
+build: assets-build
     @echo "Building extension module with MSVC..."
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; Write-Host "Using Rust target: $env:CARGO_BUILD_TARGET"; vx rustc -vV
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; vx cargo -vV
@@ -295,12 +288,12 @@ build: assets-build sdk-build-assets
 
 # Build with release optimizations
 [unix]
-build-release: assets-build sdk-build-assets
+build-release: assets-build
     @echo "Building release version..."
     vx uv run maturin develop --release --features "ext-module,python-bindings,abi3-py38,win-webview2"
 
 [windows]
-build-release: assets-build sdk-build-assets
+build-release: assets-build
     @echo "Building release version with MSVC..."
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; Write-Host "Using Rust target: $env:CARGO_BUILD_TARGET"; vx rustc -vV
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; vx cargo -vV
@@ -308,13 +301,13 @@ build-release: assets-build sdk-build-assets
 
 # Build Python library (PyO3 bindings)
 [unix]
-rebuild-pylib: assets-build sdk-build-assets
+rebuild-pylib: assets-build
     @echo "Building Python library with maturin..."
     vx uv run maturin develop --release --features "ext-module,python-bindings,abi3-py38,win-webview2"
     @echo "[OK] Python library rebuilt and installed successfully!"
 
 [windows]
-rebuild-pylib: assets-build sdk-build-assets
+rebuild-pylib: assets-build
     @echo "Building Python library with maturin (MSVC)..."
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; Write-Host "Using Rust target: $env:CARGO_BUILD_TARGET"; vx rustc -vV
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; vx cargo -vV
@@ -323,13 +316,13 @@ rebuild-pylib: assets-build sdk-build-assets
 
 # Build Python library with verbose output
 [unix]
-rebuild-pylib-verbose: assets-build sdk-build-assets
+rebuild-pylib-verbose: assets-build
     @echo "Building Python library with maturin (verbose)..."
     vx uv run maturin develop --release --features "ext-module,python-bindings,abi3-py38,win-webview2" --verbose
     @echo "[OK] Python library rebuilt and installed successfully!"
 
 [windows]
-rebuild-pylib-verbose: assets-build sdk-build-assets
+rebuild-pylib-verbose: assets-build
     @echo "Building Python library with maturin (verbose, MSVC)..."
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; Write-Host "Using Rust target: $env:CARGO_BUILD_TARGET"; vx rustc -vV
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; vx cargo -vV
@@ -342,9 +335,9 @@ build-cli:
     vx cargo build -p auroraview-cli --release
     @echo "[OK] CLI built: target/release/auroraview.exe"
 
-# Build all workspace crates (including SDK assets)
+# Build all workspace crates with the pinned injection scripts
 [unix]
-build-all: assets-build sdk-build-all
+build-all: assets-build
     @echo "Building all workspace crates..."
     vx cargo build -p auroraview-core
     vx cargo build -p auroraview-pack
@@ -353,7 +346,7 @@ build-all: assets-build sdk-build-all
     @echo "[OK] All crates built successfully!"
 
 [windows]
-build-all: assets-build sdk-build-all
+build-all: assets-build
     @echo "Building all workspace crates with MSVC..."
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; Write-Host "Using Rust target: $env:CARGO_BUILD_TARGET"; vx rustc -vV
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; vx cargo build -p auroraview-core
@@ -726,9 +719,7 @@ test-python-unit:
 # Test Python integration tests only
 test-python-integration:
     @echo "Running Python integration tests..."
-    vx uv run pytest tests/python/integration -v --tb=short \
-        --ignore=tests/python/integration/test_gallery_e2e.py \
-        --ignore=tests/python/integration/test_gallery_real_e2e.py
+    vx uv run pytest tests/python/integration -v --tb=short
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Legacy Test Commands (for backward compatibility)
@@ -834,13 +825,10 @@ ci-install:
 ci-assets-build: assets-build
     @echo "[OK] CI frontend assets prepared!"
 
-ci-sdk-assets: sdk-build-assets
-    @echo "[OK] CI SDK assets prepared!"
-
 # CI build command - consistent across all platforms
 # Uses ext-module for proper Python extension module compilation
 [unix]
-ci-build: ci-assets-build ci-sdk-assets
+ci-build: ci-assets-build
     @echo "Building extension for CI (Unix)..."
     vx uv pip install maturin
     py_minor=$$(vx uv run python -c "import sys; print(sys.version_info[1])"); \
@@ -853,7 +841,7 @@ ci-build: ci-assets-build ci-sdk-assets
     vx uv run maturin develop --features "$$features"
 
 [windows]
-ci-build: ci-assets-build ci-sdk-assets
+ci-build: ci-assets-build
     @echo "Building extension for CI (Windows)..."
     vx uv pip install maturin
     $pyMinor = [int](vx uv run python -c "import sys; print(sys.version_info[1])")
@@ -1120,12 +1108,6 @@ harness-verify:
     vx just ci-test-rust
     vx just ci-test-python
     @echo "[OK] harness-verify completed"
-
-# Deterministic gallery UI regression loop (pack + CDP + Playwright)
-harness-gallery-e2e:
-    @echo "Running harness gallery e2e..."
-    vx just gallery-e2e-packed-playwright
-    @echo "[OK] harness-gallery-e2e completed"
 
 # Collect and print structured JSON summary from test artifacts
 harness-summary:
@@ -1419,362 +1401,6 @@ maya-debug:
     @echo "  maya_outliner.main()"
     @echo ""
 
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# SDK Commands (TypeScript SDK for frontend)
-# ═══════════════════════════════════════════════════════════════════════════════
-
-# Install SDK dependencies
-sdk-install:
-    @echo "Installing SDK dependencies..."
-    cd packages/auroraview-sdk; vx bun install
-    @echo "[OK] SDK dependencies installed!"
-
-# Build SDK npm package
-[unix]
-sdk-build: sdk-install
-    @echo "Building SDK npm package..."
-    cd packages/auroraview-sdk; vx bun run build
-    cd packages/auroraview-sdk; vx bun tests/package_smoke.mjs
-    @echo "[OK] SDK built in packages/auroraview-sdk/dist/"
-
-[windows]
-sdk-build: sdk-install
-    @echo "Building SDK npm package..."
-    cd packages/auroraview-sdk; vx bun run build
-    cd packages/auroraview-sdk; vx bun tests/package_smoke.mjs
-    @echo "[OK] SDK built in packages/auroraview-sdk/dist/"
-
-# Build SDK assets (inject scripts for Rust)
-[unix]
-sdk-build-assets: sdk-install
-    @echo "Building SDK assets (inject scripts)..."
-    cd packages/auroraview-sdk; vx bun run build:assets
-    @echo "[OK] Assets built in crates/auroraview-core/src/assets/js/"
-
-[windows]
-sdk-build-assets: sdk-install
-    @echo "Building SDK assets (inject scripts)..."
-    cd packages/auroraview-sdk; vx bun run build:assets
-    @echo "[OK] Assets built in crates/auroraview-core/src/assets/js/"
-
-# Build SDK all (npm package + assets)
-sdk-build-all: sdk-install
-    @echo "Building SDK (all)..."
-    cd packages/auroraview-sdk; vx bun run build:all
-    @echo "[OK] SDK and assets built!"
-
-# Run SDK unit tests
-[unix]
-sdk-test: sdk-install
-    @echo "Running SDK unit tests..."
-    cd packages/auroraview-sdk; vx bun run test
-    @echo "[OK] SDK tests passed!"
-
-[windows]
-sdk-test: sdk-install
-    @echo "Running SDK unit tests..."
-    cd packages/auroraview-sdk; vx bun run test
-    @echo "[OK] SDK tests passed!"
-
-# Run SDK tests with coverage
-[unix]
-sdk-test-cov: sdk-install
-    @echo "Running SDK tests with coverage..."
-    cd packages/auroraview-sdk; vx bun run test:coverage
-    @echo "[OK] SDK coverage report: packages/auroraview-sdk/coverage/"
-
-[windows]
-sdk-test-cov: sdk-install
-    @echo "Running SDK tests with coverage..."
-    cd packages/auroraview-sdk; vx bun run test:coverage
-    @echo "[OK] SDK coverage report: packages/auroraview-sdk/coverage/"
-
-# Run SDK E2E tests (requires Playwright)
-[unix]
-sdk-test-e2e: sdk-playwright-install sdk-build
-    @echo "Running SDK E2E tests..."
-    @# E2E test HTML imports from /dist/index.js; npx serve roots at test-app/
-    @ln -sfn "{{justfile_directory()}}/packages/auroraview-sdk/dist" \
-             "{{justfile_directory()}}/packages/auroraview-sdk/tests/e2e/test-app/dist"
-    cd packages/auroraview-sdk; vx node@22 node_modules/@playwright/test/cli.js test
-    @echo "[OK] SDK E2E tests passed!"
-
-[windows]
-sdk-test-e2e: sdk-playwright-install sdk-build
-    @echo "Running SDK E2E tests..."
-    # E2E test HTML imports from /dist/index.js; npx serve roots at test-app/
-    if (!(Test-Path "packages/auroraview-sdk/tests/e2e/test-app/dist")) { cmd /c mklink /D "packages\auroraview-sdk\tests\e2e\test-app\dist" "{{justfile_directory()}}\packages\auroraview-sdk\dist" }
-    cd packages/auroraview-sdk; vx node@22 node_modules/@playwright/test/cli.js test
-    @echo "[OK] SDK E2E tests passed!"
-
-# Run all SDK tests (unit + E2E)
-[unix]
-sdk-test-all: sdk-test sdk-test-e2e
-    @echo "Running all SDK tests..."
-    @echo "[OK] All SDK tests passed!"
-
-[windows]
-sdk-test-all: sdk-test sdk-test-e2e
-    @echo "Running all SDK tests..."
-    @echo "[OK] All SDK tests passed!"
-
-# Run SDK type check
-[unix]
-sdk-typecheck: sdk-install
-    @echo "Running SDK type check..."
-    cd packages/auroraview-sdk; vx bun run typecheck
-    @echo "[OK] SDK type check passed!"
-
-[windows]
-sdk-typecheck: sdk-install
-    @echo "Running SDK type check..."
-    cd packages/auroraview-sdk; vx bun run typecheck
-    @echo "[OK] SDK type check passed!"
-
-# Install Playwright for SDK E2E tests
-[unix]
-sdk-playwright-install: sdk-install
-    @echo "Installing Playwright for SDK E2E tests..."
-    cd packages/auroraview-sdk; vx bun run playwright install chromium --with-deps
-    @echo "[OK] Playwright installed!"
-
-[windows]
-sdk-playwright-install: sdk-install
-    @echo "Installing Playwright for SDK E2E tests..."
-    cd packages/auroraview-sdk; vx bun run playwright install chromium --with-deps
-    @echo "[OK] Playwright installed!"
-
-# Full SDK CI check (typecheck + test + coverage + build)
-sdk-ci: sdk-install sdk-typecheck sdk-test-cov sdk-build-all
-    @echo "[OK] SDK CI check passed!"
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# Gallery Commands
-# ═══════════════════════════════════════════════════════════════════════════════
-
-# Install gallery dependencies using bun (CI/local parity path)
-gallery-ci-install:
-    @echo "Installing gallery dependencies (bun)..."
-    cd gallery; vx bun install
-    @echo "[OK] Gallery dependencies installed!"
-
-# Build gallery frontend using bun (CI/local parity path)
-gallery-ci-build: gallery-ci-install
-    @echo "Building gallery frontend (bun)..."
-    cd gallery; vx bun run build
-    @echo "[OK] Gallery built in gallery/dist/"
-
-# Install Python Playwright for Gallery CI/E2E flows
-gallery-ci-playwright-install:
-    @echo "Installing Python Playwright for Gallery tests..."
-    vx uv run --with playwright python -m playwright install chromium
-    @echo "[OK] Gallery Playwright installed!"
-
-
-# Build gallery frontend (builds SDK first)
-gallery-build:
-    @echo "Building gallery frontend..."
-    cd gallery; vx bun install; vx bun run build
-    @echo "[OK] Gallery built in gallery/dist/"
-
-# Run gallery (build frontend first, then launch with AuroraView)
-gallery: gallery-build
-    @echo "Starting AuroraView Gallery..."
-    vx uv run python gallery/main.py
-
-# Run gallery dev server (for frontend development)
-gallery-dev:
-    @echo "Starting gallery dev server..."
-    cd gallery; vx bun run dev
-
-# Run Gallery E2E tests
-gallery-test:
-    @echo "Running Gallery E2E tests..."
-    vx uv run pytest tests/python/integration/test_gallery_e2e.py tests/python/integration/test_gallery_contract.py tests/python/integration/test_gallery_plugin_api.py -v --tb=short
-
-# Run Gallery Inspector tests (uses Inspector API, auto-starts Gallery)
-gallery-test-inspector: gallery-build
-    @echo "Running Gallery Inspector tests (auto-starts Gallery)..."
-    vx uv run pytest tests/python/integration/test_gallery_inspector.py tests/python/integration/test_gallery_deep_inspection.py -v --tb=short
-
-# Run Gallery Playwright E2E tests (frontend only, with mock API)
-gallery-test-playwright: gallery-ci-playwright-install
-    @echo "Running Gallery Playwright E2E tests..."
-    vx uv run --with playwright python scripts/test_gallery_e2e.py
-
-# Full Gallery verification path aligned with CI frontend checks
-gallery-verify: gallery-ci-build gallery-test-playwright
-    @echo "[OK] Gallery verify check passed!"
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# Gallery E2E Tests (Playwright + CDP)
-# ═══════════════════════════════════════════════════════════════════════════════
-
-
-# Install Playwright for E2E tests
-gallery-e2e-install: gallery-ci-playwright-install
-    @echo "[OK] Gallery E2E dependencies ready!"
-
-
-# Start Gallery with CDP for E2E testing (background process)
-# Use this before running gallery-e2e-test
-[windows]
-gallery-e2e-start: gallery-pack-debug
-    @echo "Starting Gallery with CDP enabled (port 9222)..."
-    @powershell -Command "Start-Process -FilePath 'gallery\pack-output\auroraview-gallery-debug.exe' -WorkingDirectory 'gallery\pack-output'"
-    @echo "[OK] Gallery started. Run: vx just gallery-e2e-test"
-    @echo ""
-    @echo "CDP endpoint: http://127.0.0.1:9222"
-    @echo "Run tests with: vx just gallery-e2e-test"
-    @echo "Stop with: vx just gallery-e2e-stop"
-
-
-[unix]
-gallery-e2e-start: gallery-pack-debug
-    @echo "Starting Gallery with CDP enabled (port 9222)..."
-    cd gallery/pack-output && ./auroraview-gallery-debug &
-    @echo "[OK] Gallery started. Run: vx just gallery-e2e-test"
-    @echo ""
-    @echo "CDP endpoint: http://127.0.0.1:9222"
-    @echo "Run tests with: vx just gallery-e2e-test"
-    @echo "Stop with: vx just gallery-e2e-stop"
-
-
-# Stop Gallery E2E test instance
-[windows]
-gallery-e2e-stop:
-    @echo "Stopping Gallery..."
-    @powershell -Command "Get-Process -Name 'auroraview-gallery-debug' -ErrorAction SilentlyContinue | Stop-Process -Force"
-    @echo "[OK] Gallery stopped"
-
-[unix]
-gallery-e2e-stop:
-    @echo "Stopping Gallery..."
-    @pkill -f "auroraview-gallery-debug" || true
-    @echo "[OK] Gallery stopped"
-
-# Run E2E tests against a running packed Gallery via CDP
-[windows]
-gallery-e2e-test: gallery-ci-playwright-install
-    @echo "Running Gallery CDP E2E tests..."
-    $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = '1'; vx uv run --with pytest --with playwright pytest tests/test_gallery_cdp.py -v --tb=short -o addopts=
-
-[unix]
-gallery-e2e-test: gallery-ci-playwright-install
-    @echo "Running Gallery CDP E2E tests..."
-    PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 vx uv run --with pytest --with playwright pytest tests/test_gallery_cdp.py -v --tb=short -o addopts=
-
-# Run E2E tests with more verbose stdout (for debugging)
-[windows]
-gallery-e2e-test-headed: gallery-ci-playwright-install
-    @echo "Running Gallery CDP E2E tests with verbose output..."
-    $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = '1'; vx uv run --with pytest --with playwright pytest tests/test_gallery_cdp.py -v --tb=short -s -o addopts=
-
-[unix]
-gallery-e2e-test-headed: gallery-ci-playwright-install
-    @echo "Running Gallery CDP E2E tests with verbose output..."
-    PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 vx uv run --with pytest --with playwright pytest tests/test_gallery_cdp.py -v --tb=short -s -o addopts=
-
-# Show where Gallery E2E artifacts are written
-gallery-e2e-report:
-    @echo "Gallery E2E artifacts:"
-    @echo "  - pytest output: terminal / CI logs"
-    @echo "  - screenshot: gallery/test_screenshot.png"
-    @echo "  - script screenshots: test-screenshots/"
-
-
-# Full E2E workflow: auto pack + start + CDP tests + cleanup
-[windows]
-gallery-e2e-packed-playwright: gallery-e2e-install gallery-pack-debug
-    @echo "=========================================="
-    @echo "Gallery E2E CDP Suite (Packed)"
-    @echo "=========================================="
-    @echo ""
-    @echo "[1/4] Starting packed Gallery (debug, CDP enabled)..."
-    @powershell -File scripts/gallery_cdp_start.ps1 -ExePath "{{justfile_directory()}}\gallery\pack-output\auroraview-gallery-debug.exe" -WorkDir "{{justfile_directory()}}\gallery\pack-output" -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @echo ""
-    @echo "[2/4] Waiting for CDP port (9222)..."
-    @powershell -File scripts/gallery_cdp_wait.ps1
-    @echo ""
-    @echo "[3/4] Running Gallery CDP E2E tests..."
-    @vx just gallery-e2e-test
-    @echo ""
-    @echo "[4/4] Completed"
-    @echo "=========================================="
-
-[unix]
-gallery-e2e-packed-playwright: gallery-e2e-install gallery-pack-debug
-    @echo "=========================================="
-    @echo "Gallery E2E CDP Suite (Packed)"
-    @echo "=========================================="
-    @echo ""
-    @echo "[1/3] Starting packed Gallery (debug, CDP enabled)..."
-    cd gallery/pack-output && ./auroraview-gallery-debug &
-    @echo "[2/3] Waiting for CDP port (9222)..."
-    @bash -lc 'for i in {1..60}; do curl -sf http://127.0.0.1:9222/json/version >/dev/null && exit 0; sleep 0.5; done; echo "ERROR: CDP not ready"; exit 1'
-    @echo "[3/3] Running Gallery CDP E2E tests..."
-    @bash -lc 'set -e; trap "pkill -f auroraview-gallery-debug || true" EXIT; vx just gallery-e2e-test'
-    @echo "[OK] Completed"
-
-
-# 生成 Gallery 文档截图（Playwright + CDP）
-[windows]
-gallery-e2e-screenshots: gallery-e2e-install gallery-pack-debug
-    @echo "=========================================="
-    @echo "Gallery Docs Screenshots (Playwright)"
-    @echo "=========================================="
-    @echo ""
-    @echo "[1/3] Starting packed Gallery (debug, CDP enabled)..."
-    @powershell -File scripts/gallery_cdp_start.ps1 -ExePath "{{justfile_directory()}}\gallery\pack-output\auroraview-gallery-debug.exe" -WorkDir "{{justfile_directory()}}\gallery\pack-output" -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @echo "[2/3] Waiting for CDP port (9222)..."
-    @powershell -File scripts/gallery_cdp_wait.ps1
-    @echo "[3/3] Capturing documentation screenshots via Playwright..."
-    @powershell -NoLogo -File scripts/gallery_e2e_run_playwright.ps1 -ProjectRoot "{{justfile_directory()}}" -PidFile "{{justfile_directory()}}\.gallery-pid.tmp" -SpecFile "specs/gallery-screenshots.e2e.ts" -EnableScreenshots
-    @echo "[OK] Screenshots updated: docs/public/gallery/"
-
-[unix]
-gallery-e2e-screenshots: gallery-e2e-install gallery-pack-debug
-    @echo "=========================================="
-    @echo "Gallery Docs Screenshots (Playwright)"
-    @echo "=========================================="
-    @echo ""
-    @echo "[1/3] Starting packed Gallery (debug, CDP enabled)..."
-    cd gallery/pack-output && ./auroraview-gallery-debug &
-    @echo "[2/3] Waiting for CDP port (9222)..."
-    @bash -lc 'for i in {1..60}; do curl -sf http://127.0.0.1:9222/json/version >/dev/null && exit 0; sleep 0.5; done; echo "ERROR: CDP not ready"; exit 1'
-    @echo "[3/3] Capturing documentation screenshots via Playwright..."
-    @bash -lc 'set -e; trap "pkill -f auroraview-gallery-debug || true" EXIT; cd tests/e2e; AURORAVIEW_SCREENSHOTS=1 vx npx playwright test --config playwright.config.ts specs/gallery-screenshots.e2e.ts'
-    @echo "[OK] Screenshots updated: docs/public/gallery/"
-
-# Backward-compatible alias
-gallery-e2e: gallery-e2e-packed-playwright
-
-
-# Run Gallery real E2E tests (requires gallery-build first)
-
-gallery-test-real: gallery-build
-    @echo "Running Gallery real E2E tests..."
-    vx uv run pytest tests/python/integration/test_gallery_real_e2e.py -v --tb=short
-
-# Run Gallery test loop (continuous testing)
-gallery-test-loop:
-    @echo "Running Gallery test loop..."
-    vx uv run python scripts/test_gallery_loop.py
-
-# Run Gallery test loop in watch mode
-gallery-test-watch:
-    @echo "Running Gallery test loop in watch mode..."
-    vx uv run python scripts/test_gallery_loop.py --watch
-
-# Generate Gallery screenshots for documentation
-gallery-screenshots:
-    @echo "Generating Gallery screenshots for documentation (Playwright)..."
-    vx just gallery-e2e-screenshots
-    @echo "[OK] Screenshots saved to docs/public/gallery/"
-
-
 # Generate example screenshots for documentation
 example-screenshots:
     @echo "Generating example screenshots for documentation..."
@@ -1791,8 +1417,8 @@ example-list:
     @echo "Available examples:"
     vx uv run python scripts/screenshot_examples.py --list
 
-# Generate all documentation screenshots (gallery + examples)
-docs-screenshots: gallery-screenshots example-screenshots
+# Generate example screenshots for the documentation
+docs-screenshots: example-screenshots
     @echo "[OK] All documentation screenshots generated!"
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1804,172 +1430,6 @@ build-wheel:
     @echo "Building Python wheel..."
     vx uv run maturin build --release --features "ext-module,python-bindings,win-webview2"
     @echo "[OK] Wheel built in target/wheels/"
-
-# Pack Gallery into standalone executable (release profile)
-# Frontend build is handled by gallery/auroraview.pack.toml [build].before
-gallery-pack: assets-build
-    @echo "Packing Gallery into standalone executable (release)..."
-    vx cargo run -p auroraview-cli --release -- pack --config gallery/auroraview.pack.toml
-    @echo "[OK] Gallery release package built!"
-    @echo ""
-    @echo "Output: gallery/pack-output/auroraview-gallery.exe"
-    @echo "Run with: just gallery-run-packed"
-
-# Pack Gallery with local Sentry configuration
-# Loads DSN from gallery/.env.sentry (not committed to repo)
-[windows]
-gallery-pack-local: assets-build
-    @echo "Packing Gallery with local Sentry configuration..."
-    @if (Test-Path "gallery/.env.sentry") { \
-        Write-Host "Loading Sentry configuration from gallery/.env.sentry"; \
-        Get-Content "gallery/.env.sentry" | ForEach-Object { \
-            if ($_ -match '^([^#][^=]+)=(.*)$') { \
-                [Environment]::SetEnvironmentVariable($matches[1].Trim(), $matches[2].Trim(), 'Process'); \
-            } \
-        } \
-    } else { \
-        Write-Host "WARNING: gallery/.env.sentry not found, Sentry will be disabled" -ForegroundColor Yellow; \
-    }
-    vx cargo run -p auroraview-cli --release -- pack --config gallery/auroraview.pack.toml
-    @echo "[OK] Gallery package built with local config!"
-
-[unix]
-gallery-pack-local: assets-build
-    @echo "Packing Gallery with local Sentry configuration..."
-    @if [ -f "gallery/.env.sentry" ]; then \
-        echo "Loading Sentry configuration from gallery/.env.sentry"; \
-        export $$(grep -v '^#' gallery/.env.sentry | xargs); \
-    else \
-        echo "WARNING: gallery/.env.sentry not found, Sentry will be disabled"; \
-    fi
-    vx cargo run -p auroraview-cli --release -- pack --config gallery/auroraview.pack.toml
-    @echo "[OK] Gallery package built with local config!"
-
-# Pack Gallery debug executable (devtools + remote debug + react-devtools)
-# Uses dedicated debug config and writes a separate output binary name.
-gallery-pack-debug: assets-build
-    @echo "Packing Gallery debug executable..."
-    vx cargo run -p auroraview-cli --release -- pack --config gallery/auroraview.pack.toml --output auroraview-gallery-debug
-    @echo "[OK] Gallery debug package built!"
-    @echo ""
-    @echo "Output: gallery/pack-output/auroraview-gallery-debug.exe"
-    @echo "Run with: vx just gallery-run-packed-debug"
-
-
-# Run the packed Gallery executable (release)
-[windows]
-gallery-run-packed:
-    @echo "Running packed Gallery (release)..."
-    @if (Test-Path "gallery/pack-output/auroraview-gallery.exe") { Start-Process -FilePath "gallery/pack-output/auroraview-gallery.exe" -WorkingDirectory "gallery/pack-output" } else { Write-Host "[ERROR] Packed Gallery not found. Run 'vx just gallery-pack' first." -ForegroundColor Red }
-
-
-[windows]
-gallery-run-packed-debug:
-    @echo "Running packed Gallery (debug)..."
-    @if (Test-Path "gallery/pack-output/auroraview-gallery-debug.exe") { Start-Process -FilePath "gallery/pack-output/auroraview-gallery-debug.exe" -WorkingDirectory "gallery/pack-output" } else { Write-Host "[ERROR] Packed debug Gallery not found. Run 'vx just gallery-pack-debug' first." -ForegroundColor Red }
-
-
-[unix]
-gallery-run-packed:
-    @echo "Running packed Gallery (release)..."
-    @if [ -f "gallery/pack-output/auroraview-gallery" ]; then cd gallery/pack-output && ./auroraview-gallery; else echo "[ERROR] Packed Gallery not found. Run 'vx just gallery-pack' first."; fi
-
-
-[unix]
-gallery-run-packed-debug:
-    @echo "Running packed Gallery (debug)..."
-    @if [ -f "gallery/pack-output/auroraview-gallery-debug" ]; then cd gallery/pack-output && ./auroraview-gallery-debug; else echo "[ERROR] Packed debug Gallery not found. Run 'vx just gallery-pack-debug' first."; fi
-
-
-# Run Gallery CDP tests (build, start, test, cleanup)
-gallery-cdp: gallery-pack
-    @echo "=========================================="
-    @echo "Gallery CDP Test Suite"
-    @echo "=========================================="
-    @echo ""
-    @echo "[1/4] Starting Gallery with CDP enabled..."
-    @powershell -File scripts/gallery_cdp_start.ps1 -ExePath "{{justfile_directory()}}\gallery\pack-output\auroraview-gallery.exe" -WorkDir "{{justfile_directory()}}\gallery\pack-output" -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @echo ""
-    @echo "[2/4] Waiting for CDP port (9222)..."
-    @powershell -File scripts/gallery_cdp_wait.ps1
-    @echo ""
-    @echo "[3/4] Running CDP tests (Inspector API + legacy)..."
-    -vx uv run pytest tests/test_gallery_cdp.py tests/python/integration/test_gallery_inspector.py tests/python/integration/test_gallery_deep_inspection.py -v --tb=short
-    @echo ""
-    @echo "[4/4] Cleaning up..."
-    @powershell -File scripts/gallery_cdp_stop.ps1 -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @echo ""
-    @echo "=========================================="
-    @echo "[OK] Gallery CDP tests completed!"
-    @echo "=========================================="
-
-# Run Gallery CDP tests without rebuilding (assumes gallery-pack already run)
-gallery-cdp-only:
-    @echo "=========================================="
-    @echo "Gallery CDP Test Suite (no rebuild)"
-    @echo "=========================================="
-    @echo ""
-    @echo "[1/3] Starting Gallery with CDP enabled..."
-    @powershell -File scripts/gallery_cdp_start.ps1 -ExePath "{{justfile_directory()}}\gallery\pack-output\auroraview-gallery.exe" -WorkDir "{{justfile_directory()}}\gallery\pack-output" -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @echo ""
-    @echo "[2/3] Waiting for CDP port (9222)..."
-    @powershell -File scripts/gallery_cdp_wait.ps1
-    @echo ""
-    @echo "[3/3] Running CDP tests..."
-    -vx uv run pytest tests/test_gallery_cdp.py -v --tb=short
-    @echo ""
-    @echo "Cleaning up..."
-    @powershell -File scripts/gallery_cdp_stop.ps1 -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @echo ""
-    @echo "=========================================="
-    @echo "[OK] Gallery CDP tests completed!"
-    @echo "=========================================="
-
-# Debug Promise rejection button in packed Gallery via agent-browser (Windows)
-[windows]
-gallery-debug-promise-rejection: gallery-pack-debug
-    @echo "Starting packed debug Gallery with CDP..."
-    @powershell -File scripts/gallery_cdp_start.ps1 -ExePath "{{justfile_directory()}}\gallery\pack-output\auroraview-gallery-debug.exe" -WorkDir "{{justfile_directory()}}\gallery\pack-output" -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @powershell -File scripts/gallery_cdp_wait.ps1
-    @echo "Capturing initial interactive snapshot via agent-browser..."
-    vx npx --yes agent-browser --cdp 9222 snapshot -i
-    @echo "Capturing annotated screenshot..."
-    vx npx --yes agent-browser --cdp 9222 screenshot --annotate
-    @echo "Use these follow-up commands to continue manual debug:"
-    @echo "  vx npx --yes agent-browser --cdp 9222 snapshot -i"
-    @echo "  vx npx --yes agent-browser --cdp 9222 click @e<id>"
-    @echo "Stop with: vx just gallery-debug-promise-rejection-stop"
-
-[windows]
-gallery-debug-promise-rejection-stop:
-    @powershell -File scripts/gallery_cdp_stop.ps1 -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-
-# Debug Promise rejection button in packed Gallery via agent-browser (Unix)
-[unix]
-gallery-debug-promise-rejection: gallery-pack-debug
-    @echo "Starting packed debug Gallery with CDP..."
-    cd gallery/pack-output && ./auroraview-gallery-debug &
-    @echo "Waiting for CDP port (9222)..."
-    @bash -lc 'for i in {1..60}; do curl -sf http://127.0.0.1:9222/json/version >/dev/null && exit 0; sleep 0.5; done; echo "ERROR: CDP not ready"; exit 1'
-    @echo "Capturing initial interactive snapshot via agent-browser..."
-    vx npx --yes agent-browser --cdp 9222 snapshot -i
-    @echo "Capturing annotated screenshot..."
-    vx npx --yes agent-browser --cdp 9222 screenshot --annotate
-    @echo "Use these follow-up commands to continue manual debug:"
-    @echo "  vx npx --yes agent-browser --cdp 9222 snapshot -i"
-    @echo "  vx npx --yes agent-browser --cdp 9222 click @e<id>"
-    @echo "Stop with: vx just gallery-debug-promise-rejection-stop"
-
-[unix]
-gallery-debug-promise-rejection-stop:
-    @pkill -f "auroraview-gallery-debug" || true
-
-# Pack Gallery for release (generates project without building)
-
-gallery-pack-project: gallery-build
-    @echo "Generating Gallery pack project..."
-    vx cargo run -p auroraview-cli --release -- pack --config gallery/auroraview.pack.toml --output-dir target/pack
-    @echo "[OK] Gallery pack project generated in target/pack/auroraview-gallery/"
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Pack Commands (Application Packaging)
@@ -2022,8 +1482,8 @@ pack-clean:
     rm -rf target/pack
     @echo "[OK] Pack output cleaned!"
 
-# Full pack workflow: test, lint, then pack gallery
-pack-all: test-pack lint-pack gallery-pack
+# Test and lint the application packaging crate
+pack-all: test-pack lint-pack
     @echo "[OK] Full pack workflow completed!"
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -2184,49 +1644,6 @@ e2e-install:
     vx npm install -g proofshot
     @echo "[OK] ProofShot installed (includes agent-browser + Chromium)"
 
-# Start packed Gallery with CDP and wait for readiness
-[windows]
-e2e-start: gallery-pack-debug
-    @echo "Starting Gallery with CDP (port 9222)..."
-    @powershell -File scripts/gallery_cdp_start.ps1 -ExePath "{{justfile_directory()}}\gallery\pack-output\auroraview-gallery-debug.exe" -WorkDir "{{justfile_directory()}}\gallery\pack-output" -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @echo "Waiting for CDP readiness..."
-    @powershell -File scripts/gallery_cdp_wait.ps1
-    @echo "[OK] Gallery running, CDP ready at http://127.0.0.1:9222"
-
-[unix]
-e2e-start: gallery-pack-debug
-    @echo "Starting Gallery with CDP (port 9222)..."
-    cd gallery/pack-output && ./auroraview-gallery-debug &
-    @echo "Waiting for CDP readiness..."
-    @bash -lc 'for i in {1..60}; do curl -sf http://127.0.0.1:9222/json/version >/dev/null && exit 0; sleep 0.5; done; echo "ERROR: CDP not ready"; exit 1'
-    @echo "[OK] Gallery running, CDP ready at http://127.0.0.1:9222"
-
-# Wait for CDP port to become available
-[windows]
-e2e-wait-cdp:
-    @echo "Waiting for CDP port (9222)..."
-    @powershell -File scripts/gallery_cdp_wait.ps1
-    @echo "[OK] CDP ready"
-
-[unix]
-e2e-wait-cdp:
-    @echo "Waiting for CDP port (9222)..."
-    @bash -lc 'for i in {1..60}; do curl -sf http://127.0.0.1:9222/json/version >/dev/null && exit 0; sleep 0.5; done; echo "ERROR: CDP not ready"; exit 1'
-    @echo "[OK] CDP ready"
-
-# Stop Gallery E2E process
-[windows]
-e2e-stop:
-    @echo "Stopping Gallery..."
-    @powershell -File scripts/gallery_cdp_stop.ps1 -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @echo "[OK] Gallery stopped"
-
-[unix]
-e2e-stop:
-    @echo "Stopping Gallery..."
-    @pkill -f "auroraview-gallery-debug" || true
-    @echo "[OK] Gallery stopped"
-
 # Capture interactive snapshot via agent-browser (element discovery)
 e2e-snapshot:
     @echo "Capturing interactive snapshot..."
@@ -2287,157 +1704,6 @@ e2e-clean:
     proofshot clean
     @echo "[OK] Artifacts cleaned"
 
-# Full ProofShot E2E workflow: pack + start + record + test + stop + cleanup
-[windows]
-e2e-proofshot: e2e-install gallery-pack-debug
-    @echo "==========================================="
-    @echo "ProofShot E2E Verification Suite"
-    @echo "==========================================="
-    @echo ""
-    @echo "[1/6] Starting Gallery with CDP..."
-    @powershell -File scripts/gallery_cdp_start.ps1 -ExePath "{{justfile_directory()}}\gallery\pack-output\auroraview-gallery-debug.exe" -WorkDir "{{justfile_directory()}}\gallery\pack-output" -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @powershell -File scripts/gallery_cdp_wait.ps1
-    @echo ""
-    @echo "[2/6] Starting ProofShot recording..."
-    -proofshot start --description "Gallery E2E verification"
-    @echo ""
-    @echo "[3/6] Capturing interactive snapshot..."
-    -vx npx --yes agent-browser --cdp 9222 snapshot -i
-    @echo ""
-    @echo "[4/6] Capturing annotated screenshot..."
-    -vx npx --yes agent-browser --cdp 9222 screenshot --annotate
-    @echo ""
-    @echo "[5/6] Running Playwright CDP tests..."
-    -vx uv run pytest tests/test_gallery_cdp.py -v --tb=short
-    @echo ""
-    @echo "[6/6] Stopping ProofShot and collecting artifacts..."
-    -proofshot stop
-    @powershell -File scripts/gallery_cdp_stop.ps1 -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @echo ""
-    @echo "==========================================="
-    @echo "[OK] ProofShot E2E verification complete!"
-    @echo "Artifacts: ./proofshot-artifacts/"
-    @echo "==========================================="
-
-[unix]
-e2e-proofshot: e2e-install gallery-pack-debug
-    @echo "==========================================="
-    @echo "ProofShot E2E Verification Suite"
-    @echo "==========================================="
-    @echo ""
-    @echo "[1/6] Starting Gallery with CDP..."
-    cd gallery/pack-output && ./auroraview-gallery-debug &
-    @bash -lc 'for i in {1..60}; do curl -sf http://127.0.0.1:9222/json/version >/dev/null && exit 0; sleep 0.5; done; echo "ERROR: CDP not ready"; exit 1'
-    @echo ""
-    @echo "[2/6] Starting ProofShot recording..."
-    -proofshot start --description "Gallery E2E verification"
-    @echo ""
-    @echo "[3/6] Capturing interactive snapshot..."
-    -vx npx --yes agent-browser --cdp 9222 snapshot -i
-    @echo ""
-    @echo "[4/6] Capturing annotated screenshot..."
-    -vx npx --yes agent-browser --cdp 9222 screenshot --annotate
-    @echo ""
-    @echo "[5/6] Running Playwright CDP tests..."
-    -vx uv run pytest tests/test_gallery_cdp.py -v --tb=short
-    @echo ""
-    @echo "[6/6] Stopping ProofShot and collecting artifacts..."
-    -proofshot stop
-    @bash -lc 'pkill -f auroraview-gallery-debug || true'
-    @echo ""
-    @echo "==========================================="
-    @echo "[OK] ProofShot E2E verification complete!"
-    @echo "Artifacts: ./proofshot-artifacts/"
-    @echo "==========================================="
-
-# Self-iteration loop: build → start → verify → analyze → report
-[windows]
-e2e-iterate: gallery-pack-debug
-    @echo "==========================================="
-    @echo "E2E Self-Iteration Loop"
-    @echo "==========================================="
-    @echo ""
-    @echo "[1/5] Starting Gallery with CDP..."
-    @powershell -File scripts/gallery_cdp_start.ps1 -ExePath "{{justfile_directory()}}\gallery\pack-output\auroraview-gallery-debug.exe" -WorkDir "{{justfile_directory()}}\gallery\pack-output" -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @powershell -File scripts/gallery_cdp_wait.ps1
-    @echo ""
-    @echo "[2/5] Starting ProofShot recording..."
-    -proofshot start --description "Self-iteration verification"
-    @echo ""
-    @echo "[3/5] Capturing snapshot and screenshot..."
-    -vx npx --yes agent-browser --cdp 9222 snapshot -i
-    -vx npx --yes agent-browser --cdp 9222 screenshot --annotate
-    @echo ""
-    @echo "[4/5] Running E2E tests..."
-    -vx uv run pytest tests/test_gallery_cdp.py -v --tb=short
-    @echo ""
-    @echo "[5/5] Stopping and collecting..."
-    -proofshot stop
-    @powershell -File scripts/gallery_cdp_stop.ps1 -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @echo ""
-    @echo "==========================================="
-    @echo "[OK] Iteration complete. Review:"
-    @echo "  Artifacts: ./proofshot-artifacts/"
-    @echo "  Next: fix issues, then run 'vx just e2e-iterate' again"
-    @echo "==========================================="
-
-[unix]
-e2e-iterate: gallery-pack-debug
-    @echo "==========================================="
-    @echo "E2E Self-Iteration Loop"
-    @echo "==========================================="
-    @echo ""
-    @echo "[1/5] Starting Gallery with CDP..."
-    cd gallery/pack-output && ./auroraview-gallery-debug &
-    @bash -lc 'for i in {1..60}; do curl -sf http://127.0.0.1:9222/json/version >/dev/null && exit 0; sleep 0.5; done; echo "ERROR: CDP not ready"; exit 1'
-    @echo ""
-    @echo "[2/5] Starting ProofShot recording..."
-    -proofshot start --description "Self-iteration verification"
-    @echo ""
-    @echo "[3/5] Capturing snapshot and screenshot..."
-    -vx npx --yes agent-browser --cdp 9222 snapshot -i
-    -vx npx --yes agent-browser --cdp 9222 screenshot --annotate
-    @echo ""
-    @echo "[4/5] Running E2E tests..."
-    -vx uv run pytest tests/test_gallery_cdp.py -v --tb=short
-    @echo ""
-    @echo "[5/5] Stopping and collecting..."
-    -proofshot stop
-    @bash -lc 'pkill -f auroraview-gallery-debug || true'
-    @echo ""
-    @echo "==========================================="
-    @echo "[OK] Iteration complete. Review:"
-    @echo "  Artifacts: ./proofshot-artifacts/"
-    @echo "  Next: fix issues, then run 'vx just e2e-iterate' again"
-    @echo "==========================================="
-
-# CI E2E: full proof-based E2E suitable for CI pipelines
-[windows]
-e2e-ci: e2e-install gallery-pack-debug
-    @echo "Running CI E2E with ProofShot..."
-    @powershell -File scripts/gallery_cdp_start.ps1 -ExePath "{{justfile_directory()}}\gallery\pack-output\auroraview-gallery-debug.exe" -WorkDir "{{justfile_directory()}}\gallery\pack-output" -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @powershell -File scripts/gallery_cdp_wait.ps1
-    -proofshot start --description "CI E2E verification"
-    -vx npx --yes agent-browser --cdp 9222 snapshot -i
-    -vx npx --yes agent-browser --cdp 9222 screenshot --annotate
-    -vx uv run pytest tests/test_gallery_cdp.py -v --tb=short --json-report --json-report-file=e2e-report.json
-    -proofshot stop
-    @powershell -File scripts/gallery_cdp_stop.ps1 -PidFile "{{justfile_directory()}}\.gallery-pid.tmp"
-    @echo "[OK] CI E2E complete. Artifacts: ./proofshot-artifacts/"
-
-[unix]
-e2e-ci: e2e-install gallery-pack-debug
-    @echo "Running CI E2E with ProofShot..."
-    cd gallery/pack-output && ./auroraview-gallery-debug &
-    @bash -lc 'for i in {1..60}; do curl -sf http://127.0.0.1:9222/json/version >/dev/null && exit 0; sleep 0.5; done; echo "ERROR: CDP not ready"; exit 1'
-    -proofshot start --description "CI E2E verification"
-    -vx npx --yes agent-browser --cdp 9222 snapshot -i
-    -vx npx --yes agent-browser --cdp 9222 screenshot --annotate
-    -vx uv run pytest tests/test_gallery_cdp.py -v --tb=short --json-report --json-report-file=e2e-report.json
-    -proofshot stop
-    @bash -lc 'pkill -f auroraview-gallery-debug || true'
-    @echo "[OK] CI E2E complete. Artifacts: ./proofshot-artifacts/"
-
 # Packaging tool has no WebView runtime or Python extension dependency.
 pack-tool-build:
     vx cargo build --locked -p auroraview-pack --features cli --bin auroraview-pack
@@ -2466,12 +1732,12 @@ test-qt-owner QT_PACKAGE="PySide6":
 # ===== Opt-in hosted GTK prototype recipes =====
 
 [linux]
-build-hosted-gtk: assets-build sdk-build-assets
+build-hosted-gtk: assets-build
     vx uv run maturin build --features "ext-module,python-bindings,abi3-py38,experimental-hosted-gtk" --out dist/hosted-gtk
 
 # CI preparation is separate from the deadlock-sensitive execution deadline.
 [linux]
-compile-hosted-gtk-source: assets-build sdk-build-assets
+compile-hosted-gtk-source: assets-build
     vx rustup run 1.95.0 cargo test --no-run --test hosted_gtk_queue --test hosted_gtk_callbacks --test hosted_gtk_pump --features "experimental-hosted-gtk,test-helpers"
 
 # Run before selecting the development compiler so formatting stays on the MSRV.

@@ -29,10 +29,11 @@ def verified(path, expected):
 def document(artwork):
     """Resolve all trusted assets before opening a view. No CDN or remote markup."""
     logo, tokens, profiles = (verified(artwork / path, sha) for path, sha in ARTWORK.items())
-    sdk = verified(
-        ROOT / "packages/auroraview-sdk/dist/auroraview.js",
-        "25cd7bbe69f85b7a7a7c24aa7e94af5a063508fbe0f4d56e33677e5166fc7fcd",
-    )
+    pin = json.loads((ROOT / ".auroraview-sdk-assets.json").read_text(encoding="utf-8"))
+    browser = ROOT / "target/web-sdk/auroraview.js"
+    if not browser.is_file():
+        raise FileNotFoundError("Run vx just check-sdk-release to stage the Web SDK")
+    sdk = verified(browser, pin["browser_sha256"])
     data = json.loads(profiles)
     host = next(item for item in data["hosts"] if item["id"] == "godot")
     theme = host["dark"]

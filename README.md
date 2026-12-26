@@ -623,9 +623,14 @@ panel.show()
 
 ### Interactive Gallery
 
+[Gallery](https://github.com/try-auroraview/auroraview-gallery) owns its frontend, Python host, packages and releases. It uses the same [`@auroraview/sdk`](https://github.com/try-auroraview/auroraview-web-sdk) as DCC panels. Run these commands in the Gallery checkout.
+
 ```bash
-vx just gallery       # Run the interactive React Gallery
-vx just gallery-pack  # Build standalone Gallery executable
+vx just install
+vx just build
+vx just test-sdk
+vx just pack
+vx just verify-pack
 ```
 
 ### Install `auroraview-cli`
@@ -759,8 +764,9 @@ vx just build
 vx just harness-quick
 vx just harness-verify
 
-# Gallery packed E2E (CDP + Playwright)
-vx just harness-gallery-e2e
+# Verify the independent Web SDK release
+vx just test-sdk-release
+vx just check-sdk-release
 ```
 
 ### Project Structure
@@ -780,8 +786,7 @@ auroraview/
 │   └── auroraview-testing/     # Rust testing utilities
 ├── python/auroraview/          # Python package (AuroraView, QtWebView, run_desktop, testing)
 ├── packages/
-│   └── auroraview-sdk/         # TypeScript frontend SDK
-├── gallery/                    # Interactive React showcase & E2E baseline
+│   └── auroraview-node/        # Node.js binding
 ├── examples/                   # Runnable Python & DCC examples
 ├── assets/brand/               # Lossless SVG brand masters & export pipeline
 ├── docs/                       # VitePress documentation site (EN & ZH)
