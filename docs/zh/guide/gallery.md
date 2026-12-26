@@ -4,11 +4,8 @@ AuroraView Gallery 是一个综合展示应用，演示了 AuroraView 框架的�
 
 ## 下载
 
-获取最新 Gallery 版本：
-
-| 平台 | 下载 |
-|------|------|
-| Windows | [auroraview-gallery-windows.zip](https://github.com/try-auroraview/auroraview/releases/latest) |
+请在 [Gallery 独立仓库](https://github.com/try-auroraview/auroraview-gallery) 查看发布包和各平台的 CI 构建产物。
+首次独立发布前，可以下载 [Core 0.5.25 的历史归档](https://github.com/try-auroraview/auroraview/releases/tag/auroraview-v0.5.25)。
 
 > **注意**：Gallery 是使用 `auroraview-cli` 打包的独立应用程序。它包含所有依赖项，不需要安装 Python。
 
@@ -81,24 +78,17 @@ Gallery 展示了以下 AuroraView 能力：
 
 ## 从源码运行
 
-如果你想从源码运行 Gallery：
+在 Windows 或 macOS 上可以使用已发布的 Python 包。示例列表和 AI 面板共用
+[Web SDK](https://github.com/try-auroraview/auroraview-web-sdk) 的 React 接口。Linux 用户请在该仓运行 `vx just pack` 和
+`vx just verify-pack`，使用固定的 Linux wheel。
 
-```bash
-# 克隆仓库
-git clone https://github.com/try-auroraview/auroraview.git
-cd auroraview
-
-# 安装依赖
-pip install -e .
-cd gallery
-npm install
-
-# 构建前端
-npm run build
-
-# 运行 Gallery
-cd ..
-python gallery/main.py
+```sh
+vx git clone https://github.com/try-auroraview/auroraview-gallery.git
+cd auroraview-gallery
+vx just install
+vx just build
+vx just test-sdk
+vx uv run --no-project --python 3.11 --with-requirements requirements.txt python main.py
 ```
 
 ## Gallery 架构
@@ -110,7 +100,7 @@ Gallery 使用以下技术构建：
 - **打包**：auroraview-cli pack 系统
 
 ```
-gallery/
+auroraview-gallery/
 ├── src/                 # React 前端
 │   ├── components/      # UI 组件
 │   ├── hooks/           # 自定义 React hooks
@@ -165,10 +155,10 @@ gallery/
 
 要向 Gallery 添加新示例：
 
-1. 在 `examples/` 目录中创建示例
-2. 在 `gallery/backend/samples.py` 中添加示例元数据
-3. 使用 `python gallery/main.py` 测试
-4. 提交 pull request
+1. 在 Gallery 的 `examples/` 下添加示例，也可以设置 `AURORAVIEW_EXAMPLES_DIR` 指向本地示例目录。
+2. 检查 `backend/samples.py` 的发现规则。
+3. 在 Gallery 仓运行 `vx just test-source` 和 `vx just test-sdk`。
+4. 在负责该示例的仓库提交 PR。
 
 示例元数据格式：
 

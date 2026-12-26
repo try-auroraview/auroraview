@@ -60,8 +60,8 @@ crates/
   auroraview-cli/       CLI tools and embedded Skills
   auroraview-plugins/   Plugin system
 python/auroraview/      Python package (AuroraView base class, DCC host layer)
-packages/auroraview-sdk/  TypeScript frontend SDK
-gallery/                Gallery demo app (E2E validation baseline)
+Web SDK (independently released)  https://github.com/try-auroraview/auroraview-web-sdk
+Gallery (independent app and CI)  https://github.com/try-auroraview/auroraview-gallery
 examples/               Code examples
 docs/                   VitePress documentation
 submodules/             Git submodules (pack, protect, signals, extensions)

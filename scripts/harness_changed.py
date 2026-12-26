@@ -74,7 +74,6 @@ def classify_changes(paths: Iterable[str]) -> Dict[str, bool]:
         "python_integration": False,
         "sdk": False,
         "assets": False,
-        "gallery": False,
         "docs": False,
     }
 
@@ -97,12 +96,23 @@ def classify_changes(paths: Iterable[str]) -> Dict[str, bool]:
             flags["python_unit"] = True
         if path.startswith("python/") or path.startswith("tests/python/integration/"):
             flags["python_integration"] = True
-        if path.startswith("packages/auroraview-sdk/"):
+        if path in {
+            ".auroraview-sdk-version",
+            ".auroraview-sdk-assets.json",
+            "examples/godot_companion/panel.py",
+            "scripts/ci/check_sdk_consumer.mjs",
+            "scripts/ci/verify_sdk_release.py",
+            "scripts/ci/test_sdk_release.py",
+        } or path.startswith(
+            (
+                "crates/auroraview-core/src/assets/js/core/",
+                "crates/auroraview-core/src/assets/js/plugins/",
+                "crates/auroraview-extensions/src/assets/js/chrome_polyfill.js",
+            )
+        ):
             flags["sdk"] = True
         if path.startswith("crates/auroraview-assets/frontend/"):
             flags["assets"] = True
-        if path.startswith("gallery/"):
-            flags["gallery"] = True
 
     return flags
 
@@ -128,9 +138,7 @@ def build_command_plan(paths: Iterable[str]) -> List[str]:
     if flags["assets"]:
         commands.append("vx just assets-ci")
     if flags["sdk"]:
-        commands.append("vx just sdk-ci")
-    if flags["gallery"]:
-        commands.append("vx just gallery-verify")
+        commands.extend(("vx just test-sdk-release", "vx just check-sdk-release"))
     if flags["docs"]:
         commands.append("vx just check-repository-links")
         if any(path.startswith(("docs/", "website/", "assets/brand/")) for path in path_list):

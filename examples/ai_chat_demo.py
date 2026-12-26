@@ -27,15 +27,10 @@ from __future__ import annotations
 
 import importlib
 import os
+import subprocess
 import sys
-from pathlib import Path
 from threading import Event, Thread
 from typing import Optional
-
-# Add project root to path so demos can reuse Gallery utilities (dependency installer, etc.)
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
 
 # Check for Qt framework
 try:
@@ -67,8 +62,32 @@ except ImportError:
     print("Please run: pip install PySide6>=6.5.0")
 
 # OpenAI client (DeepSeek compatible)
-# NOTE: do NOT hard-fail at import time; we support auto-install via docstring requirements.
+# Keep the model client optional until the user enables chat.
 OpenAI = None
+OPENAI_REQUIREMENT = "openai>=1.0.0"
+
+
+def _install_openai(on_progress, cancel_event):
+    """Run the same managed installer in a checkout and an offline host."""
+    executable = os.environ.get("AURORAVIEW_VX_PATH") or "vx"
+    args = [executable, "uv", "pip", "install", "--python", sys.executable]
+    if os.environ.get("AURORAVIEW_OFFLINE") or os.environ.get("AURORAVIEW_VX_PATH"):
+        args.append("--offline")
+    args.append(OPENAI_REQUIREMENT)
+    with subprocess.Popen(
+        args,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf-8",
+        errors="replace",
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    ) as process:
+        for line in process.stdout:
+            if cancel_event.is_set():
+                process.terminate()
+                return {"success": False, "cancelled": True}
+            on_progress({"line": line.rstrip()})
+        return {"success": process.wait() == 0}
 
 
 # Chat HTML template for WebView
@@ -706,7 +725,7 @@ class AIChatWindow(QMainWindow):
             missing_deps = (
                 ", ".join(self._missing_requirements)
                 if self._missing_requirements
-                else "openai>=1.0.0"
+                else OPENAI_REQUIREMENT
             )
             if self.webview:
                 self.webview.emit(
@@ -799,20 +818,13 @@ class AIChatWindow(QMainWindow):
             QMessageBox.critical(self, "Error", f"Connection failed:\n{e}")
 
     def _refresh_dependency_status(self) -> None:
-        """Refresh missing dependency list from the demo docstring Requirements."""
+        """The Qt UI has already loaded. Only the model client is optional."""
+        global OpenAI
         try:
-            from gallery.backend.dependency_installer import (
-                get_missing_requirements,
-                parse_requirements_from_docstring,
-            )
-        except Exception as e:
-            # If gallery isn't available, just leave as-is.
-            print(f"Warning: Could not check dependencies: {e}")
-            return
-
-        docstring = __doc__ or ""
-        reqs = parse_requirements_from_docstring(docstring)
-        missing = get_missing_requirements(reqs)
+            OpenAI = importlib.import_module("openai").OpenAI
+        except (ImportError, AttributeError):
+            OpenAI = None
+        missing = [OPENAI_REQUIREMENT] if OpenAI is None else []
         self._missing_requirements = missing
 
         # Update button state based on missing requirements
@@ -829,15 +841,7 @@ class AIChatWindow(QMainWindow):
             self._update_status("All dependencies satisfied", ok=True)
 
     def _install_missing_dependencies(self):
-        """Install missing dependencies defined in the demo docstring asynchronously."""
-        try:
-            from threading import Event
-
-            from gallery.backend.dependency_installer import install_requirements
-        except Exception as exc:
-            QMessageBox.critical(self, "Error", f"Dependency installer not available: {exc}")
-            return
-
+        """Install the optional model client in this example's interpreter."""
         # Always refresh before installing
         self._refresh_dependency_status()
         if not self._missing_requirements:
@@ -865,11 +869,7 @@ class AIChatWindow(QMainWindow):
         def install_worker():
             """Run installation in background thread to avoid blocking UI."""
             try:
-                result = install_requirements(
-                    self._missing_requirements,
-                    on_progress=on_progress,
-                    cancel_event=self._install_cancel_event,
-                )
+                result = _install_openai(on_progress, self._install_cancel_event)
 
                 # Schedule UI update in main thread
                 QMetaObject.invokeMethod(

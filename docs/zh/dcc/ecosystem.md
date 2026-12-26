@@ -102,6 +102,23 @@ legacy = Companion.from_registry(inventory, "3dsmax", instance_id, registry_only
 低于 0.21。将这两个已发布版本放在单独的 0.20.x 环境。安装前请以实际包元数据
 为准，宿主和前端可以各自保留兼容的解释器与渲染器。
 
+## 让 DCC 面板和助手共用 SDK
+
+[Web SDK](https://github.com/try-auroraview/auroraview-web-sdk) 负责发布 npm 包和宿主注入脚本。
+[Gallery](https://github.com/try-auroraview/auroraview-gallery) 的示例列表和 AI 面板都从
+`@auroraview/sdk/react` 取得客户端。其他前端可从 `@auroraview/sdk` 调用 `createAuroraView()`。
+在应用的锁文件中固定同一发布版本，避免将 SDK 源码复制到宿主仓库。
+
+需要离线加载脚本的 Unity、Unreal 或 Godot 应用可打包公开的 `@auroraview/sdk/browser`。
+在 Core 仓中运行 `vx just check-sdk-release` 会生成经过校验的
+`target/web-sdk/auroraview.js`。它提供 `AuroraViewSDK.createAuroraView()`。
+注入事件脚本和浏览器客户端分工不同。前者连接宿主，后者负责请求、订阅和取消。
+等连接就绪后再调用宿主明确提供的方法，关闭面板时释放订阅。
+
+[DCC Buddy 宿主](https://github.com/dcc-mcp/dcc-assistant-host) 负责验证文档和实例身份。
+助手界面通过受限客户端读取会话。场景权限、主线程调度和窗口生命周期由宿主负责。
+不要把通用命令执行接口、会话凭据或服务端口交给页面。
+
 ## Godot
 
 安装 Godot 4 并放入 PATH，或给第一条命令传入可执行文件路径。默认测试创建临时工程，
@@ -111,7 +128,7 @@ legacy = Companion.from_registry(inventory, "3dsmax", instance_id, registry_only
 
 ```sh
 vx just test-godot
-vx just sdk-build-all
+vx just check-sdk-release
 vx just build-wheel
 vx just godot-panel PATH_TO_WHEEL PATH_TO_ARTWORK
 ```

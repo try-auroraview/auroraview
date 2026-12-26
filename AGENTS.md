@@ -27,8 +27,8 @@ Every tool command goes through `vx`; task orchestration goes through
 |---|---|
 | `crates/` | Rust crates (`auroraview-core` protocol + WebView backend abstraction, `auroraview-cli`, `auroraview-pack`, …) |
 | `python/auroraview/` | Python package — `AuroraView` base class and DCC host layer |
-| `packages/auroraview-sdk/` | TypeScript/JS front-end SDK |
-| `gallery/` | Gallery demo app, used as the E2E baseline |
+| [Web SDK](https://github.com/try-auroraview/auroraview-web-sdk) | Independent TypeScript SDK. Verify its published package with `vx just check-sdk-release`. |
+| [Gallery](https://github.com/try-auroraview/auroraview-gallery) | Independent demo, host integration tests and distribution. |
 | `examples/` | Runnable examples |
 | `tests/` | Python unit + integration tests; Rust integration tests live in `crates/<name>/tests/` |
 | `docs/` | VitePress site for humans (DCC integration, API, RFCs); `docs/zh/` is the Chinese mirror |
@@ -62,7 +62,7 @@ Every tool command goes through `vx`; task orchestration goes through
 - Use `chore:`/`docs:` for config and doc work so release-please does not cut a
   valueless version.
 - release-please also bumps `Cargo.toml` (`workspace.package.version`),
-  `pyproject.toml` and `packages/auroraview-sdk/package.json`. Never edit those
+  and `pyproject.toml`. Never edit those
   versions by hand.
 
 ## Do / Don't

@@ -17,8 +17,7 @@ CI inputs, workspace locks, unknown inputs, or an unavailable or empty diff.
 | VitePress pages, configuration, site assets, generated example sources | One site build with example generation |
 | Rust package | Cargo manifest consumers, including optional and platform dependencies. Test-only edits stay with the owning package. |
 | Python package | Python and wheel checks, including compatibility and relevant host tests |
-| Web SDK | SDK workflow, wheel validation and Gallery |
-| Gallery | Frontend, browser tests and package smoke tests |
+| Web SDK | Verify the released client, native scripts and browser bundle |
 
 Every PR runs **Commit Lint** and **PR Ready**. PR Ready checks the plan against
 the actual job results and rejects unexpected skips, failures and cancellations.
@@ -30,9 +29,7 @@ builds keep their own matrices.
 
 PRs restore Cargo downloads from main. Build directories and virtual environments
 stay on the runner. DCC tests reuse the Linux wheel from the same PR run.
-Only the main Pages deployment needs a site artifact. Release checks the source
-tree, required artifact set and SDK job results before reuse and builds missing
-outputs independently.
+Only the main Pages deployment needs a site artifact. Release reuses wheels only for an identical Git tree with a complete set of artifacts. It checks the Web SDK independently.
 
 ## Release Workflow
 
@@ -41,7 +38,7 @@ The release process is handled by `.github/workflows/release.yml`, which manages
 1. **Version Management**: Uses `release-please` to automate version bumps and changelog generation
 2. **Wheel Building**: Builds platform-specific wheels for all supported platforms
 3. **Package Publishing**: Publishes Python wheels to PyPI and verifies the independent Web SDK release
-4. **GitHub Releases**: Creates release assets including CLI binaries and Gallery executables
+4. **GitHub Releases**: Uploads CLI binaries, wheels, source and the WebView2 runtime
 
 release-please updates workspace package versions in `Cargo.lock` together with
 `Cargo.toml` and `pyproject.toml`. Independently versioned contract and workspace-hack
@@ -54,14 +51,14 @@ crates keep their own versions. Strict Cargo checks remain enabled for release P
 | Windows | x64 (amd64) | ✅ Yes | ✅ Yes | ✅ Yes |
 | macOS | universal2 (x64+ARM64) | ✅ Yes | ✅ Yes | ✅ Yes |
 | Linux | x86_64 | ✅ Yes | ❌ No | ✅ Yes |
-| Windows | ARM64 | ❌ No | ❌ No | CLI/Gallery only |
-| Linux | ARM64 | ❌ No | ❌ No | CLI/Gallery only |
+| Windows | ARM64 | ❌ No | ❌ No | Build from source |
+| Linux | ARM64 | ❌ No | ❌ No | Build from source |
 
 **Why no ARM64 Python wheels?**
 
 - **Linux ARM64**: `wry` depends on `webkit2gtk` which requires native ARM64 system libraries (`libwebkit2gtk-4.1-dev`). Cross-compiling from x86_64 requires a complete ARM64 sysroot with these libraries, which is extremely complex and unreliable. `pkg-config` cannot resolve ARM64 library paths without a properly configured cross-compilation sysroot.
 - **Windows ARM64**: `maturin` requires a Python interpreter matching the target architecture to determine correct wheel filenames and ABI tags. GitHub Actions runners only provide x86_64 Python interpreters.
-- **Workaround**: ARM64 users can build from source (`pip install .` with Rust toolchain), or use the CLI/Gallery ARM64 binaries which are pure Rust builds without Python dependency.
+- **Workaround**: ARM64 users can build from source (`pip install .` with Rust toolchain).
 
 Note: Linux x86_64 wheels are not uploaded to PyPI because they require system libraries (webkit2gtk) and use non-standard platform tags. Linux users should install from GitHub Releases or build from source.
 
@@ -73,17 +70,16 @@ specified in RFC 0020. Its npm trusted publisher belongs to that repository's
 `release.yml` workflow and `npm` environment. SDK and Core versions are independent;
 Core's release-please configuration does not update the SDK package version.
 
-Core pins the SDK version in `.auroraview-sdk-version` and the independent commit,
-npm SHA-512 and GitHub archive SHA-256 in `.auroraview-sdk-assets.json`. Update
-both files together with the compatibility source and the exact published
-dependency in `gallery/package.json`. Gallery builds from its registry lock
-without a local SDK build or an SDK artifact download. Before uploading Core
-release assets, `verify-sdk-release.yml`
-runs `vx just check-sdk-release`. It uses `gh` to download the injection archive,
-compares all eight scripts with the Rust inputs, installs the public npm package
-with lifecycle scripts disabled and verifies npm signatures and provenance.
-The isolated Node consumer exercises ESM/CJS, signals and the browser bundle.
-The check leaves the in-tree build and embedded scripts unchanged.
+Core records the version in `.auroraview-sdk-version`. The companion
+`.auroraview-sdk-assets.json` holds the publisher commit, npm SHA-512,
+injection archive SHA-256 and browser SHA-256. Update both files and all
+eight checked-in Rust inputs together. Normal Core builds use those scripts directly.
+PR and release workflows run `vx just check-sdk-release` before accepting a pin.
+The check downloads the injection archive with `gh`, compares every script,
+disables npm install scripts and checks signatures and build provenance.
+It exercises the installed ESM, CommonJS and browser clients with both the npm
+and Rust event bridges, then stages `target/web-sdk/auroraview.js` for
+offline clients such as the Godot companion.
 
 For an offline replay, cache the tools and download both archives into the same
 directory. Substitute the pinned version for `VERSION` and an existing directory
@@ -96,16 +92,16 @@ vx --cache-mode offline just check-sdk-artifacts DIR
 ```
 
 Offline mode checks the pinned digests and runs the same consumer without
-rechecking npm signatures. After `vx just sdk-build-all`, append `--compare-dist`
-to compare every local SDK output with the installed release byte for byte.
-Node VM checks do not establish native CEF compatibility.
+rechecking npm signatures. Append `--compare-dist PATH_TO_SDK_DIST` to compare
+an independent Web SDK build with every installed dist file. A Node VM check
+does not establish native CEF rendering support.
 
-### macOS Intel Gallery
+### Gallery
 
-Gallery uses `macos-15-intel` for the x64 executable. Some Python dependencies,
-including cryptography 49+, no longer publish Intel macOS wheels. The native
-runner builds these extensions against architecture-checked OpenSSL static
-libraries so the resulting bundle does not depend on the runner's Homebrew installation.
+[Gallery](https://github.com/try-auroraview/auroraview-gallery) owns the demo,
+AI panel, service tests and standalone packages. It pins the npm dependency
+and integrity in its own lockfile. Test both repositories against the same release
+when updating the Web SDK.
 
 ### PyPI Publishing
 
@@ -158,4 +154,4 @@ ARM64 Python wheel builds have been removed from CI due to fundamental cross-com
 - **Linux ARM64**: `wry`/`webkit2gtk` cannot be cross-compiled without a complete ARM64 sysroot. The `pkg-config` tool fails with "not been configured to support cross-compilation" because ARM64 development libraries are not available on x86_64 runners.
 - **Windows ARM64**: `maturin` cannot find a matching Python interpreter. Error: "Need a Python interpreter to compile for Windows without PyO3's generate-import-lib feature". Even with `generate-import-lib`, maturin still needs an interpreter for wheel packaging metadata.
 
-CLI and Gallery ARM64 binaries (pure Rust, no Python) are still built via cross-compilation and available in GitHub Releases.
+The ARM64 CLI targets Apple Silicon. Check the assets attached to the selected release.

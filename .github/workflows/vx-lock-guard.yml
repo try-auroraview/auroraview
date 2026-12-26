@@ -76,7 +76,7 @@ jobs:
         # release feed, so `vx lock` happily pinned 3.11.16 (20260924) while
         # `vx install python@3.11.16` failed on the release runners with
         # "No version found for python matching '3.11.16'", taking the 0.5.11
-        # gallery and macOS arm64 CLI jobs down. Install the locked patch here
+        # macOS arm64 CLI job down. Install the locked patch here
         # so that drift fails a pull request instead of a release.
         run: |
           set -euo pipefail

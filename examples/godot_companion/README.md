@@ -8,7 +8,9 @@ process serves the local metadata. Closing the inspector ends the test.
 For the optional native or Python window, follow the
 [local build instructions](../../docs/dcc/ecosystem.md#godot). Use the exact
 [Artwork revision](https://github.com/dcc-mcp/artwork/tree/29a830a3b32e3745afbcadd706adbb9e85d6ba18)
-and a fresh local SDK build. The asset checks in `panel.py` keep the brand
+and run `vx just check-sdk-release` to stage the verified browser export.
+For offline builds, use `vx just check-sdk-artifacts <archive-directory>` with
+both release archives. The asset checks in `panel.py` keep the brand
 mark, shared theme tokens, Godot profile and SDK browser script together.
 No artwork or fonts are redistributed by this example.
 

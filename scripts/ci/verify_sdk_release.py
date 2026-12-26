@@ -21,7 +21,9 @@ REPOSITORY = "git+" + URL + ".git"
 REGISTRY = "https://registry.npmjs.org/"
 NODE_VERSION = "24.22.3"
 PROVENANCE = "https://slsa.dev/provenance/v1"
-SDK = ROOT / "packages/auroraview-sdk"
+CONSUMER = Path(__file__).with_name("check_sdk_consumer.mjs")
+BROWSER = Path("dist/auroraview.js")
+EXPORTS = {".", "./react", "./vue", "./browser", "./inject/event-bridge"}
 CORE = Path("crates/auroraview-core/src/assets/js")
 ASSETS = {
     "core/bridge_stub.js": CORE / "core/bridge_stub.js",
@@ -60,14 +62,14 @@ def verify_assets(data, expected_sha256, root=ROOT):
 
 
 def compare_dist(local, installed):
-    """Optionally compare a fresh Core SDK build, including typings and maps."""
+    """Optionally compare the independent SDK build, including typings and maps."""
 
     def files(directory):
         return {path.relative_to(directory) for path in directory.rglob("*") if path.is_file()}
 
     expected = files(installed)
     if not expected or not local.is_dir():
-        raise ValueError("Missing SDK dist directory. Run vx just sdk-build-all first.")
+        raise ValueError("Missing SDK dist directory for comparison.")
     actual = files(local)
     differences = expected ^ actual
     for name in expected & actual:
@@ -85,14 +87,43 @@ def validate(metadata, version):
     repository = metadata.get("repository", {})
     if not isinstance(repository, dict) or repository.get("url") != REPOSITORY:
         raise ValueError("Web SDK must be published from auroraview-web-sdk")
+    exports = metadata.get("exports", {})
+    if not isinstance(exports, dict) or not EXPORTS.issubset(exports):
+        raise ValueError("Missing required Web SDK exports")
+    for entry in (".", "./react", "./vue"):
+        conditions = exports[entry]
+        if not isinstance(conditions, dict) or not {"types", "import", "require"}.issubset(
+            conditions
+        ):
+            raise ValueError(f"Missing Web SDK type or module export for {entry}")
+    if exports["./browser"] != "./" + BROWSER.as_posix():
+        raise ValueError("Unexpected browser SDK export")
+    if exports["./inject/event-bridge"] != "./dist/inject/event_bridge.js":
+        raise ValueError("Unexpected event bridge export")
 
 
-def validate_consumers(version, package, gallery):
-    """Keep the compatibility build and the independent Gallery install aligned."""
-    if package.get("name") != PACKAGE or package.get("version") != version:
-        raise ValueError("Core SDK source differs from the pinned Web SDK version")
-    if gallery.get("dependencies", {}).get(PACKAGE) != version:
-        raise ValueError("Gallery must use the exact published Web SDK version")
+def verify_install(root, installed, pin, offline):
+    """Check the exact npm archive and browser input before executing any JS."""
+    if not offline:
+        lock = json.loads((root / "package-lock.json").read_text(encoding="utf-8"))
+        dependency = lock["packages"]["node_modules/" + PACKAGE]
+        expected = "sha512-" + base64.b64encode(bytes.fromhex(pin["npm_sha512"])).decode()
+        if dependency.get("integrity") != expected:
+            raise ValueError("Installed SDK does not match the pinned npm archive")
+    browser = (installed / BROWSER).read_bytes()
+    if hashlib.sha256(browser).hexdigest() != pin["browser_sha256"]:
+        raise ValueError("Web SDK browser SHA-256 mismatch")
+    return browser
+
+
+def stage_browser(browser, output):
+    """Write only the verified browser export, atomically and after all checks."""
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as staging:
+        temporary = Path(staging) / output.name
+        temporary.write_bytes(browser)
+        temporary.replace(output)
+    print(f"Verified browser SDK ready at {output}")
 
 
 def validate_audit(report, version, pin):
@@ -180,7 +211,7 @@ def install(root, dependency, npm, environment, offline):
     )
 
 
-def consume(root, version, pin, offline, check_dist=False):
+def consume(root, version, pin, offline, compare=None, browser_out=None):
     dependency = prepare(root, version, pin, offline)
     environment = os.environ.copy()
     for key in ("NODE_AUTH_TOKEN", "NPM_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "NODE_PATH"):
@@ -207,20 +238,23 @@ def consume(root, version, pin, offline, check_dist=False):
     installed = root / "node_modules" / PACKAGE
     metadata = json.loads((installed / "package.json").read_text(encoding="utf-8"))
     validate(metadata, version)
-    expected = json.loads((SDK / "package.json").read_text(encoding="utf-8"))
-    if metadata.get("exports") != expected["exports"]:
-        raise ValueError("Published Web SDK exports differ from Core")
-    if check_dist:
-        compare_dist(SDK / "dist", installed / "dist")
-    # Use the same isolated consumer as the in-tree npm package checks.
-    shutil.copyfile(SDK / "scripts/check_package.mjs", root / "consumer.mjs")
-    subprocess.run(
-        vx + ["node@" + NODE_VERSION, "consumer.mjs", "--consumer"],
-        cwd=root,
-        env=environment,
-        check=True,
-        timeout=60,
-    )
+    browser = verify_install(root, installed, pin, offline is not None)
+    if compare is not None:
+        compare_dist(compare, installed / "dist")
+    shutil.copyfile(CONSUMER, root / "consumer.mjs")
+    # The Rust injection artifact has an extra wrapper. Exercise both forms
+    # with the same installed client in fresh processes to isolate singletons.
+    shutil.copyfile(ROOT / ASSETS["core/event_bridge.js"], root / "core-bridge.js")
+    for bridge in ("npm", "core"):
+        subprocess.run(
+            vx + ["node@" + NODE_VERSION, "consumer.mjs", bridge],
+            cwd=root,
+            env=environment,
+            check=True,
+            timeout=60,
+        )
+    if browser_out is not None:
+        stage_browser(browser, browser_out)
     print(f"Verified {PACKAGE}@{version} from {REPOSITORY}")
 
 
@@ -228,20 +262,18 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", type=Path, help="directory with both pinned release archives")
     parser.add_argument(
-        "--compare-dist", action="store_true", help="also compare a local SDK build"
+        "--compare-dist", type=Path, help="dist directory from the independent Web SDK checkout"
+    )
+    parser.add_argument(
+        "--browser-out", type=Path, help="stage the verified browser export for offline clients"
     )
     args = parser.parse_args()
     version = (ROOT / ".auroraview-sdk-version").read_text(encoding="utf-8").strip()
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?", version):
         raise ValueError("Invalid pinned Web SDK version")
     pin = json.loads((ROOT / ".auroraview-sdk-assets.json").read_text(encoding="utf-8"))
-    validate_consumers(
-        version,
-        json.loads((SDK / "package.json").read_text(encoding="utf-8")),
-        json.loads((ROOT / "gallery/package.json").read_text(encoding="utf-8")),
-    )
     with tempfile.TemporaryDirectory(prefix="auroraview-sdk-release-") as temporary:
-        consume(Path(temporary), version, pin, args.offline, args.compare_dist)
+        consume(Path(temporary), version, pin, args.offline, args.compare_dist, args.browser_out)
 
 
 if __name__ == "__main__":
