@@ -109,6 +109,14 @@ test-port-allocation:
 run-client *ARGS:
     vx cargo run --locked -p auroraview-core --features client-example --example client -- {{ARGS}}
 
+# Native window for readers that run in a separate application process.
+build-companion:
+    vx cargo build --locked --release -p auroraview-core --features client-example --example client
+
+test-companion:
+    vx cargo test --locked --release -p auroraview-core --features client-example --test companion_protocol --test client_tests --test client_assets_tests
+    vx cargo clippy --locked --release -p auroraview-core --features client-example --example client --test companion_protocol -- -D warnings
+
 # Check canonical repository links without building or installing dependencies.
 check-repository-links:
     vx python scripts/check_repository_links.py
@@ -128,6 +136,22 @@ test-dcc-mcp:
 # Plan hosted jobs using only the Git checkout and Python's standard library.
 ci-route:
     vx python -m scripts.ci.route_changes
+
+# Read-only, opt-in comparison with the current DCC Buddy catalog and public repos.
+audit-host-routes *options:
+    vx uv run --no-project --python 3.11 --with pyyaml --with packaging scripts/ci/audit_host_routes.py {{options}}
+
+# Start a temporary headless editor with a private copy of the official Godot plugin.
+test-godot godot="godot":
+    vx uv run --no-project --python 3.11 --with dcc-mcp-core==0.22.7 --with dcc-mcp-godot==0.16.1 scripts/check_godot_companion.py --godot "{{godot}}"
+
+# Requires a local Core wheel, built Web SDK and the pinned Artwork checkout.
+godot-panel wheel artwork godot="godot" *options:
+    vx uv run --no-project --python 3.11 --with "{{wheel}}" --with dcc-mcp-core==0.22.7 --with dcc-mcp-godot==0.16.1 scripts/check_godot_companion.py --godot "{{godot}}" --artwork "{{artwork}}" {{options}}
+
+# Test the optional integration against a specific installed Core series.
+test-host-routes core="0.22.7":
+    vx uv run --no-project --python 3.11 --with pytest --with pytest-timeout --with pytest-asyncio --with "dcc-mcp-core=={{core}}" -m pytest --noconftest -o addopts="" -o pythonpath=python -o "python_files=test_host_discovery.py test_ecosystem.py test_host_packages.py test_dcc_mcp_*.py" -q -rs --tb=short tests/python/unit tests/python/integration
 
 # Exercise a real diff and validate job selection without building the workspace.
 test-ci-routing:
