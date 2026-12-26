@@ -27,6 +27,8 @@ from __future__ import annotations
 import os
 from typing import Dict, Optional, Tuple
 
+from ..adapter.ecosystem import routes
+
 #: Environment variable -> DCC-MCP style host name.
 #:
 #: Order matters: the first match wins. This list intentionally mirrors
@@ -50,6 +52,12 @@ HOST_DCC_ENV_VAR = "AURORAVIEW_HOST_DCC"
 UNKNOWN_HOST = "unknown"
 
 
+def canonical_host(name: str) -> str:
+    """Use the DCC Buddy ID for known aliases and preserve custom providers."""
+    matches = routes(name)
+    return matches[0].id if matches else name
+
+
 def detect_host_dcc(env: Optional[Dict[str, str]] = None) -> Optional[str]:
     """Return the DCC-MCP style name of the embedding DCC, or ``None``.
 
@@ -71,7 +79,7 @@ def detect_host_dcc(env: Optional[Dict[str, str]] = None) -> Optional[str]:
         override = override.strip()
         if not override:
             return None
-        return override.lower()
+        return canonical_host(override.lower())
 
     for var, name in _HOST_ENV_VARS:
         if source.get(var):

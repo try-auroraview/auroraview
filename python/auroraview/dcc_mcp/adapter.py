@@ -32,7 +32,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 from ._compat import require_core as _require_core
-from .host_detect import detect_host_dcc
+from .host_detect import canonical_host, detect_host_dcc
 
 logger = logging.getLogger(__name__)
 
@@ -228,7 +228,7 @@ class AuroraViewAdapter:
         # Auto-detect the embedding DCC when the caller did not name one, so
         # `host_dcc` actually lands instead of silently disappearing. An
         # explicit argument (including an explicit None) is respected.
-        self._host_dcc = host_dcc if host_dcc is not None else detect_host_dcc()
+        self._host_dcc = canonical_host(host_dcc) if host_dcc is not None else detect_host_dcc()
         self._cdp_port = cdp_port or 0
         self._audit: List[Dict[str, Any]] = []
 

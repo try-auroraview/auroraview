@@ -309,8 +309,8 @@ def test_failed_start_cleanup_retains_the_adapter_until_stop_retry(monkeypatch, 
     def fail_cleanup_once():
         attempts.append(True)
         if len(attempts) == 1:
-            # Core already ran the quit hook, which releases the adapter,
-            # before it reaches transport cleanup. The wrapper must restore it.
+            # Different Core versions run the quit hook on either side of
+            # transport cleanup. The adapter must remain owned on failure.
             raise RuntimeError("transport cleanup failed")
         return shutdown_handle()
 
@@ -326,12 +326,16 @@ def test_failed_start_cleanup_retains_the_adapter_until_stop_retry(monkeypatch, 
         assert server.is_running
         assert server._adapter is adapter
         assert adapter in adapter_registry.adapters()
+        with pytest.raises(RuntimeError, match="Retry stop"):
+            server.start()
+        assert len(attempts) == 1
         del adapter
         gc.collect()
         assert adapter_ref() is not None
         server.stop()
         assert len(attempts) == 2
         assert not server.is_running
+        assert not any(row.get("dcc_type") == "auroraview" for row in _read_services(registry_dir))
         assert server._adapter is None
         assert adapter_ref() not in adapter_registry.adapters()
         gc.collect()

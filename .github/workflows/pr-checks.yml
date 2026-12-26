@@ -372,18 +372,13 @@ jobs:
           # Install test dependencies (pytest + PyYAML for YAML guards; no Qt 3.7)
           pip install pytest pytest-cov pytest-timeout pyyaml
 
-          # Install the built wheel
+          # Exercise the optional integration declared by the built wheel.
           wheels=(dist/*.whl)
           [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]] || exit 1
           wheel_file="${wheels[0]}"
           echo "Installing wheel: $wheel_file"
-          pip install "$wheel_file"
-
-          # Install the optional dcc-mcp extra so the DCC-MCP integration tests
-          # actually execute on 3.7 instead of silently skipping. Without this
-          # the py37 gate is vacuous for that code path.
           echo "Installing dcc-mcp-core for the auroraview[dcc-mcp] extra"
-          pip install "dcc-mcp-core>=0.20.25,<0.21"
+          pip install "${wheel_file}[dcc-mcp]"
           python -c "import dcc_mcp_core, sys; print('dcc_mcp_core', dcc_mcp_core.__version__ if hasattr(dcc_mcp_core,'__version__') else 'ok', 'on', sys.version)"
 
           # Run unit tests (skip Qt tests as PySide6 doesn't support Python 3.7)
@@ -403,6 +398,7 @@ jobs:
           CI: 'true'
         run: |
           pytest tests/python/integration/test_dcc_mcp_registration.py \
+            tests/python/integration/test_dcc_mcp_service_context.py \
             tests/python/integration/test_dcc_mcp_coexistence.py \
             tests/python/integration/test_dcc_mcp_skill_isolation.py \
             tests/python/integration/test_dcc_mcp_tool_invocation.py \
