@@ -26,12 +26,48 @@ class SdkReleaseTests(unittest.TestCase):
             "name": release.PACKAGE,
             "version": "1.2.3",
             "repository": {"url": release.REPOSITORY},
+            "exports": {
+                **{
+                    path: {
+                        "types": f"./dist/{name}.d.ts",
+                        "import": f"./dist/{name}.js",
+                        "require": f"./dist/{name}.cjs",
+                    }
+                    for path, name in ((".", "index"), ("./react", "react"), ("./vue", "vue"))
+                },
+                "./browser": "./dist/auroraview.js",
+                "./inject/event-bridge": "./dist/inject/event_bridge.js",
+            },
         }
         metadata.update(changes)
         return metadata
 
     def test_independent_sdk_release_is_accepted(self):
         release.validate(self.package(), "1.2.3")
+
+    def test_required_public_exports(self):
+        for key in release.EXPORTS:
+            metadata = self.package()
+            del metadata["exports"][key]
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "exports"):
+                release.validate(metadata, "1.2.3")
+
+    def test_script_exports_must_point_to_the_verified_files(self):
+        for key in ("./browser", "./inject/event-bridge"):
+            metadata = self.package()
+            metadata["exports"][key] = "./dist/unverified.js"
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "export"):
+                release.validate(metadata, "1.2.3")
+
+    def test_frontend_entries_keep_typings_and_both_module_formats(self):
+        for entry in (".", "./react", "./vue"):
+            for kind in ("types", "import", "require"):
+                metadata = self.package()
+                del metadata["exports"][entry][kind]
+                with self.subTest(entry=entry, kind=kind), self.assertRaisesRegex(
+                    ValueError, "type or module export"
+                ):
+                    release.validate(metadata, "1.2.3")
 
     def test_wrong_package_or_release_is_rejected(self):
         for metadata in (self.package(name="another-package"), self.package(version="1.2.4")):
@@ -184,12 +220,41 @@ class SdkAssetTests(unittest.TestCase):
                 release.consume(self.root, "1.2.3", pin, self.root)
             run.assert_not_called()
 
+    def test_staged_browser_contains_only_the_verified_script(self):
+        target = self.root / "target/web-sdk/auroraview.js"
+        release.stage_browser(b"old", target)
+        release.stage_browser(b"browser", target)
+        self.assertEqual(target.read_bytes(), b"browser")
+        self.assertEqual(list(target.parent.iterdir()), [target])
+
+    def test_npm_install_requires_exact_archive_and_browser(self):
+        installed = self.root / "node_modules/@auroraview/sdk"
+        browser = installed / release.BROWSER
+        browser.parent.mkdir(parents=True)
+        browser.write_bytes(b"tampered")
+        pin = {"npm_sha512": "a" * 128, "browser_sha256": hashlib.sha256(b"js").hexdigest()}
+        dependency = {"integrity": "sha512-unexpected"}
+        lock = {"packages": {"node_modules/@auroraview/sdk": dependency}}
+        lockfile = self.root / "package-lock.json"
+        lockfile.write_text(json.dumps(lock))
+        with self.assertRaisesRegex(ValueError, "npm archive"):
+            release.verify_install(self.root, installed, pin, False)
+        dependency["integrity"] = (
+            "sha512-" + base64.b64encode(bytes.fromhex(pin["npm_sha512"])).decode()
+        )
+        lockfile.write_text(json.dumps(lock))
+        for offline in (False, True):
+            with self.subTest(offline=offline), self.assertRaisesRegex(
+                ValueError, "browser SHA-256"
+            ):
+                release.verify_install(self.root, installed, pin, offline)
+
     def test_dist_requires_identical_file_sets_and_contents(self):
         local = self.root / "local"
         installed = self.root / "installed"
         installed.mkdir()
         (installed / "index.cjs").write_bytes(b"client")
-        with self.assertRaisesRegex(ValueError, "sdk-build-all"):
+        with self.assertRaisesRegex(ValueError, "Missing SDK dist"):
             release.compare_dist(local, installed)
         local.mkdir()
         with self.assertRaisesRegex(ValueError, "index.cjs"):
