@@ -146,16 +146,16 @@ gallery-ci-stage-wheel wheel_dir:
 
 # Core consumes a signed SDK release owned by the independent Web SDK repository.
 test-sdk-release:
-    vx uvx ruff check scripts/ci/verify_sdk_release.py scripts/ci/test_sdk_release.py
-    vx uvx ruff format --check scripts/ci/verify_sdk_release.py scripts/ci/test_sdk_release.py
+    vx uvx ruff check scripts/ci/check_sdk_source_version.py scripts/ci/verify_sdk_release.py scripts/ci/test_sdk_release.py
+    vx uvx ruff format --check scripts/ci/check_sdk_source_version.py scripts/ci/verify_sdk_release.py scripts/ci/test_sdk_release.py
     vx uv run --no-project --python 3.11 -m unittest discover -s scripts/ci -p test_sdk_release.py -v
 
 check-sdk-release:
-    vx uv run --no-project --python 3.11 scripts/ci/verify_sdk_release.py
+    vx uv run --no-project --python 3.11 scripts/ci/verify_sdk_release.py --browser-out target/web-sdk/auroraview.js
 
 # Check previously downloaded GitHub and npm archives without registry access.
 check-sdk-artifacts directory *flags:
-    vx --cache-mode offline uv run --offline --no-project --python 3.11 scripts/ci/verify_sdk_release.py --offline {{quote(directory)}} {{flags}}
+    vx --cache-mode offline uv run --offline --no-project --python 3.11 scripts/ci/verify_sdk_release.py --browser-out target/web-sdk/auroraview.js --offline {{quote(directory)}} {{flags}}
 
 # Check workflow scripts and a small real build; requires cargo-mutants and nextest.
 test-mutation-workflow:
@@ -258,12 +258,12 @@ install:
 
 # Build the extension module
 [unix]
-build: assets-build sdk-build-assets
+build: assets-build
     @echo "Building extension module..."
     vx uv run maturin develop --features "ext-module,python-bindings,abi3-py38,win-webview2"
 
 [windows]
-build: assets-build sdk-build-assets
+build: assets-build
     @echo "Building extension module with MSVC..."
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; Write-Host "Using Rust target: $env:CARGO_BUILD_TARGET"; vx rustc -vV
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; vx cargo -vV
@@ -271,12 +271,12 @@ build: assets-build sdk-build-assets
 
 # Build with release optimizations
 [unix]
-build-release: assets-build sdk-build-assets
+build-release: assets-build
     @echo "Building release version..."
     vx uv run maturin develop --release --features "ext-module,python-bindings,abi3-py38,win-webview2"
 
 [windows]
-build-release: assets-build sdk-build-assets
+build-release: assets-build
     @echo "Building release version with MSVC..."
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; Write-Host "Using Rust target: $env:CARGO_BUILD_TARGET"; vx rustc -vV
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; vx cargo -vV
@@ -284,13 +284,13 @@ build-release: assets-build sdk-build-assets
 
 # Build Python library (PyO3 bindings)
 [unix]
-rebuild-pylib: assets-build sdk-build-assets
+rebuild-pylib: assets-build
     @echo "Building Python library with maturin..."
     vx uv run maturin develop --release --features "ext-module,python-bindings,abi3-py38,win-webview2"
     @echo "[OK] Python library rebuilt and installed successfully!"
 
 [windows]
-rebuild-pylib: assets-build sdk-build-assets
+rebuild-pylib: assets-build
     @echo "Building Python library with maturin (MSVC)..."
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; Write-Host "Using Rust target: $env:CARGO_BUILD_TARGET"; vx rustc -vV
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; vx cargo -vV
@@ -299,13 +299,13 @@ rebuild-pylib: assets-build sdk-build-assets
 
 # Build Python library with verbose output
 [unix]
-rebuild-pylib-verbose: assets-build sdk-build-assets
+rebuild-pylib-verbose: assets-build
     @echo "Building Python library with maturin (verbose)..."
     vx uv run maturin develop --release --features "ext-module,python-bindings,abi3-py38,win-webview2" --verbose
     @echo "[OK] Python library rebuilt and installed successfully!"
 
 [windows]
-rebuild-pylib-verbose: assets-build sdk-build-assets
+rebuild-pylib-verbose: assets-build
     @echo "Building Python library with maturin (verbose, MSVC)..."
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; Write-Host "Using Rust target: $env:CARGO_BUILD_TARGET"; vx rustc -vV
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; vx cargo -vV
@@ -320,7 +320,7 @@ build-cli:
 
 # Build all workspace crates (including SDK assets)
 [unix]
-build-all: assets-build sdk-build-all
+build-all: assets-build
     @echo "Building all workspace crates..."
     vx cargo build -p auroraview-core
     vx cargo build -p auroraview-pack
@@ -329,7 +329,7 @@ build-all: assets-build sdk-build-all
     @echo "[OK] All crates built successfully!"
 
 [windows]
-build-all: assets-build sdk-build-all
+build-all: assets-build
     @echo "Building all workspace crates with MSVC..."
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; Write-Host "Using Rust target: $env:CARGO_BUILD_TARGET"; vx rustc -vV
     $env:CARGO_BUILD_TARGET = "{{windows_rust_target}}"; vx cargo build -p auroraview-core
@@ -810,8 +810,8 @@ ci-install:
 ci-assets-build: assets-build
     @echo "[OK] CI frontend assets prepared!"
 
-ci-sdk-assets: sdk-build-assets
-    @echo "[OK] CI SDK assets prepared!"
+ci-sdk-assets: check-sdk-release
+    @echo "[OK] CI SDK assets verified from the pinned release!"
 
 # CI build command - consistent across all platforms
 # Uses ext-module for proper Python extension module compilation
@@ -1425,18 +1425,21 @@ sdk-build: sdk-install
 # Build SDK assets (inject scripts for Rust)
 [unix]
 sdk-build-assets: sdk-install
+    vx python scripts/ci/check_sdk_source_version.py
     @echo "Building SDK assets (inject scripts)..."
     cd packages/auroraview-sdk; vx bun run build:assets
     @echo "[OK] Assets built in crates/auroraview-core/src/assets/js/"
 
 [windows]
 sdk-build-assets: sdk-install
+    vx python scripts/ci/check_sdk_source_version.py
     @echo "Building SDK assets (inject scripts)..."
     cd packages/auroraview-sdk; vx bun run build:assets
     @echo "[OK] Assets built in crates/auroraview-core/src/assets/js/"
 
 # Build SDK all (npm package + assets)
 sdk-build-all: sdk-install
+    vx python scripts/ci/check_sdk_source_version.py
     @echo "Building SDK (all)..."
     cd packages/auroraview-sdk; vx bun run build:all
     @echo "[OK] SDK and assets built!"
@@ -2442,12 +2445,12 @@ test-qt-owner QT_PACKAGE="PySide6":
 # ===== Opt-in hosted GTK prototype recipes =====
 
 [linux]
-build-hosted-gtk: assets-build sdk-build-assets
+build-hosted-gtk: assets-build
     vx uv run maturin build --features "ext-module,python-bindings,abi3-py38,experimental-hosted-gtk" --out dist/hosted-gtk
 
 # CI preparation is separate from the deadlock-sensitive execution deadline.
 [linux]
-compile-hosted-gtk-source: assets-build sdk-build-assets
+compile-hosted-gtk-source: assets-build
     vx rustup run 1.95.0 cargo test --no-run --test hosted_gtk_queue --test hosted_gtk_callbacks --test hosted_gtk_pump --features "experimental-hosted-gtk,test-helpers"
 
 # Run before selecting the development compiler so formatting stays on the MSRV.
