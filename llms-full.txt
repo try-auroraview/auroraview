@@ -51,8 +51,8 @@ crates/
   auroraview-cli/       CLI tools and embedded Skills
   auroraview-plugins/   Plugin system
 python/auroraview/      Python package (AuroraView base class, DCC host layer)
-packages/auroraview-sdk/  TypeScript frontend SDK
-gallery/                Gallery demo app (E2E validation baseline)
+Web SDK (independently released)  https://github.com/try-auroraview/auroraview-web-sdk
+Gallery (independent app and CI)  https://github.com/try-auroraview/auroraview-gallery
 examples/               Code examples
 docs/                   VitePress documentation
 submodules/             Git submodules (pack, protect, signals, extensions)
@@ -601,13 +601,15 @@ Performance targets: first visible < 300ms, FPS >= 60, idle CPU <= 5%, memory in
 
 ```bash
 vx just e2e-install        # Install toolchain
+vx just e2e-proofshot      # Quick validation
+vx just e2e-iterate        # Self-improvement loop
 vx just e2e-pr             # Upload evidence to PR
 vx just e2e-snapshot       # Manual exploration
 ```
 
 Self-improvement loop:
-1. Start the application under test with CDP enabled on port 9222
-2. Attach: `vx just e2e-snapshot`
+1. Build the [standalone Gallery](https://github.com/try-auroraview/auroraview-gallery) with `vx just build` and `vx just pack` in its checkout.
+2. Start: `vx just e2e-start`
 3. Verify: `vx just e2e-snapshot` / `vx just e2e-screenshot`
 4. Analyze: Review screenshots, console errors, SUMMARY.md
 5. Fix: Modify code based on findings

@@ -104,7 +104,7 @@ def main() -> None:
     write_png(ARCH_DARK_SVG, EXPORTS_DIR / "auroraview-architecture-dark.png", 1680, 1140)
     write_png(ARCH_LIGHT_SVG, EXPORTS_DIR / "auroraview-architecture-light.png", 1680, 1140)
 
-    # 6. Sync runtime, and docs icon targets across the repository
+    # 6. Sync runtime and documentation icons across the repository
     print("Syncing assets across repository...")
     sync_pairs = [
         # assets/icons/ (used by Rust crates, packager, CLI, tray)

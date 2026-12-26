@@ -135,9 +135,6 @@ jobs:
       artifacts-available: ${{ steps.check.outputs.available }}
       pr-run-id: ${{ steps.check.outputs.run_id }}
       source-sha: ${{ steps.check.outputs.source_sha }}
-      sdk-available: ${{ steps.check.outputs.sdk_available }}
-      sdk-run-id: ${{ steps.check.outputs.sdk_run_id }}
-      sdk-source-sha: ${{ steps.check.outputs.sdk_source_sha }}
     steps:
       - uses: actions/checkout@v7
 
@@ -165,19 +162,10 @@ jobs:
             }
 
             core.setOutput('available', 'false');
-            core.setOutput('sdk_available', 'false');
-            let wheelsAvailable = false;
-            let sdkAvailable = false;
             const wheelNames = [
               'wheels-linux-x86_64', 'wheels-windows-x64', 'wheels-macos-universal2-apple-darwin',
               'wheels-linux-x86_64-py37', 'wheels-windows-x64-py37',
             ];
-            const sdkJobs = [
-              'SDK CI / Type Check', 'SDK CI / Unit Tests (Node 20)', 'SDK CI / Unit Tests (Node 22)',
-              'SDK CI / Coverage Report', 'SDK CI / Build Package', 'SDK CI / Build Assets',
-              'SDK CI / E2E Tests', 'SDK CI / SDK Ready',
-            ];
-
             for (const candidate of candidates) {
               const { data: runs } = await github.rest.actions.listWorkflowRuns({
                 ...context.repo, workflow_id: 'pr-checks.yml', status: 'success',
@@ -191,27 +179,15 @@ jobs:
                   ...context.repo, run_id: run.id, per_page: 100,
                 });
                 const hasArtifact = (name) => artifacts.some(a => a.name === name && a.expired === false && a.size_in_bytes > 0);
-                if (!wheelsAvailable && wheelNames.every(hasArtifact)) {
-                  wheelsAvailable = true;
+                if (wheelNames.every(hasArtifact)) {
                   core.setOutput('available', 'true');
                   core.setOutput('run_id', String(run.id));
                   core.setOutput('source_sha', candidate.sha);
+                  return;
                 }
-                if (!sdkAvailable && hasArtifact('pr-sdk-npm-consumer')) {
-                  const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-                    ...context.repo, run_id: run.id, filter: 'latest', per_page: 100,
-                  });
-                  if (sdkJobs.every(name => jobs.some(job => job.name === name && job.status === 'completed' && job.conclusion === 'success'))) {
-                    sdkAvailable = true;
-                    core.setOutput('sdk_available', 'true');
-                    core.setOutput('sdk_run_id', String(run.id));
-                    core.setOutput('sdk_source_sha', candidate.sha);
-                  }
-                }
-                if (wheelsAvailable && sdkAvailable) return;
               }
             }
-            console.log(`Verified reuse: wheels=${wheelsAvailable}, sdk=${sdkAvailable}; unavailable stages will build`);
+            console.log('No complete wheel set for this tree. Building release wheels.');
 
   # Download and re-upload artifacts from PR workflow (if available)
   reuse-pr-wheels:
@@ -293,49 +269,6 @@ jobs:
     permissions:
       contents: read
 
-  # Promote the exact npm archive already checked on an identical source tree.
-  reuse-pr-sdk:
-    name: Reuse PR SDK Archive
-    runs-on: ubuntu-latest
-    needs: [check-pr-artifacts]
-    if: |
-      !inputs.verify-pypi-identity &&
-      always() &&
-      needs.check-pr-artifacts.result == 'success' &&
-      needs.check-pr-artifacts.outputs.sdk-available == 'true' &&
-      !inputs.force-rebuild
-    steps:
-      - name: Download verified PR npm archive
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-npm-consumer
-          path: npm-artifacts/
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ needs.check-pr-artifacts.outputs.sdk-run-id }}
-
-      - name: Promote npm archive for release verification
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-sdk-npm-consumer
-          path: npm-artifacts/
-          if-no-files-found: error
-          retention-days: 7
-
-  # Build SDK only when a verified archive from the same tree is unavailable.
-  build-sdk:
-    name: SDK CI
-    needs: [release-please, check-tag, check-pr-artifacts]
-    if: |
-      !inputs.verify-pypi-identity &&
-      always() &&
-      ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
-       (needs.check-tag.result == 'success' && needs.check-tag.outputs.is_tag == 'true')) &&
-      (needs.check-pr-artifacts.result != 'success' || needs.check-pr-artifacts.outputs.sdk-available != 'true' || inputs.force-rebuild)
-    uses: ./.github/workflows/sdk-ci.yml
-    with:
-      artifact-prefix: 'release-'
-    secrets: inherit
-
   # RFC 0020: npm publishing belongs to auroraview-web-sdk. Core verifies the
   # pinned public release without taking ownership of that package's credentials.
   verify-sdk-release:
@@ -354,11 +287,12 @@ jobs:
   pypi-publish:
     name: Publish to PyPI
     runs-on: ubuntu-latest
-    needs: [release-please, reuse-pr-wheels, build-wheels]
+    needs: [release-please, reuse-pr-wheels, build-wheels, verify-sdk-release]
     if: |
       !inputs.verify-pypi-identity &&
       github.ref == 'refs/heads/main' &&
       always() &&
+      needs.verify-sdk-release.result == 'success' &&
       needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true' &&
       (needs.reuse-pr-wheels.result == 'success' || needs.build-wheels.result == 'success')
     environment:
@@ -375,7 +309,6 @@ jobs:
         with:
           # Download wheel artifacts only
           # Artifact names: wheels-linux-x86_64, wheels-windows-x64, wheels-macos-universal2-apple-darwin, etc.
-          # Note: build-sdk-assets (renamed from wheels-sdk-assets) won't match this pattern
           pattern: wheels-*
           path: dist
           merge-multiple: true
@@ -383,7 +316,7 @@ jobs:
       - name: List downloaded artifacts
         run: |
           ls -la dist/
-          echo "Total files: $(ls -1 dist/ | wc -l)"
+          echo "Total files: $(find dist/ -maxdepth 1 -type f -printf . | wc -c)"
 
       - name: Remove non-wheel files and Linux wheels (not accepted by PyPI)
         run: |
@@ -419,7 +352,7 @@ jobs:
           ls -la dist/
 
           # Verify we have wheels to publish
-          wheel_count=$(ls dist/*.whl 2>/dev/null | wc -l)
+          wheel_count=$(find dist/ -maxdepth 1 -type f -name '*.whl' -printf . | wc -c)
           if [ "$wheel_count" -eq 0 ]; then
             echo "WARNING: No wheels found after cleanup!"
             echo "This may happen if all wheels are Linux-only (not accepted by PyPI)"
@@ -503,10 +436,10 @@ jobs:
           else
             TAG_NAME="${{ needs.check-tag.outputs.tag_name }}"
           fi
-          echo "TAG_NAME=$TAG_NAME" >> $GITHUB_OUTPUT
+          echo "TAG_NAME=$TAG_NAME" >> "$GITHUB_OUTPUT"
           # Extract version from tag (auroraview-v0.3.8 -> 0.3.8)
-          VERSION=$(echo "$TAG_NAME" | sed 's/auroraview-v//')
-          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+          VERSION="${TAG_NAME#auroraview-v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Download wheel artifacts
         uses: actions/download-artifact@v8
@@ -568,7 +501,8 @@ jobs:
                     newname="auroraview-cli-${VERSION}-x86_64-apple-darwin.tar.gz"
                     ;;
                   *)
-                    newname=$(echo "$basename" | sed "s/auroraview-cli-/auroraview-cli-${VERSION}-/")
+                    echo "Unexpected CLI archive $basename" >&2
+                    exit 1
                     ;;
                 esac
                 mv "$file" "release-artifacts/$newname"
@@ -617,17 +551,19 @@ jobs:
         env:
           PYPI_RESULT: ${{ needs.pypi-publish.result }}
         run: |
-          echo "## Release Assets Summary" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Uploaded to GitHub Release" >> $GITHUB_STEP_SUMMARY
-          echo "- Wheels (Windows x64, macOS universal2, Linux x86_64)" >> $GITHUB_STEP_SUMMARY
-          echo "- CLI binaries (x64 and ARM64)" >> $GITHUB_STEP_SUMMARY
-          echo "- Portable WebView2 runtime with setup/fix scripts (Windows x64)" >> $GITHUB_STEP_SUMMARY
-          echo "- Source distribution (sdist)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### PyPI upload job" >> $GITHUB_STEP_SUMMARY
-          echo "- Status: $PYPI_RESULT (main only; tag runs do not publish to PyPI)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Not Available" >> $GITHUB_STEP_SUMMARY
-          echo "- ARM64 Python wheels (webkit2gtk/wry cross-compilation not feasible)" >> $GITHUB_STEP_SUMMARY
-          echo "- ARM64 users: build from source or use CLI ARM64 binaries" >> $GITHUB_STEP_SUMMARY
+          {
+            echo "## Release Assets Summary"
+            echo ""
+            echo "### Uploaded to GitHub Release"
+            echo "- Wheels (Windows x64, macOS universal2, Linux x86_64)"
+            echo "- CLI binaries (x64 and ARM64)"
+            echo "- Portable WebView2 runtime with setup/fix scripts (Windows x64)"
+            echo "- Source distribution (sdist)"
+            echo ""
+            echo "### PyPI upload job"
+            echo "- Status: $PYPI_RESULT (main only; tag runs do not publish to PyPI)"
+            echo ""
+            echo "### Not Available"
+            echo "- ARM64 Python wheels (webkit2gtk/wry cross-compilation not feasible)"
+            echo "- ARM64 users: build from source or use CLI ARM64 binaries"
+          } >> "$GITHUB_STEP_SUMMARY"
