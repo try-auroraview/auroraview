@@ -487,7 +487,7 @@ fn add_ipc_handler<'a>(
         let body_str = request.body();
         if let Ok(message) = serde_json::from_str::<serde_json::Value>(body_str) {
             if let Some(msg_type) = message.get("type").and_then(|v| v.as_str()) {
-                // Handle internal window operations
+                // Handle internal window operations (legacy __internal and SDK 0.5.17+ command)
                 if msg_type == "__internal" {
                     if let Some(action) = message.get("action").and_then(|v| v.as_str()) {
                         if action == "drag_window" {
@@ -496,6 +496,26 @@ fn add_ipc_handler<'a>(
                                     let _ = proxy.send_event(UserEvent::DragWindow);
                                 }
                             }
+                        }
+                    }
+                } else if msg_type == "command" {
+                    if let Some(cmd) = message.get("cmd").and_then(|v| v.as_str()) {
+                        if cmd == "window.start_drag" {
+                            if let Ok(proxy_guard) = event_loop_proxy_for_ipc.lock() {
+                                if let Some(proxy) = proxy_guard.as_ref() {
+                                    let _ = proxy.send_event(UserEvent::DragWindow);
+                                }
+                            }
+                        } else if cmd == "window.start_resize" {
+                            tracing::debug!(
+                                "[standalone] Ignoring unsupported host command: {}",
+                                cmd
+                            );
+                        } else {
+                            tracing::debug!(
+                                "[standalone] Ignoring unsupported host command: {}",
+                                cmd
+                            );
                         }
                     }
                 } else if msg_type == "event" {

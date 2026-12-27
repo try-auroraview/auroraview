@@ -14,6 +14,8 @@ pub enum IpcMessageType {
     Call,
     /// Plugin invoke from JavaScript
     Invoke,
+    /// Native host command from JavaScript (e.g. window.start_drag)
+    Command,
     /// JavaScript callback result
     JsCallbackResult,
     /// Unknown message type
@@ -27,6 +29,7 @@ impl IpcMessageType {
             "event" => Self::Event,
             "call" => Self::Call,
             "invoke" => Self::Invoke,
+            "command" => Self::Command,
             "js_callback_result" => Self::JsCallbackResult,
             other => Self::Unknown(other.to_string()),
         }
@@ -119,6 +122,17 @@ impl IpcMessageHandler {
                     .unwrap_or(serde_json::Value::Object(serde_json::Map::new()));
                 let invoke_id = message.get("id").and_then(|v| v.as_str()).map(String::from);
                 (cmd, args, invoke_id)
+            }
+            IpcMessageType::Command => {
+                let cmd = message
+                    .get("cmd")
+                    .and_then(|v| v.as_str())
+                    .map(String::from);
+                let payload = message
+                    .get("payload")
+                    .cloned()
+                    .unwrap_or(serde_json::Value::Object(serde_json::Map::new()));
+                (cmd, payload, None)
             }
             IpcMessageType::JsCallbackResult => {
                 let callback_id = message

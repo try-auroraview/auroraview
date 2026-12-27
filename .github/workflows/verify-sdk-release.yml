@@ -12,6 +12,8 @@ on:
       - 'crates/auroraview-extensions/src/assets/js/chrome_polyfill.js'
       - '.github/workflows/verify-sdk-release.yml'
       - '.github/workflows/release.yml'
+      - 'scripts/ci/check_sdk_consumer.mjs'
+      - 'scripts/ci/check_sdk_source_version.py'
       - 'scripts/ci/verify_sdk_release.py'
       - 'scripts/ci/test_sdk_release.py'
       - 'justfile'
