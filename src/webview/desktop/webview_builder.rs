@@ -528,7 +528,7 @@ fn add_ipc_handler<'a>(
             if let Some(msg_type) = message.get("type").and_then(|v| v.as_str()) {
                 // Handle internal window operations (legacy __internal and SDK 0.5.17+ command)
                 if msg_type == "__internal" {
-                    if message.get("action").and_then(|v| v.as_str()) == Some("drag_window") {
+                    let action = message.get("action").and_then(|v| v.as_str()).unwrap_or("");\n                    if action == "drag_window" {
                         if let Some(proxy) = frame_proxy.as_ref() {
                             let _ = proxy.send_event(UserEvent::DragWindow);
                         }
@@ -671,3 +671,4 @@ fn add_ipc_handler<'a>(
 
     builder
 }
+
