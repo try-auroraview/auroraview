@@ -537,10 +537,8 @@ fn add_ipc_handler<'a>(
                 } else if msg_type == "command" {
                     if let Some(cmd) = message.get("cmd").and_then(|v| v.as_str()) {
                         if cmd == "window.start_drag" {
-                            if let Ok(proxy_guard) = event_loop_proxy_for_ipc.lock() {
-                                if let Some(proxy) = proxy_guard.as_ref() {
-                                    let _ = proxy.send_event(UserEvent::DragWindow);
-                                }
+                            if let Some(proxy) = frame_proxy.as_ref() {
+                                let _ = proxy.send_event(UserEvent::DragWindow);
                             }
                         } else if cmd == "window.start_resize" {
                             tracing::debug!(
