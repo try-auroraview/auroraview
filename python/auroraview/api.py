@@ -153,7 +153,7 @@ def create_webview(
     html: Optional[str] = None,
     debug: bool = True,
     context_menu: bool = True,
-    frame: bool = True,
+    frame: Optional[bool] = True,
     resizable: bool = True,
     transparent: bool = False,
     background_color: Optional[str] = None,

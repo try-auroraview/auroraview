@@ -1,24 +1,25 @@
 #![cfg(feature = "window-chrome")]
 
-use auroraview_core::window_chrome::{decode, initialization_script, Action};
+use auroraview_core::window_chrome::{decode, enabled, initialization_script, Action};
 use rstest::rstest;
 use serde_json::json;
+use tao::window::ResizeDirection;
 
 #[rstest]
-#[case("n")]
-#[case("ne")]
-#[case("e")]
-#[case("se")]
-#[case("s")]
-#[case("sw")]
-#[case("w")]
-#[case("nw")]
-fn accepts_all_sdk_resize_edges(#[case] edge: &str) {
+#[case("n", ResizeDirection::North)]
+#[case("ne", ResizeDirection::NorthEast)]
+#[case("e", ResizeDirection::East)]
+#[case("se", ResizeDirection::SouthEast)]
+#[case("s", ResizeDirection::South)]
+#[case("sw", ResizeDirection::SouthWest)]
+#[case("w", ResizeDirection::West)]
+#[case("nw", ResizeDirection::NorthWest)]
+fn accepts_all_sdk_resize_edges(#[case] edge: &str, #[case] expected: ResizeDirection) {
     let command =
         json!({"type":"command","cmd":"window.start_resize","payload":{"direction":edge}});
     assert!(matches!(
         decode(&command.to_string(), Some("auroraview.localhost")),
-        Some(Action::Resize(_))
+        Some(Action::Resize(dir)) if dir == expected
     ));
 }
 
@@ -86,4 +87,19 @@ fn allows_native_fallback_for_cross_origin_and_rejects_oversized_messages() {
     );
     assert!(oversized.len() > 512);
     assert!(decode(&oversized, Some("localhost")).is_none());
+}
+
+#[rstest]
+fn enabled_respects_env_override() {
+    let prev = std::env::var_os("AURORAVIEW_WINDOW_FRAME");
+    std::env::remove_var("AURORAVIEW_WINDOW_FRAME");
+    assert!(enabled());
+    std::env::set_var("AURORAVIEW_WINDOW_FRAME", "native");
+    assert!(!enabled());
+    std::env::set_var("AURORAVIEW_WINDOW_FRAME", "system");
+    assert!(!enabled());
+    match prev {
+        Some(v) => std::env::set_var("AURORAVIEW_WINDOW_FRAME", v),
+        None => std::env::remove_var("AURORAVIEW_WINDOW_FRAME"),
+    }
 }

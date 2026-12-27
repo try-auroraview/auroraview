@@ -217,6 +217,9 @@ pub struct EventLoopState {
     is_visible: bool,
     /// Track window focus state for event deduplication
     is_focused: bool,
+    /// Track last reported maximized state for window chrome deduplication
+    #[cfg(feature = "python-bindings")]
+    last_chrome_maximized: Option<bool>,
 }
 
 impl EventLoopState {
@@ -235,6 +238,8 @@ impl EventLoopState {
             window_style_hints: None,
             is_visible: false,
             is_focused: false,
+            #[cfg(feature = "python-bindings")]
+            last_chrome_maximized: None,
         }
     }
 
@@ -251,6 +256,8 @@ impl EventLoopState {
             window_style_hints: None,
             is_visible: false,
             is_focused: false,
+            #[cfg(feature = "python-bindings")]
+            last_chrome_maximized: None,
         }
     }
 
@@ -894,14 +901,20 @@ impl WebViewEventHandler {
             WindowEvent::Resized(size) => {
                 tracing::debug!("Window resized: {:?}", size);
                 #[cfg(feature = "python-bindings")]
-                let pending_chrome_script = if let Ok(state) = self.state.lock() {
+                let pending_chrome_script = if let Ok(mut state) = self.state.lock() {
                     let script = if let (Some(window), Some(view)) = (&state.window, &state.webview)
                     {
                         if !window.is_decorated() {
-                            Some((
-                                Arc::clone(view),
-                                auroraview_core::window_chrome::state_script(window.is_maximized()),
-                            ))
+                            let maximized = window.is_maximized();
+                            if state.last_chrome_maximized != Some(maximized) {
+                                state.last_chrome_maximized = Some(maximized);
+                                Some((
+                                    Arc::clone(view),
+                                    auroraview_core::window_chrome::state_script(maximized),
+                                ))
+                            } else {
+                                None
+                            }
                         } else {
                             None
                         }
