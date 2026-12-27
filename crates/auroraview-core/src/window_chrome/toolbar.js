@@ -3,15 +3,24 @@
   'use strict';
   if (window.top !== window || document.getElementById('auroraview-window-chrome')) return;
   const commands = window.auroraview;
-  if (!commands || typeof commands.command !== 'function') return;
-  const local = /^(about:blank|data:text\/html|file:|auroraview:|https?:\/\/auroraview\.localhost(?:\/|$))/.test(location.href);
+  const hasCommand = commands && typeof commands.command === 'function';
+  const hasIpc = window.ipc && typeof window.ipc.postMessage === 'function';
+  if (!hasCommand && !hasIpc) return;
+  function post(cmd, payload) {
+    if (commands && typeof commands.command === 'function') {
+      commands.command(cmd, payload || {});
+    } else if (window.ipc && typeof window.ipc.postMessage === 'function') {
+      window.ipc.postMessage(JSON.stringify({ type: 'command', cmd, payload: payload || {} }));
+    }
+  }
+  const local = /^(about:blank|data:text\/html|file:|auroraview:|https?:\/\/auroraview\.localhost(?::\d+)?(?:\/|$))/.test(location.href);
   if (!local) {
-    commands.command('window.chrome_native');
+    post('window.chrome_native');
     return;
   }
   function mount() {
     if (document.querySelector('meta[name="auroraview-window"][content="native"]')) {
-      commands.command('window.chrome_native');
+      post('window.chrome_native');
       return;
     }
     if (!document.body || document.getElementById('auroraview-window-chrome')) return;
@@ -34,7 +43,7 @@
     title.textContent = config.title || document.title || 'AuroraView';
     drag.appendChild(title);
     bar.appendChild(drag);
-    function send(name, payload) { commands.command('window.' + name, payload || {}); }
+    function send(name, payload) { post('window.' + name, payload); }
     function button(label, name, glyph) {
       const control = document.createElement('button');
       control.setAttribute('type', 'button');
@@ -90,7 +99,7 @@
       'html[data-auroraview-chrome="glass"] > body { box-sizing: border-box; padding-top: calc(44px + var(--av-page-inset, 0px)); }';
     document.head.appendChild(layout);
     document.documentElement.setAttribute('data-auroraview-chrome', 'glass');
-    if (typeof commands.on === 'function') {
+    if (commands && typeof commands.on === 'function') {
       commands.on('window:chrome', state => {
         if (!state) return;
         host.toggleAttribute('data-maximized', !!state.maximized);

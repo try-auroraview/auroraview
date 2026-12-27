@@ -52,3 +52,38 @@ fn escapes_title_as_data() {
     assert!(script.contains(&json!(title).to_string()));
     assert!(!script.contains("__AURORA_FRAME_"));
 }
+
+#[rstest]
+#[case("window.minimize")]
+#[case("window.toggle_maximize")]
+#[case("window.start_drag")]
+#[case("window.close")]
+#[case("window.chrome_native")]
+fn decodes_all_window_control_commands(#[case] cmd: &str) {
+    let payload = json!({"type":"command","cmd":cmd,"payload":{}}).to_string();
+    let action = decode(&payload, Some("auroraview.localhost"));
+    assert!(action.is_some());
+    match cmd {
+        "window.minimize" => assert!(matches!(action, Some(Action::Minimize))),
+        "window.toggle_maximize" => assert!(matches!(action, Some(Action::ToggleMaximize))),
+        "window.start_drag" => assert!(matches!(action, Some(Action::Drag))),
+        "window.close" => assert!(matches!(action, Some(Action::Close))),
+        "window.chrome_native" => assert!(matches!(action, Some(Action::Native))),
+        _ => unreachable!(),
+    }
+}
+
+#[rstest]
+fn allows_native_fallback_for_cross_origin_and_rejects_oversized_messages() {
+    let native = json!({"type":"command","cmd":"window.chrome_native","payload":{}}).to_string();
+    assert!(matches!(
+        decode(&native, Some("external.example")),
+        Some(Action::Native)
+    ));
+    let oversized = format!(
+        r#"{{"type":"command","cmd":"window.close","payload":{{"pad":"{}"}}}}"#,
+        "x".repeat(520)
+    );
+    assert!(oversized.len() > 512);
+    assert!(decode(&oversized, Some("localhost")).is_none());
+}

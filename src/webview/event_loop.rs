@@ -894,18 +894,20 @@ impl WebViewEventHandler {
             WindowEvent::Resized(size) => {
                 tracing::debug!("Window resized: {:?}", size);
                 #[cfg(feature = "python-bindings")]
-                if let Ok(state) = self.state.lock() {
-                    if let (Some(window), Some(view)) = (&state.window, &state.webview) {
+                let pending_chrome_script = if let Ok(state) = self.state.lock() {
+                    let script = if let (Some(window), Some(view)) = (&state.window, &state.webview)
+                    {
                         if !window.is_decorated() {
-                            if let Ok(view) = view.try_lock() {
-                                let _ = view.evaluate_script(
-                                    &auroraview_core::window_chrome::state_script(
-                                        window.is_maximized(),
-                                    ),
-                                );
-                            }
+                            Some((
+                                Arc::clone(view),
+                                auroraview_core::window_chrome::state_script(window.is_maximized()),
+                            ))
+                        } else {
+                            None
                         }
-                    }
+                    } else {
+                        None
+                    };
                     state.emit_window_event(
                         WindowEventType::Resized,
                         serde_json::json!({
@@ -913,6 +915,15 @@ impl WebViewEventHandler {
                             "height": size.height
                         }),
                     );
+                    script
+                } else {
+                    None
+                };
+                #[cfg(feature = "python-bindings")]
+                if let Some((view, script)) = pending_chrome_script {
+                    if let Ok(view) = view.try_lock() {
+                        let _ = view.evaluate_script(&script);
+                    }
                 }
             }
             WindowEvent::Moved(position) => {

@@ -626,6 +626,7 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
     let webview_for_event = webview.clone();
     let window = std::rc::Rc::new(std::cell::RefCell::new(window));
     let window_for_event = window.clone();
+    let mut last_maximized: Option<bool> = None;
 
     // Run event loop
     event_loop.run(move |event, _, control_flow| {
@@ -636,9 +637,13 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
                 event: tao::event::WindowEvent::Resized(_), ..
             } if managed_frame => {
                 if let (Ok(win), Ok(view)) = (window_for_event.try_borrow(), webview_for_event.try_borrow()) {
-                    let _ = view.evaluate_script(&auroraview_core::window_chrome::state_script(
-                        win.is_maximized(),
-                    ));
+                    let maximized = win.is_maximized();
+                    if last_maximized != Some(maximized) {
+                        last_maximized = Some(maximized);
+                        let _ = view.evaluate_script(&auroraview_core::window_chrome::state_script(
+                            maximized,
+                        ));
+                    }
                 }
             }
             tao::event::Event::WindowEvent {
