@@ -66,6 +66,7 @@ jobs:
             python-version: '3.10'
             runs-on: 'ubuntu-latest'
             blender-url: 'https://download.blender.org/release/Blender3.6/blender-3.6.21-linux-x64.tar.xz'
+            blender-sha256: '89a02947f67ef640a5f587ea6a865fafb66c9db5c546223926514e186124bf54'
           # GH-530 baseline: Blender 5.2.x with its bundled Python 3.13.
           # Headless import/host coverage only; see docs/dcc/blender.md for
           # the Windows x64 interactive native-validation gaps.
@@ -73,6 +74,7 @@ jobs:
             python-version: '3.13'
             runs-on: 'ubuntu-latest'
             blender-url: 'https://download.blender.org/release/Blender5.2/blender-5.2.1-linux-x64.tar.xz'
+            blender-sha256: 'a31f524fa99a527d3d52b7f5aaa68c34e1a19d5a1c9473f79c5cc610fd5b10e9'
 
     steps:
       - uses: actions/checkout@v7
@@ -108,9 +110,15 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-0 libxdo3
 
       - name: Download Blender
+        env:
+          BLENDER_URL: ${{ matrix.blender-url }}
+          BLENDER_SHA256: ${{ matrix.blender-sha256 }}
         run: |
-          echo "Downloading Blender ${{ matrix.blender-version }}..."
-          wget -q "${{ matrix.blender-url }}" -O blender.tar.xz
+          echo "Downloading $BLENDER_URL"
+          curl --fail --show-error --silent --location --proto '=https' \
+            --connect-timeout 20 --max-time 240 --retry 3 --retry-max-time 300 \
+            --output blender.tar.xz "$BLENDER_URL"
+          echo "$BLENDER_SHA256  blender.tar.xz" | sha256sum --check -
           tar -xf blender.tar.xz
           dirs=(blender-*/)
           BLENDER_DIR=${dirs[0]%/}
