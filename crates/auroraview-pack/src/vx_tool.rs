@@ -663,24 +663,14 @@ mod tests {
     use super::VxTool;
     use std::path::{Path, PathBuf};
 
-    fn write_test_executable(dir: &Path, stem: &str, body: &str) -> PathBuf {
-        #[cfg(windows)]
-        let path = dir.join(format!("{stem}.cmd"));
-        #[cfg(not(windows))]
-        let path = dir.join(stem);
-
-        std::fs::write(&path, body).expect("write vx test file");
-
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-
-            let mut permissions = std::fs::metadata(&path).expect("metadata").permissions();
-            permissions.set_mode(0o755);
-            std::fs::set_permissions(&path, permissions).expect("set executable bit");
-        }
-
-        path
+    // Execute checked-in fixtures so a parallel child cannot inherit a writable
+    // handle to a script between its creation and exec on Unix.
+    fn version_fixture(stem: &str) -> PathBuf {
+        let extension = if cfg!(windows) { "cmd" } else { "sh" };
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/vx")
+            .join(stem)
+            .with_extension(extension)
     }
 
     #[test]
@@ -702,16 +692,7 @@ mod tests {
 
     #[test]
     fn detect_version_reads_stdout_from_valid_executable() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let vx_path = write_test_executable(
-            dir.path(),
-            "vx-version-ok",
-            if cfg!(windows) {
-                "@echo off\r\necho 0.8.4\r\n"
-            } else {
-                "#!/bin/sh\necho 0.8.4\n"
-            },
-        );
+        let vx_path = version_fixture("vx-version-ok");
 
         assert_eq!(
             VxTool::detect_version(&vx_path).expect("detect version"),
@@ -721,18 +702,11 @@ mod tests {
 
     #[test]
     fn detect_version_returns_error_on_nonzero_exit() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let vx_path = write_test_executable(
-            dir.path(),
-            "vx-version-fail",
-            if cfg!(windows) {
-                "@echo off\r\necho missing runtime 1>&2\r\nexit /b 1\r\n"
-            } else {
-                "#!/bin/sh\necho missing runtime 1>&2\nexit 1\n"
-            },
-        );
+        let vx_path = version_fixture("vx-version-fail");
 
         let error = VxTool::detect_version(&vx_path).expect_err("non-zero exit should fail");
-        assert!(error.to_string().contains("vx --version failed"));
+        let message = error.to_string();
+        assert!(message.contains("vx --version failed"), "{message}");
+        assert!(message.contains("missing runtime"), "{message}");
     }
 }
