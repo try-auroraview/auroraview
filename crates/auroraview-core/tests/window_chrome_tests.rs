@@ -1,6 +1,8 @@
 #![cfg(feature = "window-chrome")]
 
-use auroraview_core::window_chrome::{decode, enabled, initialization_script, state_script, Action};
+use auroraview_core::window_chrome::{
+    decode, enabled, initialization_script, state_script, Action,
+};
 use rstest::rstest;
 use serde_json::json;
 use tao::window::ResizeDirection;
