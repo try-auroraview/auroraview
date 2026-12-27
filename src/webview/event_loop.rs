@@ -906,10 +906,11 @@ impl WebViewEventHandler {
                     {
                         if !window.is_decorated() {
                             let maximized = window.is_maximized();
+                            let view = Arc::clone(view);
                             if state.last_chrome_maximized != Some(maximized) {
                                 state.last_chrome_maximized = Some(maximized);
                                 Some((
-                                    Arc::clone(view),
+                                    view,
                                     auroraview_core::window_chrome::state_script(maximized),
                                 ))
                             } else {
