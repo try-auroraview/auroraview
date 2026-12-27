@@ -21,7 +21,6 @@ REPOSITORY = "git+" + URL + ".git"
 REGISTRY = "https://registry.npmjs.org/"
 NODE_VERSION = "24.22.3"
 PROVENANCE = "https://slsa.dev/provenance/v1"
-SDK = ROOT / "packages/auroraview-sdk"
 CORE = Path("crates/auroraview-core/src/assets/js")
 ASSETS = {
     "core/bridge_stub.js": CORE / "core/bridge_stub.js",
@@ -199,20 +198,11 @@ def consume(root, version, pin, offline, check_dist=False):
     installed = root / "node_modules" / PACKAGE
     metadata = json.loads((installed / "package.json").read_text(encoding="utf-8"))
     validate(metadata, version)
-    expected = json.loads((SDK / "package.json").read_text(encoding="utf-8"))
-    if metadata.get("exports") != expected["exports"]:
-        raise ValueError("Published Web SDK exports differ from Core")
+    exports = metadata.get("exports")
+    if not isinstance(exports, dict) or "." not in exports:
+        raise ValueError("Published Web SDK is missing required root exports")
     if check_dist:
-        compare_dist(SDK / "dist", installed / "dist")
-    # Use the same isolated consumer as the in-tree npm package checks.
-    shutil.copyfile(SDK / "scripts/check_package.mjs", root / "consumer.mjs")
-    subprocess.run(
-        vx + ["node@" + NODE_VERSION, "consumer.mjs", "--consumer"],
-        cwd=root,
-        env=environment,
-        check=True,
-        timeout=60,
-    )
+        raise ValueError("--compare-dist is unavailable after moving the SDK to its own repository")
     print(f"Verified {PACKAGE}@{version} from {REPOSITORY}")
 
 

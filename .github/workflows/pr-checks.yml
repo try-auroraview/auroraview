@@ -283,18 +283,6 @@ jobs:
           cargo clippy "${args[@]}" --all-targets --all-features -- -D warnings
 
   # =============================================================================
-  # SDK Build - TypeScript SDK (parallel, no dependencies)
-  # =============================================================================
-  sdk-build:
-    name: SDK CI
-    needs: [path-filter]
-    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'sdk-build')
-    uses: ./.github/workflows/sdk-ci.yml
-    with:
-      artifact-prefix: 'pr-'
-    secrets: inherit
-
-  # =============================================================================
   # Pre-build Wheels - Build ABI3 wheels for all platforms
   # Only runs when code changes require wheel rebuild
   # =============================================================================
@@ -302,24 +290,16 @@ jobs:
     name: Pre-build Wheel (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
-    needs: [path-filter, sdk-build]
+    needs: [path-filter]
     if: |
       !cancelled() && needs.path-filter.result == 'success' &&
-      contains(fromJSON(needs.path-filter.outputs.jobs), 'pre-build') &&
-      (needs.sdk-build.result == 'success' || needs.sdk-build.result == 'skipped')
+      contains(fromJSON(needs.path-filter.outputs.jobs), 'pre-build')
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(needs.path-filter.outputs.platforms) }}
     steps:
       - uses: actions/checkout@v7
-
-      - name: Download SDK assets
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-assets
-          path: crates/auroraview-core/src/assets/js/
 
       - name: Build and Test Wheel
         uses: ./.github/actions/build-wheel
@@ -854,11 +834,10 @@ jobs:
     name: Gallery Frontend Build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [path-filter, sdk-build]
+    needs: [path-filter]
     if: |
       !cancelled() && needs.path-filter.result == 'success' &&
-      contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-frontend') &&
-      (needs.sdk-build.result == 'success' || needs.sdk-build.result == 'skipped')
+      contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-frontend')
     steps:
       - uses: actions/checkout@v7
 
@@ -869,17 +848,6 @@ jobs:
           github-token: ${{ github.token }}
           cache: 'false'
           tools: 'just bun node'
-
-      - name: Download SDK package
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-package
-          path: packages/auroraview-sdk/dist/
-
-      - name: Build SDK (fallback)
-        if: needs.sdk-build.result == 'skipped'
-        run: vx just sdk-build
 
       - name: Build Gallery frontend
         run: |
@@ -906,11 +874,10 @@ jobs:
       pull-requests: write
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    needs: [path-filter, sdk-build, gallery-frontend]
+    needs: [path-filter, gallery-frontend]
     if: |
       !cancelled() && needs.path-filter.result == 'success' &&
       contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-e2e') &&
-      (needs.sdk-build.result == 'success' || needs.sdk-build.result == 'skipped') &&
       needs.gallery-frontend.result == 'success'
     steps:
       - uses: actions/checkout@v7
@@ -925,19 +892,6 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-
-      # Download pre-built SDK package if available
-      - name: Download SDK package
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-package
-          path: packages/auroraview-sdk/dist/
-
-      # Build SDK only if sdk-build was skipped (no SDK changes)
-      - name: Build SDK (fallback)
-        if: needs.sdk-build.result == 'skipped'
-        run: vx just sdk-build
 
       - name: Download Gallery frontend artifact
         uses: actions/download-artifact@v8
@@ -1047,7 +1001,7 @@ jobs:
     name: Gallery Pack Build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
-    needs: [path-filter, cli-build, pre-build, sdk-build, gallery-frontend]
+    needs: [path-filter, cli-build, pre-build, gallery-frontend]
     if: |
       !cancelled() && needs.path-filter.result == 'success' &&
       contains(fromJSON(needs.path-filter.outputs.jobs), 'gallery-pack') &&
@@ -1144,24 +1098,11 @@ jobs:
         if: needs.cli-build.result == 'skipped' && runner.os != 'Windows'
         run: vx just ci-cli-build ${{ matrix.target }}
 
-      # Download pre-built SDK package if available
-      - name: Download SDK package
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-package
-          path: packages/auroraview-sdk/dist/
-
       - name: Download Gallery frontend artifact
         uses: actions/download-artifact@v8
         with:
           name: gallery-frontend-dist
           path: gallery/dist/
-
-      # Build SDK only if sdk-build was skipped
-      - name: Build SDK (fallback)
-        if: needs.sdk-build.result == 'skipped'
-        run: vx just sdk-build
 
       - name: Pack Gallery (generate executable)
         shell: bash
@@ -1287,7 +1228,7 @@ jobs:
     needs: [path-filter, commitlint, docs-build, codeql, audit, rust-crates, dcc,
             pre-build, python37-test, quick-checks, clippy, python-tests, rust-tests,
             wheel-build, qt-tests, cli-build, gallery-frontend, gallery-e2e,
-            gallery-pack, sdk-build, benchmark]
+            gallery-pack, benchmark]
     if: always() && github.event_name != 'push'
     steps:
       - name: Require every planned job to succeed
