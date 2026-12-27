@@ -37,7 +37,7 @@ fn desktop_icon_path(icon: Option<String>) -> Option<PathBuf> {
 ///     html (str, optional): HTML content to load
 ///     dev_tools (bool, optional): Enable developer tools (default: True)
 ///     resizable (bool, optional): Make window resizable (default: True)
-///     decorations (bool, optional): Show window decorations (default: True)
+///     decorations (bool, optional): Set an explicit frame policy or use the local title bar.
 ///     transparent (bool, optional): Make window transparent (default: False)
 ///     allow_new_window (bool, optional): Allow opening new windows (default: False)
 ///     allow_file_protocol (bool, optional): Enable file:// protocol support (default: False)
@@ -116,7 +116,7 @@ fn desktop_icon_path(icon: Option<String>) -> Option<PathBuf> {
     html=None,
     dev_tools=true,
     resizable=true,
-    decorations=true,
+    decorations=None,
     transparent=false,
     allow_new_window=false,
     allow_file_protocol=false,
@@ -152,7 +152,7 @@ fn run_desktop(
     html: Option<String>,
     dev_tools: bool,
     resizable: bool,
-    decorations: bool,
+    decorations: Option<bool>,
     transparent: bool,
     allow_new_window: bool,
     allow_file_protocol: bool,
@@ -213,6 +213,13 @@ fn run_desktop(
         html
     };
 
+    // Only the default policy for local, non-overlay desktop content uses our toolbar.
+    let window_chrome = decorations.is_none()
+        && !tool_window
+        && !transparent
+        && !headless
+        && (processed_html.is_some() || url.as_deref().is_some_and(|url| url.starts_with("file:")));
+
     // Create config
     let config = WebViewConfig {
         title,
@@ -222,7 +229,8 @@ fn run_desktop(
         html: processed_html,
         dev_tools,
         resizable,
-        decorations,
+        decorations: decorations.unwrap_or(true),
+        window_chrome,
         transparent,
         always_on_top,
         background_color: None, // Will use loading screen instead
@@ -330,7 +338,7 @@ fn run_desktop(
     html=None,
     dev_tools=true,
     resizable=true,
-    decorations=true,
+    decorations=None,
     transparent=false,
     allow_new_window=false,
     allow_file_protocol=false,
@@ -366,7 +374,7 @@ fn run_standalone(
     html: Option<String>,
     dev_tools: bool,
     resizable: bool,
-    decorations: bool,
+    decorations: Option<bool>,
     transparent: bool,
     allow_new_window: bool,
     allow_file_protocol: bool,

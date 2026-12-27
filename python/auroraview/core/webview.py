@@ -76,7 +76,7 @@ class WebView(
         debug: Enable developer tools (default: True)
         context_menu: Enable native context menu (default: True)
         resizable: Make window resizable (default: True)
-        frame: Show window frame (title bar, borders) (default: True)
+        frame: True for native controls, False for an app-owned frame, None for automatic.
         parent: Parent window handle for embedding (optional)
         mode: Embedding mode - "child" or "owner" (optional, Windows only)
               "owner" is safer for cross-thread usage
@@ -396,11 +396,31 @@ class WebView(
         if debug is None:
             debug = True
 
-        # Default decorations strategy
-        #
-        # - Keep explicit overrides: `frame=` / `decorations=` take precedence.
-        # - For typical app windows, keep decorations on.
-        # - For tool/overlay style windows (tool_window/transparent), default to frameless.
+        # Resolve dcc_mode: "auto" → detect DCC environment
+        if dcc_mode == "auto":
+            from auroraview.utils.thread_dispatcher import is_dcc_environment
+
+            self._dcc_mode = is_dcc_environment()
+            if self._dcc_mode:
+                from auroraview.utils.thread_dispatcher import get_current_dcc_name
+
+                dcc_name = get_current_dcc_name()
+                logger.info(f"DCC mode auto-enabled: {dcc_name} detected")
+        else:
+            self._dcc_mode = bool(dcc_mode)
+
+        # Keep explicit frames and all DCC-owned surfaces unchanged. Standalone
+        # local content replaces the OS caption only after its toolbar is ready.
+        use_glass = (
+            frame is None
+            and not tool_window
+            and not transparent
+            and parent is None
+            and parent_hwnd is None
+            and not self._dcc_mode
+            and _native_core is None
+            and (html is not None or (isinstance(url, str) and url.startswith("file:")))
+        )
         if frame is None:
             if tool_window or transparent:
                 frame = False
@@ -455,6 +475,9 @@ class WebView(
             "proxy_url": proxy_url,
             "user_agent": user_agent,
         }
+        if use_glass:
+            self._core_kwargs["window_chrome"] = True
+
         if _native_core is not None:
             self._core = _native_core
         elif self._core_factory is not None:
@@ -495,18 +518,6 @@ class WebView(
         self._remote_debugging_port = remote_debugging_port
         self._splash_overlay = splash_overlay
 
-        # Resolve dcc_mode: "auto" → detect DCC environment
-        if dcc_mode == "auto":
-            from auroraview.utils.thread_dispatcher import is_dcc_environment
-
-            self._dcc_mode = is_dcc_environment()
-            if self._dcc_mode:
-                from auroraview.utils.thread_dispatcher import get_current_dcc_name
-
-                dcc_name = get_current_dcc_name()
-                logger.info(f"DCC mode auto-enabled: {dcc_name} detected")
-        else:
-            self._dcc_mode = bool(dcc_mode)
         self._show_thread: Optional[threading.Thread] = None
         self._is_running = _native_core is not None
         self._auto_timer = None  # Will be set by create() factory method

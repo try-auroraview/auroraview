@@ -162,6 +162,8 @@ pub enum UserEvent {
     TrayIconDoubleClick,
     /// Request to start native window drag
     DragWindow,
+    /// A bounded request from the scoped top-level toolbar.
+    WindowChrome(auroraview_core::window_chrome::Action),
     /// Plugin event to be forwarded to WebView
     PluginEvent { event: String, data: String },
     /// Request to create a new child WebView window
@@ -485,6 +487,19 @@ fn process_webview_message(
 }
 
 impl WebViewEventHandler {
+    fn apply_window_chrome(
+        state: &Arc<Mutex<EventLoopState>>,
+        action: auroraview_core::window_chrome::Action,
+    ) {
+        if let Ok(guard) = state.lock() {
+            if let Some(window) = &guard.window {
+                if let Err(error) = action.apply(window) {
+                    tracing::warn!(%error, "Window gesture failed");
+                }
+            }
+        }
+    }
+
     /// A finite slice of the legacy business queue. Native calls execute
     /// outside EventLoopState's mutex because COM may synchronously enter a
     /// Python callback which in turn needs the event-loop state.
@@ -880,6 +895,17 @@ impl WebViewEventHandler {
                 tracing::debug!("Window resized: {:?}", size);
                 #[cfg(feature = "python-bindings")]
                 if let Ok(state) = self.state.lock() {
+                    if let (Some(window), Some(view)) = (&state.window, &state.webview) {
+                        if !window.is_decorated() {
+                            if let Ok(view) = view.try_lock() {
+                                let _ = view.evaluate_script(
+                                    &auroraview_core::window_chrome::state_script(
+                                        window.is_maximized(),
+                                    ),
+                                );
+                            }
+                        }
+                    }
                     state.emit_window_event(
                         WindowEventType::Resized,
                         serde_json::json!({
@@ -1098,6 +1124,9 @@ impl WebViewEventHandler {
                     if state_clone.lock().is_ok_and(|guard| guard.should_exit()) {
                         *control_flow = ControlFlow::Exit;
                     }
+                }
+                Event::UserEvent(UserEvent::WindowChrome(action)) => {
+                    Self::apply_window_chrome(&state_clone, action);
                 }
                 Event::UserEvent(UserEvent::CloseWindow) => {
                     #[cfg(feature = "python-bindings")]
@@ -1327,6 +1356,9 @@ impl WebViewEventHandler {
                             *control_flow = ControlFlow::Exit;
                         }
                     }
+                }
+                Event::UserEvent(UserEvent::WindowChrome(action)) => {
+                    Self::apply_window_chrome(&state_clone, action);
                 }
                 Event::UserEvent(UserEvent::CloseWindow) => {
                     tracing::info!("[OK] [poll_events_once] CloseWindow user event received");

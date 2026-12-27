@@ -1,5 +1,7 @@
 # 窗口管理 API
 
+[独立窗口材质与边框策略](./window-materials.md)
+
 AuroraView SDK 提供全面的窗口 API，用于从 JavaScript 管理 WebView 窗口。
 
 ## 概述

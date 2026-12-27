@@ -3,7 +3,7 @@
 //! This module handles configuring the WebView builder with all the handlers
 //! and settings required for the desktop mode.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use wry::WebViewBuilder as WryWebViewBuilder;
 #[cfg(target_os = "windows")]
@@ -20,21 +20,46 @@ pub fn configure_webview_builder(
     ipc_handler: Arc<IpcHandler>,
     message_queue: Arc<MessageQueue>,
     _window: &tao::window::Window,
+    proxy: tao::event_loop::EventLoopProxy<UserEvent>,
 ) -> Result<wry::WebViewBuilder<'static>, Box<dyn std::error::Error>> {
     // Create WebContext with unique user data folder per process.
     // Wry's builder borrows the context for the builder lifetime, so keep it
     // alive for the process lifetime like the previous standalone runtime did.
     let web_context = Box::leak(Box::new(create_web_context(config)?));
 
-    configure_with_context(config, ipc_handler, message_queue, web_context)
+    let managed = config.window_chrome
+        && config.decorations
+        && !config.transparent
+        && !config.headless
+        && config.parent_hwnd.is_none()
+        && auroraview_core::window_chrome::enabled();
+    configure_document(
+        config,
+        ipc_handler,
+        message_queue,
+        web_context,
+        managed.then_some(proxy),
+    )
 }
 
+#[cfg(all(target_os = "linux", feature = "experimental-hosted-gtk"))]
 /// Configure shared transport and options while borrowing an owned context.
 pub(crate) fn configure_with_context<'a>(
     config: &WebViewConfig,
     ipc_handler: Arc<IpcHandler>,
     message_queue: Arc<MessageQueue>,
     web_context: &'a mut wry::WebContext,
+) -> Result<wry::WebViewBuilder<'a>, Box<dyn std::error::Error>> {
+    configure_document(config, ipc_handler, message_queue, web_context, None)
+}
+
+/// Configure shared transport and options while borrowing an owned context.
+fn configure_document<'a>(
+    config: &WebViewConfig,
+    ipc_handler: Arc<IpcHandler>,
+    message_queue: Arc<MessageQueue>,
+    web_context: &'a mut wry::WebContext,
+    frame_proxy: Option<tao::event_loop::EventLoopProxy<UserEvent>>,
 ) -> Result<wry::WebViewBuilder<'a>, Box<dyn std::error::Error>> {
     // Create the WebView builder
     auroraview_core::webview2_runtime::ensure()?;
@@ -92,6 +117,13 @@ pub(crate) fn configure_with_context<'a>(
 
     // Build initialization script
     let mut init_script = js_assets::build_init_script(config);
+    if frame_proxy.is_some() {
+        init_script.push('\n');
+        init_script.push_str(&auroraview_core::window_chrome::initialization_script(
+            &config.title,
+            config.resizable,
+        ));
+    }
     if config.splash_overlay {
         let splash_js = auroraview_core::assets::get_splash_overlay_js();
         init_script = format!("{}\n\n// Splash Overlay\n{}", init_script, splash_js);
@@ -163,7 +195,7 @@ pub(crate) fn configure_with_context<'a>(
     );
 
     // Add IPC handler
-    webview_builder = add_ipc_handler(webview_builder, ipc_handler, message_queue);
+    webview_builder = add_ipc_handler(webview_builder, ipc_handler, message_queue, frame_proxy);
 
     Ok(webview_builder)
 }
@@ -467,12 +499,8 @@ fn add_ipc_handler<'a>(
     mut builder: wry::WebViewBuilder<'a>,
     ipc_handler: Arc<IpcHandler>,
     message_queue: Arc<MessageQueue>,
+    frame_proxy: Option<tao::event_loop::EventLoopProxy<UserEvent>>,
 ) -> wry::WebViewBuilder<'a> {
-    // Create event loop proxy holder for native window operations
-    let event_loop_proxy_holder: Arc<Mutex<Option<tao::event_loop::EventLoopProxy<UserEvent>>>> =
-        Arc::new(Mutex::new(None));
-    let event_loop_proxy_for_ipc = event_loop_proxy_holder.clone();
-
     // Create plugin router for handling plugin commands
     let plugin_router = Arc::new(std::sync::RwLock::new(
         auroraview_core::plugins::create_router_with_scope(
@@ -485,17 +513,24 @@ fn add_ipc_handler<'a>(
         #[cfg(all(target_os = "linux", feature = "experimental-hosted-gtk"))]
         if message_queue.hosted_state() != 0 && !message_queue.hosted_ipc_allowed() { return; }
         let body_str = request.body();
+        if let Some(proxy) = frame_proxy.as_ref() {
+            if let Some(action) = auroraview_core::window_chrome::decode(body_str, request.uri().host()) {
+                if matches!(action, auroraview_core::window_chrome::Action::Close) {
+                    let _ = proxy.send_event(UserEvent::CloseWindow);
+                } else {
+                    let _ = proxy.send_event(UserEvent::WindowChrome(action));
+                }
+                return;
+            }
+        }
+
         if let Ok(message) = serde_json::from_str::<serde_json::Value>(body_str) {
             if let Some(msg_type) = message.get("type").and_then(|v| v.as_str()) {
                 // Handle internal window operations
                 if msg_type == "__internal" {
-                    if let Some(action) = message.get("action").and_then(|v| v.as_str()) {
-                        if action == "drag_window" {
-                            if let Ok(proxy_guard) = event_loop_proxy_for_ipc.lock() {
-                                if let Some(proxy) = proxy_guard.as_ref() {
-                                    let _ = proxy.send_event(UserEvent::DragWindow);
-                                }
-                            }
+                    if message.get("action").and_then(|v| v.as_str()) == Some("drag_window") {
+                        if let Some(proxy) = frame_proxy.as_ref() {
+                            let _ = proxy.send_event(UserEvent::DragWindow);
                         }
                     }
                 } else if msg_type == "event" {

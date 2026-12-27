@@ -53,6 +53,8 @@ pub enum UserEvent {
     /// Close the window and exit the application
     /// This is triggered by window.close() API from JavaScript
     CloseWindow,
+    /// Frameless movement and controls are handled by the owning native loop.
+    WindowChrome(auroraview_core::window_chrome::Action),
     /// Show error page with full diagnostics
     /// Used when critical errors occur that prevent normal operation
     ShowError {

@@ -21,7 +21,7 @@ path = "src/main.rs"
 
 [dependencies]
 # Core utilities and assets
-auroraview-core = { path = "../auroraview-core", features = ["wry-builder"] }
+auroraview-core = { path = "../auroraview-core", features = ["window-chrome", "wry-builder"] }
 auroraview-telemetry = { path = "../auroraview-telemetry", features = ["sentry"] }
 
 # Frontend assets (loading, error, browser pages)
