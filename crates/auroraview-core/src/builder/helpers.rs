@@ -259,6 +259,9 @@ where
                 on_invoke(name, msg.data, msg.id);
             }
         }
+        IpcMessageType::Command => {
+            tracing::debug!("[IpcHandler] Ignoring host command: {:?}", msg.name);
+        }
         IpcMessageType::JsCallbackResult => {
             if let Some(callback_id) = msg.name {
                 on_js_callback(callback_id, msg.data);

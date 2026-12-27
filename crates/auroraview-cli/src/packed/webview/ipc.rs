@@ -86,6 +86,10 @@ pub fn handle_ipc_message(
         "invoke" => {
             handle_invoke_message(&msg, plugin_router, proxy);
         }
+        "command" => {
+            let cmd = msg.get("cmd").and_then(|v| v.as_str()).unwrap_or("");
+            tracing::debug!("[Rust] Ignoring unsupported host command: {}", cmd);
+        }
         _ => {
             tracing::warn!("Unknown IPC message type: {}", msg_type);
             if let Some(id) = msg.get("id").and_then(|v| v.as_str()) {
