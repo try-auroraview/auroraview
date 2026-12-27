@@ -153,7 +153,7 @@ def create_webview(
     html: Optional[str] = None,
     debug: bool = True,
     context_menu: bool = True,
-    frame: Optional[bool] = None,
+    frame: bool = True,
     resizable: bool = True,
     transparent: bool = False,
     background_color: Optional[str] = None,
@@ -363,3 +363,4 @@ def run_app(
         **kwargs,
     )
     wv.show()
+

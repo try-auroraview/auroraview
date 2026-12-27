@@ -47,7 +47,7 @@ class WebViewFactory:
         width: int = 800,
         height: int = 600,
         resizable: bool = True,
-        frame: Optional[bool] = None,
+        frame: bool = True,
         always_on_top: bool = False,
         transparent: bool = False,
         background_color: Optional[str] = None,
@@ -202,7 +202,7 @@ class WebViewFactory:
         width: int = 800,
         height: int = 600,
         resizable: bool = True,
-        frame: Optional[bool] = None,
+        frame: bool = True,
         parent: Optional[int] = None,
         mode: Literal["auto", "owner", "child"] = "owner",
         bridge: Union["Bridge", bool, None] = None,
@@ -314,3 +314,4 @@ class WebViewFactory:
         logger.info("[create_embedded] Remember to call process_events_ipc_only() periodically!")
 
         return instance
+

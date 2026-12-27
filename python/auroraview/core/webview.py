@@ -1101,3 +1101,4 @@ class WebView(
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:  # noqa: ARG002
         """Context manager exit."""
         self.close()
+

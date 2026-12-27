@@ -116,7 +116,7 @@ fn desktop_icon_path(icon: Option<String>) -> Option<PathBuf> {
     html=None,
     dev_tools=true,
     resizable=true,
-    decorations=None,
+    decorations=true,
     transparent=false,
     allow_new_window=false,
     allow_file_protocol=false,
@@ -152,7 +152,7 @@ fn run_desktop(
     html: Option<String>,
     dev_tools: bool,
     resizable: bool,
-    decorations: Option<bool>,
+    decorations: bool,
     transparent: bool,
     allow_new_window: bool,
     allow_file_protocol: bool,
@@ -338,7 +338,7 @@ fn run_desktop(
     html=None,
     dev_tools=true,
     resizable=true,
-    decorations=None,
+    decorations=true,
     transparent=false,
     allow_new_window=false,
     allow_file_protocol=false,
@@ -374,7 +374,7 @@ fn run_standalone(
     html: Option<String>,
     dev_tools: bool,
     resizable: bool,
-    decorations: Option<bool>,
+    decorations: bool,
     transparent: bool,
     allow_new_window: bool,
     allow_file_protocol: bool,
@@ -662,3 +662,4 @@ mod tests {
         assert!(config.allow_file_protocol);
     }
 }
+
