@@ -1,0 +1,31 @@
+/* Material controls keep tab boundaries soft while preserving toolbar height. */
+:root {
+  --bg-primary: #f9fbfe;
+  --bg-secondary: #eaf0f7;
+  --bg-tertiary: #f2f6fb;
+  --bg-hover: rgb(33 90 196 / .08);
+  --bg-active: rgb(33 90 196 / .13);
+  --text-primary: #102544;
+  --text-secondary: #53657c;
+  --border-color: rgb(36 67 104 / .10);
+  --accent-color: #215ac4;
+  --accent-hover: #18458f;
+  --av-toolbar-fill: rgb(251 253 255 / .73);
+  --av-control-shadow: inset 0 1px 0 #fff, 0 4px 12px -6px rgb(31 69 112 / .18);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-primary: #192435;
+    --bg-secondary: #101b29;
+    --bg-tertiary: #1e2e42;
+    --bg-hover: rgb(206 232 255 / .12);
+    --bg-active: rgb(206 232 255 / .20);
+    --text-primary: #f2f7fc;
+    --text-secondary: #b0c2d9;
+    --accent-color: #7edbf1;
+    --accent-hover: #a7edfb;
+    --border-color: rgb(220 237 255 / .12);
+    --av-toolbar-fill: rgb(40 54 76 / .78);
+    --av-control-shadow: inset 0 1px 0 rgb(255 255 255 / .09), 0 4px 14px -6px rgb(0 10 28 / .3);
+  }
+}
