@@ -182,19 +182,19 @@ export function ErrorOverlay() {
   ]
 
   return (
-    <div className="aurora-bg error-bg min-h-screen flex flex-col">
+    <div className="aurora-bg error-bg h-full flex flex-col">
       {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 border-b border-white/10">
+      <header className="av-lens flex flex-wrap items-center justify-between gap-2 px-5 py-3">
         <div className="flex items-center gap-3">
-          <ErrorIcon size={24} className="animate-float" />
-          <span className="text-white/60 text-sm font-medium">AuroraView Error</span>
+          <ErrorIcon size={24} />
+          <span className="text-white/80 text-sm font-medium">AuroraView Error</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-white/40 bg-white/5 px-2 py-1 rounded">
+          <span className="text-xs text-white/70 bg-white/5 px-2 py-1 rounded">
             {sourceLabel}
           </span>
           {error.timestamp && (
-            <span className="text-xs text-white/40">
+            <span className="text-xs text-white/70">
               {new Date(error.timestamp).toLocaleTimeString()}
             </span>
           )}
@@ -284,7 +284,7 @@ export function ErrorOverlay() {
 function OverviewTab({ error }: { error: ErrorInfo }) {
   if (!error.details && !error.url) {
     return (
-      <div className="text-center text-white/40 py-12">
+      <div className="text-center text-white/70 py-12">
         No additional details available
       </div>
     )
@@ -300,13 +300,13 @@ function OverviewTab({ error }: { error: ErrorInfo }) {
     <div className="space-y-4">
       {error.url && (
         <div className="bg-white/5 rounded-lg p-4">
-          <div className="text-xs text-white/40 mb-1">URL</div>
+          <div className="text-xs text-white/70 mb-1">URL</div>
           <div className="text-sm text-white/80 font-mono break-all">{error.url}</div>
         </div>
       )}
       {truncatedDetails && (
         <div className="bg-white/5 rounded-lg p-4">
-          <div className="text-xs text-white/40 mb-1">Details</div>
+          <div className="text-xs text-white/70 mb-1">Details</div>
           <div className="max-h-80 overflow-y-auto overflow-x-hidden">
             <pre className="text-sm text-white/80 font-mono whitespace-pre-wrap break-words">
               {truncatedDetails}
@@ -329,7 +329,7 @@ function StackTraceTab({
 }) {
   if (stack.length === 0) {
     return (
-      <div className="text-center text-white/40 py-12">
+      <div className="text-center text-white/70 py-12">
         No stack trace available
       </div>
     )
@@ -354,7 +354,7 @@ function StackTraceTab({
                 {frame.function || '<anonymous>'}
               </span>
             </div>
-            <span className="text-xs text-white/40 font-mono flex-shrink-0 ml-4">
+            <span className="text-xs text-white/70 font-mono flex-shrink-0 ml-4">
               {frame.file}
               {frame.line && `:${frame.line}`}
               {frame.column && `:${frame.column}`}
@@ -376,7 +376,7 @@ function StackTraceTab({
 function ConsoleTab({ messages }: { messages: ConsoleMessage[] }) {
   if (messages.length === 0) {
     return (
-      <div className="text-center text-white/40 py-12">
+      <div className="text-center text-white/70 py-12">
         No console output captured
       </div>
     )
@@ -425,7 +425,7 @@ function DiagnosticsTab({ error }: { error: ErrorInfo }) {
     <div className="bg-white/5 rounded-lg overflow-hidden">
       {Object.entries(diagnostics).map(([key, value]) => (
         <div key={key} className="flex border-b border-white/5 last:border-b-0">
-          <div className="w-40 px-4 py-3 text-xs text-white/40 bg-white/5">{key}</div>
+          <div className="w-40 px-4 py-3 text-xs text-white/70 bg-white/5">{key}</div>
           <div className="flex-1 px-4 py-3 text-sm text-white/80 font-mono break-all">
             {String(value)}
           </div>

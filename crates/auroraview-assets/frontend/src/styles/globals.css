@@ -9,7 +9,7 @@
   box-sizing: border-box;
 }
 
-html, body {
+html, body, #root {
   height: 100%;
   overflow: hidden;
 }
@@ -20,79 +20,106 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Aurora background effect */
-.aurora-bg {
-  background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
-  position: relative;
+/* Material tokens from dcc-mcp/artwork Studio 0.2.0-rc.1.
+   The runtime applies glass to navigation and controls, keeping content opaque. */
+:root {
+  --av-ink: #102544;
+  --av-signal: #16b9e6;
+  --av-cobalt: #215ac4;
+  --av-lens: rgba(236, 247, 255, .13);
+  --av-lens-solid: #1b3352;
+  --av-glint: inset 0 1px 0 rgba(255, 255, 255, .36), inset 0 -1px 0 rgba(221, 242, 255, .08);
+  --av-depth: 0 16px 60px -22px rgba(0, 17, 44, .5);
+  --av-radius: 24px;
 }
-
+.aurora-bg {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 70% 68% at 86% 6%, #4765ac 0%, transparent 83%),
+    radial-gradient(ellipse 65% 76% at 0% 90%, #167d9b 0%, transparent 83%),
+    linear-gradient(130deg, #0b192c, var(--av-ink) 65%, #152445);
+  color: #f9fcff;
+  overflow: auto;
+  min-height: 100%;
+  padding: clamp(12px, 5vw, 48px);
+}
 .aurora-bg::before {
-  content: '';
   position: absolute;
+  z-index: -1;
+  content: '';
   inset: 0;
-  background: 
-    radial-gradient(ellipse at 20% 80%, rgba(120, 119, 198, 0.3) 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 20%, rgba(255, 119, 198, 0.2) 0%, transparent 50%),
-    radial-gradient(ellipse at 40% 40%, rgba(98, 216, 243, 0.2) 0%, transparent 50%);
-  animation: aurora 8s ease-in-out infinite alternate;
+  background:
+    radial-gradient(ellipse 54% 22% at 25% 67%, rgba(59, 210, 237, .22), transparent 88%),
+    radial-gradient(ellipse 33% 22% at 74% 32%, rgba(169, 197, 255, .29), transparent 90%);
   pointer-events: none;
 }
-
-/* Error theme background */
-.error-bg::before {
-  background: 
-    radial-gradient(ellipse at 20% 80%, rgba(198, 119, 120, 0.3) 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 20%, rgba(255, 119, 119, 0.2) 0%, transparent 50%),
-    radial-gradient(ellipse at 40% 40%, rgba(243, 98, 98, 0.2) 0%, transparent 50%);
+.av-lens {
+  max-width: 100%;
+  background: var(--av-lens-solid);
+  border-radius: var(--av-radius);
+  box-shadow: var(--av-glint), var(--av-depth);
 }
-
-/* Aurora gradient text */
-.aurora-text {
-  background: linear-gradient(90deg, #62d8f3, #a78bfa, #f472b6);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .av-lens {
+    background: linear-gradient(125deg, rgba(255,255,255,.12), transparent 57%), var(--av-lens);
+    backdrop-filter: saturate(160%) blur(30px);
+    -webkit-backdrop-filter: saturate(160%) blur(30px);
+  }
 }
-
-/* Error gradient text */
-.error-text {
-  background: linear-gradient(90deg, #f36262, #f472b6, #a78bfa);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+.av-boot {
+  width: min(370px,100%);
+  margin: auto;
+  padding: clamp(18px, 5vw, 40px);
+  text-align: center;
 }
-
-/* Aurora button */
+.av-boot h1 {
+  font-size: clamp(21px, 5vw, 27px);
+  font-weight: 640;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+  margin: 12px 0 8px;
+}
+.av-boot-status { color: #deecfc; font-size: 13px; min-height: 20px; line-height: 1.5; overflow-wrap: anywhere; }
+.av-track { height: 5px; margin-top: 24px; border-radius: 999px; background: rgb(5 18 35 / 31%); overflow: hidden; }
+.av-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #72dbf0, #c1eaff 70%, #effaff);
+  border-radius: inherit;
+  transition: transform 250ms ease-out;
+  transform-origin: left;
+}
+.aurora-text, .error-text { color: #f7fbff; letter-spacing: -.02em; }
 .aurora-btn {
-  display: inline-block;
-  padding: 12px 32px;
-  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 18px;
   font-weight: 600;
-  color: white;
-  background: linear-gradient(90deg, #62d8f3, #a78bfa);
+  background: #ecf6ff;
+  box-shadow: inset 0 1px 0 white, 0 3px 15px rgba(12,28,56,.17);
   border: none;
-  border-radius: 8px;
+  color: var(--av-ink);
+  font-size: 14px;
+  border-radius: 999px;
   cursor: pointer;
-  transition: all 0.3s ease;
-  letter-spacing: 1px;
+  transition: transform 140ms ease, background-color 140ms ease;
 }
-
-.aurora-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(98, 216, 243, 0.4);
+.aurora-btn:hover { background: #fff; }
+.aurora-btn:active { transform: scale(.97); }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #8be3f7; outline-offset: 2px; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .aurora-bg { background: var(--av-ink); }
+  .aurora-bg::before { display: none; }
+  .av-lens { background: var(--av-lens-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 }
-
-.aurora-btn:active {
-  transform: translateY(0);
+@media (forced-colors: active) {
+  .av-lens, .aurora-btn, .av-track { border: 1px solid CanvasText; }
+  .av-fill { background: Highlight; }
 }
-
-/* Error button */
-.error-btn {
-  background: linear-gradient(90deg, #f36262, #f472b6);
-}
-
-.error-btn:hover {
-  box-shadow: 0 8px 20px rgba(243, 98, 98, 0.4);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .progress-indeterminate { transform: translateX(120%); }
 }
 
 /* Custom scrollbar */

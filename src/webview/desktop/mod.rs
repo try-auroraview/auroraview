@@ -193,8 +193,13 @@ pub fn create_desktop(
     // This trades disk space for reliability - each process gets isolated WebView2 state.
     // Use helper to configure WebView builder
     let build_start = std::time::Instant::now();
-    let webview_builder =
-        configure_webview_builder(&config, ipc_handler.clone(), message_queue.clone(), &window)?;
+    let webview_builder = configure_webview_builder(
+        &config,
+        ipc_handler.clone(),
+        message_queue.clone(),
+        &window,
+        event_loop.create_proxy(),
+    )?;
     let webview = webview_builder.build(&window)?;
     tracing::info!("[standalone] webview_builder.build() returned successfully");
     let build_duration = build_start.elapsed();

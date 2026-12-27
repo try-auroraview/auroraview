@@ -85,6 +85,9 @@ pub mod utils;
 pub mod webview2_runtime;
 /// Window information structures.
 pub mod window;
+/// Material title bar and native gestures for local top-level windows.
+#[cfg(feature = "window-chrome")]
+pub mod window_chrome;
 
 /// Plugin system for native desktop capabilities (re-exported from `auroraview-plugins`).
 #[cfg(feature = "plugins")]

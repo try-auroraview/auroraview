@@ -47,7 +47,7 @@ class WebViewFactory:
         width: int = 800,
         height: int = 600,
         resizable: bool = True,
-        frame: bool = True,
+        frame: Optional[bool] = None,
         always_on_top: bool = False,
         transparent: bool = False,
         background_color: Optional[str] = None,
@@ -92,7 +92,7 @@ class WebViewFactory:
             width: Window width in pixels
             height: Window height in pixels
             resizable: Make window resizable
-            frame: Show window frame (title bar, borders)
+            frame: Use system controls (True), app controls (False), or the automatic standalone style (None).
             always_on_top: Keep window always on top
             parent: Parent window handle for DCC embedding
             mode: Embedding mode ("auto", "owner", "child", "container")
@@ -202,7 +202,7 @@ class WebViewFactory:
         width: int = 800,
         height: int = 600,
         resizable: bool = True,
-        frame: bool = True,
+        frame: Optional[bool] = None,
         parent: Optional[int] = None,
         mode: Literal["auto", "owner", "child"] = "owner",
         bridge: Union["Bridge", bool, None] = None,

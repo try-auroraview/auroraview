@@ -276,6 +276,21 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
         }
     }
 
+    // A remote page never owns the window. Keep native controls for an explicit
+    // frameless overlay, a restricted style policy or an unsupported document.
+    let managed_frame = !matches!(&config.mode, PackMode::Url { .. })
+        && !config.window.transparent
+        && !config.window.frameless
+        && !config.window.strict_csp
+        && auroraview_core::window_chrome::enabled();
+    if managed_frame {
+        init_script.push('\n');
+        init_script.push_str(&auroraview_core::window_chrome::initialization_script(
+            &config.window.title,
+            config.window.resizable,
+        ));
+    }
+
     // Clone for IPC handler
     let python_backend_for_ipc = python_backend_state.clone();
     let plugin_router_for_ipc = plugin_router.clone();
@@ -451,6 +466,21 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
                 })
                 .with_initialization_script(&init_script)
                 .with_ipc_handler(move |request| {
+                    if managed_frame {
+                        if let Some(action) = auroraview_core::window_chrome::decode(
+                            request.body(),
+                            request.uri().host(),
+                        ) {
+                            let event = match action {
+                                auroraview_core::window_chrome::Action::Close => {
+                                    UserEvent::CloseWindow
+                                }
+                                action => UserEvent::WindowChrome(action),
+                            };
+                            let _ = proxy_for_ipc.send_event(event);
+                            return;
+                        }
+                    }
                     ipc::handle_ipc_message(
                         request.body(),
                         &python_backend_for_ipc,
@@ -602,6 +632,15 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
         *control_flow = ControlFlow::Wait;
 
         match event {
+            tao::event::Event::WindowEvent {
+                event: tao::event::WindowEvent::Resized(_), ..
+            } if managed_frame => {
+                if let (Ok(win), Ok(view)) = (window_for_event.try_borrow(), webview_for_event.try_borrow()) {
+                    let _ = view.evaluate_script(&auroraview_core::window_chrome::state_script(
+                        win.is_maximized(),
+                    ));
+                }
+            }
             tao::event::Event::WindowEvent {
                 event: tao::event::WindowEvent::CloseRequested,
                 ..
@@ -873,6 +912,13 @@ pub fn run_packed_webview(overlay: OverlayData, mut metrics: PackedMetrics) -> R
                                         "[Rust] SetHtml: Failed to load HTML: {}",
                                         e
                                     );
+                                }
+                            }
+                        }
+                        UserEvent::WindowChrome(action) => {
+                            if let Ok(win) = window_for_event.try_borrow() {
+                                if let Err(error) = action.apply(&win) {
+                                    tracing::warn!(%error, "Window gesture failed");
                                 }
                             }
                         }

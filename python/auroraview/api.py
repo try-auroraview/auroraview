@@ -153,7 +153,7 @@ def create_webview(
     html: Optional[str] = None,
     debug: bool = True,
     context_menu: bool = True,
-    frame: bool = True,
+    frame: Optional[bool] = None,
     resizable: bool = True,
     transparent: bool = False,
     background_color: Optional[str] = None,
@@ -191,7 +191,7 @@ def create_webview(
         html: HTML content to load (ignored if url is set)
         debug: Enable developer tools (F12)
         context_menu: Enable native right-click menu
-        frame: Show window frame (title bar, borders)
+        frame: Use system controls (True), app controls (False), or the automatic standalone style (None).
         resizable: Allow window resizing
         transparent: Enable transparent background
         background_color: Background color (CSS format)
@@ -244,7 +244,7 @@ def create_webview(
             html=html,
             dev_tools=debug,
             context_menu=context_menu,
-            frameless=not frame,
+            frameless=frame is False,
             transparent=transparent,
             background_color=background_color,
             asset_root=asset_root,

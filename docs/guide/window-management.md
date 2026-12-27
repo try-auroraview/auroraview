@@ -1,5 +1,7 @@
 # Window Management API
 
+[Standalone window materials and frame policy](./window-materials.md)
+
 The AuroraView SDK provides a comprehensive Window API for managing WebView windows from JavaScript.
 
 ## Overview
