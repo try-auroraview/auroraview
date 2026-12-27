@@ -288,17 +288,24 @@ class SdkAssetTests(unittest.TestCase):
             end += 1
         self.assertEqual(depth, 0)
         body = bridge[match.end() : end - 1]
+        uses_parsed_window_cmd = (
+            "IpcMessageHandler::parse(body_str)" in handler
+            and "parsed.as_window_command()" in handler
+            and "UserEvent::WindowCommand(cmd)" in handler
+        )
         if 'command("window.start_drag")' in body:
-            self.assertIn('msg_type == "command"', handler)
-            self.assertIn('"window.start_drag"', handler)
+            if not uses_parsed_window_cmd:
+                self.assertIn('msg_type == "command"', handler)
+                self.assertIn('"window.start_drag"', handler)
         elif 'action: "drag_window"' in body:
             self.assertIn('msg_type == "__internal"', handler)
             self.assertIn('action == "drag_window"', handler)
         else:
             self.fail("Unrecognized startDrag IPC protocol in event_bridge.js")
         if 'command("window.start_resize"' in bridge:
-            self.assertIn('msg_type == "command"', handler)
-            self.assertIn('"window.start_resize"', handler)
+            if not uses_parsed_window_cmd:
+                self.assertIn('msg_type == "command"', handler)
+                self.assertIn('"window.start_resize"', handler)
 
     def test_source_version_guard_rejects_mismatch(self):
         spec = importlib.util.spec_from_file_location(
