@@ -47,3 +47,17 @@ workspace feature unification hiding optional dependencies. It also checks both
 asset configurations and the checked native-parent-handle boundary.
 `vx just test-core-python-boundaries` exercises lazy imports and retained-host
 ownership with a freshly built native Python extension.
+
+## Packaging feature alignment (`extension-bundling`)
+
+`crates/auroraview-pack/Cargo.toml` currently differs from the standalone
+`try-auroraview/auroraview-cli` repository:
+
+| Repository | `auroraview-extensions` dependency | `extension-bundling` feature |
+| --- | --- | --- |
+| `try-auroraview/auroraview` | unconditional path dep (`../auroraview-extensions`) | not defined (`default = []`) |
+| `try-auroraview/auroraview-cli` | optional pinned git dep (`rev = "92d2be8d8943db5ddd0cd0e55fe398f86f21fd9f"`) | `default = ["extension-bundling"]`, `extension-bundling = ["dep:auroraview-extensions"]` |
+
+Keep this difference explicit until the standalone CLI and packaging crates
+share a published dependency baseline; do not assume `extension-bundling`
+exists in the main repository's `auroraview-pack` manifest.
