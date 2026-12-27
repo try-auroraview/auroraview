@@ -196,9 +196,9 @@ class TestHostAdapterAndRegistry:
 
         reg = HostRegistry()
         reg.register(StandaloneHostAdapter, priority=AdapterPriority.STANDALONE)
-        count = reg.load_entry_points()
+        errors = reg.load_entry_points()
 
-        assert count == 1
+        assert "invalid_entry_point" in errors
         assert "lazy_dcc" in reg.names()
         # Not instantiated until detect() probes it
         assert imported == []
@@ -208,12 +208,12 @@ class TestHostAdapterAndRegistry:
         assert selection.name == "lazy_dcc"
         assert imported == ["instantiated"]
 
-    def test_register_builtins_idempotent_with_entry_points(self, monkeypatch):
+    def test_register_builtins_does_not_scan_entry_points(self, monkeypatch):
         calls = []
         self._patch_entry_points(monkeypatch, lambda: calls.append("probed") or [])
 
         reg = HostRegistry()
         reg.register_builtins()
         reg.register_builtins()
-        assert calls == ["probed"]
+        assert calls == []
         assert "standalone" in reg.names()

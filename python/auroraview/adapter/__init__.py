@@ -77,12 +77,9 @@ gracefully.
 
 from __future__ import annotations
 
-import logging
 import os
 from contextlib import contextmanager
 from typing import Any, Callable, Iterator, List, Optional, Tuple, Type, Union
-
-logger = logging.getLogger(__name__)
 
 from .backends import (
     ENV_BACKEND,
@@ -215,7 +212,6 @@ class HostRegistry(object):
     def __init__(self) -> None:
         self._registry: Registry = Registry(base=HostAdapter, kind="host adapter")
         self._builtins_registered = False
-        self._entry_points_loaded = False
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
@@ -249,7 +245,6 @@ class HostRegistry(object):
         with REGISTRY_LOCK:
             self._registry.clear()
             self._builtins_registered = False
-            self._entry_points_loaded = False
 
     def names(self) -> List[str]:
         """Registered adapter names in priority order."""
@@ -341,7 +336,7 @@ class HostRegistry(object):
         return selection.value.info()
 
     def register_builtins(self) -> None:
-        """Register the built-in host adapters and entry points. Idempotent."""
+        """Register the built-in host adapters. Idempotent."""
         with REGISTRY_LOCK:
             if self._builtins_registered:
                 return
@@ -350,8 +345,6 @@ class HostRegistry(object):
             self.register(PowerPointHostAdapter, priority=AdapterPriority.NON_PYTHON)
             self.register(StandaloneHostAdapter, priority=AdapterPriority.STANDALONE)
             self._builtins_registered = True
-            if not self._entry_points_loaded:
-                self.load_entry_points()
 
 
 _HOST_REGISTRY = HostRegistry()

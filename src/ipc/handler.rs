@@ -533,32 +533,52 @@ impl IpcHandler {
         self.python_callbacks.remove(event);
     }
 
-    /// Remove a specific callback by subscription ID
+    /// Remove a specific callback by subscription ID without dropping callbacks under a shard lock.
     #[allow(dead_code)]
     pub fn off_by_id(&self, event: &str, sub_id: u64) -> bool {
-        let mut removed = false;
-
+        let mut detached_rust = Vec::new();
         if let Some(mut entry) = self.callbacks.get_mut(event) {
-            let before = entry.len();
-            entry.retain(|item| item.id != sub_id);
-            if entry.len() < before {
-                removed = true;
+            let mut i = 0;
+            while i < entry.len() {
+                if entry[i].id == sub_id {
+                    detached_rust.push(entry.swap_remove(i));
+                } else {
+                    i += 1;
+                }
             }
         }
         self.callbacks.remove_if(event, |_, v| v.is_empty());
 
         #[cfg(feature = "python-bindings")]
+        let mut detached_python = Vec::new();
+        #[cfg(feature = "python-bindings")]
         {
             if let Some(mut entry) = self.python_callbacks.get_mut(event) {
-                let before = entry.len();
-                entry.retain(|item| item.id != sub_id);
-                if entry.len() < before {
-                    removed = true;
+                let mut i = 0;
+                while i < entry.len() {
+                    if entry[i].id == sub_id {
+                        detached_python.push(entry.swap_remove(i));
+                    } else {
+                        i += 1;
+                    }
                 }
             }
             self.python_callbacks.remove_if(event, |_, v| v.is_empty());
         }
 
+        let removed = !detached_rust.is_empty() || {
+            #[cfg(feature = "python-bindings")]
+            {
+                !detached_python.is_empty()
+            }
+            #[cfg(not(feature = "python-bindings"))]
+            {
+                false
+            }
+        };
+        drop(detached_rust);
+        #[cfg(feature = "python-bindings")]
+        drop(detached_python);
         removed
     }
 
