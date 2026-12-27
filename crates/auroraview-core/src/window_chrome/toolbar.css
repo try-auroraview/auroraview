@@ -1,0 +1,99 @@
+:host {
+  all: initial;
+  position: fixed;
+  display: block;
+  z-index: 2147483630;
+  inset: 0 0 auto;
+  box-sizing: border-box;
+  font: 500 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", sans-serif;
+  color: var(--av-window-ink, #102544);
+  --pane: rgba(248, 252, 255, .76);
+  --surface: #f4f8fc;
+  --hover: rgba(60, 93, 137, .11);
+  --reflection: inset 0 1px 0 rgba(255, 255, 255, .90), inset 0 -1px rgba(255,255,255,.26);
+  --edge: rgba(31, 73, 110, .1);
+  --focus: #215ac4;
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 44px;
+  gap: 3px;
+  padding: 0 9px 0 16px;
+  background: var(--surface);
+  box-shadow: var(--reflection), 0 3px 16px -9px var(--edge);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+.drag {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 12px;
+  padding-right: 10px;
+}
+.title { font-weight: 600; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; letter-spacing: -.01em; }
+button {
+  color: inherit;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  border-radius: 999px;
+  cursor: default;
+  touch-action: manipulation;
+  transition: background-color 120ms ease-out, transform 100ms ease-out;
+}
+button:hover { background: var(--hover); }
+button.close:hover { background: #c33943; color: white; }
+button:active { transform: scale(.96); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.edge { position: fixed; z-index: 1; touch-action: none; }
+:host([data-maximized]) .edge { display: none; }
+.n,.s { inset-inline: 9px; height: 5px; cursor: ns-resize; }
+.w,.e { inset-block: 9px; width: 5px; cursor: ew-resize; }
+.n,.ne,.nw { top: 0; }
+.e,.se,.ne { right: 0; }
+.s,.se,.sw { bottom: 0; }
+.w,.nw,.sw { left: 0; }
+.ne,.nw,.se,.sw { width: 9px; height: 9px; }
+.ne,.sw { cursor: nesw-resize; }
+.se,.nw { cursor: nwse-resize; }
+@media (prefers-color-scheme: dark) {
+  :host {
+    color: var(--av-window-ink, #f1f6ff);
+    --pane: rgba(24, 35, 51, .76);
+    --surface: #192330;
+    --hover: rgba(233, 245, 255, .13);
+    --reflection: inset 0 1px rgba(255,255,255,.11), inset 0 -1px rgba(255,255,255,.035);
+    --edge: rgba(0, 0, 0, .28);
+    --focus: #80d9ee;
+  }
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .bar {
+    background: linear-gradient(110deg, rgba(123, 211, 239, .10), transparent 38%, rgba(123, 142, 236, .055)), var(--pane);
+    -webkit-backdrop-filter: blur(26px) saturate(155%);
+    backdrop-filter: blur(26px) saturate(155%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button,button:active { transform: none; transition: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .bar { background: var(--surface); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (forced-colors: active) {
+  .bar { background: Canvas; color: CanvasText; border-bottom: 1px solid CanvasText; }
+  button { color: ButtonText; border: 1px solid ButtonText; }
+  button:focus-visible { outline-color: Highlight; }
+}

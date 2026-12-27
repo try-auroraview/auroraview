@@ -37,7 +37,7 @@ fn desktop_icon_path(icon: Option<String>) -> Option<PathBuf> {
 ///     html (str, optional): HTML content to load
 ///     dev_tools (bool, optional): Enable developer tools (default: True)
 ///     resizable (bool, optional): Make window resizable (default: True)
-///     decorations (bool, optional): Show window decorations (default: True)
+///     decorations (bool, optional): Set an explicit frame policy or use the local title bar.
 ///     transparent (bool, optional): Make window transparent (default: False)
 ///     allow_new_window (bool, optional): Allow opening new windows (default: False)
 ///     allow_file_protocol (bool, optional): Enable file:// protocol support (default: False)
@@ -222,7 +222,11 @@ fn run_desktop(
         html: processed_html,
         dev_tools,
         resizable,
+        // `run_desktop` is the low-level compatibility runner. The higher-level
+        // `WebView` path owns automatic glass title-bar selection and passes the
+        // explicit `window_chrome` flag to the native core.
         decorations,
+        window_chrome: false,
         transparent,
         always_on_top,
         background_color: None, // Will use loading screen instead

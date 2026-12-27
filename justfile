@@ -117,6 +117,14 @@ test-companion:
     vx cargo test --locked --release -p auroraview-core --features client-example --test companion_protocol --test client_tests --test client_assets_tests
     vx cargo clippy --locked --release -p auroraview-core --features client-example --example client --test companion_protocol -- -D warnings
 
+# Check the shared native title bar and Web SDK command envelope.
+test-window-chrome:
+    vx cargo test --locked --release -p auroraview-core --features window-chrome --test window_chrome_tests
+
+# Build the native launcher used to preview local web applications.
+build-window-cli: assets-build
+    vx cargo build --locked --release -p auroraview-cli --bin auroraview-cli
+
 # Check canonical repository links without building or installing dependencies.
 check-repository-links:
     vx python scripts/check_repository_links.py

@@ -94,6 +94,7 @@ wry-builder = ["wry", "dep:raw-window-handle", "dep:percent-encoding", "webview2
 # Native Windows dependency checks, independent of the Wry renderer.
 webview2-runtime = ["dep:webview2-com"]
 client-example = ["wry-builder", "dep:tao"]
+window-chrome = ["dep:tao"]
 # Re-export the native plugin system as `auroraview_core::plugins`
 plugins = ["dep:auroraview-plugins"]
 # Desktop browser UI pages (`assets::get_browser_controller_html`)

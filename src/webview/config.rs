@@ -332,6 +332,9 @@ pub struct WebViewConfig {
     /// Window decorations (title bar, borders)
     pub decorations: bool,
 
+    /// A local standalone document may ask for the shared glass frame.
+    pub window_chrome: bool,
+
     /// Always on top
     pub always_on_top: bool,
 
@@ -629,6 +632,7 @@ impl Default for WebViewConfig {
             context_menu: true,
             resizable: true,
             decorations: true,
+            window_chrome: false,
             always_on_top: false,
             transparent: false,
             background_color: None,    // System default (usually white)

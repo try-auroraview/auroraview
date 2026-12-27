@@ -1,16 +1,8 @@
+@import "../styles/browser-material.css";
+
 /* Browser Controller theme CSS variables */
 :root {
-  --bg-primary: #ffffff;
-  --bg-secondary: #f3f3f3;
-  --bg-tertiary: #f9f9f9;
-  --bg-hover: rgba(0,0,0,0.04);
-  --bg-active: rgba(0,0,0,0.08);
-  --text-primary: #1a1a1a;
-  --text-secondary: #444444;
   --text-disabled: #888888;
-  --border-color: #e5e5e5;
-  --accent-color: #0078d4;
-  --accent-hover: #106ebe;
   --error-color: #d13438;
   --success-color: #107c10;
   --warning-color: #ffb900;
@@ -20,17 +12,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg-primary: #202020;
-    --bg-secondary: #2d2d2d;
-    --bg-tertiary: #383838;
-    --bg-hover: rgba(255,255,255,0.08);
-    --bg-active: rgba(255,255,255,0.12);
-    --text-primary: #ffffff;
-    --text-secondary: #b0b0b0;
     --text-disabled: #666666;
-    --border-color: #3d3d3d;
-    --accent-color: #60cdff;
-    --accent-hover: #4cc2ff;
     --window-control-hover: rgba(255,255,255,0.1);
     --window-close-hover: #c42b1c;
   }
@@ -423,4 +405,29 @@ body {
 .scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.tab-bar { gap: 4px; padding: 3px 8px; border-bottom: none; }
+.tab { border: 0; border-radius: 12px; }
+.tab.active, .url-bar {
+  border: 0;
+  border-radius: 16px;
+  background: var(--av-toolbar-fill);
+  box-shadow: var(--av-control-shadow);
+}
+.toolbar { border-bottom: none; gap: 6px; }
+.url-bar { border-radius: 999px; }
+.url-bar.focused { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+.nav-btn, .new-tab-btn, .window-btn, .tab-close { border-radius: 999px; }
+.window-controls { gap: 2px; align-items: center; }
+@supports (backdrop-filter: blur(2px)) {
+  .toolbar, .tab.active { backdrop-filter: saturate(145%) blur(18px); }
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .toolbar, .tab.active, .url-bar {
+    background: var(--bg-primary);
+    backdrop-filter: none;
+    box-shadow: none;
+    outline: 1px solid currentColor;
+  }
 }

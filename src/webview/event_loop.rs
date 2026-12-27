@@ -162,6 +162,8 @@ pub enum UserEvent {
     TrayIconDoubleClick,
     /// Request to start native window drag
     DragWindow,
+    /// A bounded request from the scoped top-level toolbar.
+    WindowChrome(auroraview_core::window_chrome::Action),
     /// Plugin event to be forwarded to WebView
     PluginEvent { event: String, data: String },
     /// Request to create a new child WebView window
@@ -215,6 +217,9 @@ pub struct EventLoopState {
     is_visible: bool,
     /// Track window focus state for event deduplication
     is_focused: bool,
+    /// Track last reported maximized state for window chrome deduplication
+    #[cfg(feature = "python-bindings")]
+    last_chrome_maximized: Option<bool>,
 }
 
 impl EventLoopState {
@@ -233,6 +238,8 @@ impl EventLoopState {
             window_style_hints: None,
             is_visible: false,
             is_focused: false,
+            #[cfg(feature = "python-bindings")]
+            last_chrome_maximized: None,
         }
     }
 
@@ -249,6 +256,8 @@ impl EventLoopState {
             window_style_hints: None,
             is_visible: false,
             is_focused: false,
+            #[cfg(feature = "python-bindings")]
+            last_chrome_maximized: None,
         }
     }
 
@@ -485,6 +494,23 @@ fn process_webview_message(
 }
 
 impl WebViewEventHandler {
+    fn apply_window_chrome(
+        state: &Arc<Mutex<EventLoopState>>,
+        action: auroraview_core::window_chrome::Action,
+    ) {
+        let window = state.lock().ok().and_then(|mut guard| guard.window.take());
+        if let Some(window) = window {
+            if let Err(error) = action.apply(&window) {
+                tracing::warn!(%error, "Window gesture failed");
+            }
+            if let Ok(mut guard) = state.lock() {
+                if guard.window.is_none() {
+                    guard.window = Some(window);
+                }
+            }
+        }
+    }
+
     /// A finite slice of the legacy business queue. Native calls execute
     /// outside EventLoopState's mutex because COM may synchronously enter a
     /// Python callback which in turn needs the event-loop state.
@@ -879,7 +905,26 @@ impl WebViewEventHandler {
             WindowEvent::Resized(size) => {
                 tracing::debug!("Window resized: {:?}", size);
                 #[cfg(feature = "python-bindings")]
-                if let Ok(state) = self.state.lock() {
+                let pending_chrome_script = if let Ok(state) = self.state.try_lock() {
+                    let script = if let (Some(window), Some(view)) = (&state.window, &state.webview)
+                    {
+                        if !window.is_decorated() {
+                            let maximized = window.is_maximized();
+                            if state.last_chrome_maximized != Some(maximized) {
+                                Some((
+                                    Arc::clone(view),
+                                    maximized,
+                                    auroraview_core::window_chrome::state_script(maximized),
+                                ))
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
                     state.emit_window_event(
                         WindowEventType::Resized,
                         serde_json::json!({
@@ -887,6 +932,19 @@ impl WebViewEventHandler {
                             "height": size.height
                         }),
                     );
+                    script
+                } else {
+                    None
+                };
+                #[cfg(feature = "python-bindings")]
+                if let Some((view, maximized, script)) = pending_chrome_script {
+                    if let Ok(view) = view.try_lock() {
+                        if view.evaluate_script(&script).is_ok() {
+                            if let Ok(mut state) = self.state.try_lock() {
+                                state.last_chrome_maximized = Some(maximized);
+                            }
+                        }
+                    }
                 }
             }
             WindowEvent::Moved(position) => {
@@ -1098,6 +1156,9 @@ impl WebViewEventHandler {
                     if state_clone.lock().is_ok_and(|guard| guard.should_exit()) {
                         *control_flow = ControlFlow::Exit;
                     }
+                }
+                Event::UserEvent(UserEvent::WindowChrome(action)) => {
+                    Self::apply_window_chrome(&state_clone, action);
                 }
                 Event::UserEvent(UserEvent::CloseWindow) => {
                     #[cfg(feature = "python-bindings")]
@@ -1327,6 +1388,9 @@ impl WebViewEventHandler {
                             *control_flow = ControlFlow::Exit;
                         }
                     }
+                }
+                Event::UserEvent(UserEvent::WindowChrome(action)) => {
+                    Self::apply_window_chrome(&state_clone, action);
                 }
                 Event::UserEvent(UserEvent::CloseWindow) => {
                     tracing::info!("[OK] [poll_events_once] CloseWindow user event received");
