@@ -22,9 +22,9 @@
 use crossbeam_channel::{bounded, Receiver, Sender, TrySendError};
 use ipckit::graceful::ShutdownState;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(all(target_os = "linux", feature = "experimental-hosted-gtk"))]
 use std::sync::atomic::AtomicU8;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 // Import UserEvent from webview event_loop module
