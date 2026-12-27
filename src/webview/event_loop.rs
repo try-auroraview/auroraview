@@ -498,10 +498,14 @@ impl WebViewEventHandler {
         state: &Arc<Mutex<EventLoopState>>,
         action: auroraview_core::window_chrome::Action,
     ) {
-        if let Ok(guard) = state.lock() {
-            if let Some(window) = &guard.window {
-                if let Err(error) = action.apply(window) {
-                    tracing::warn!(%error, "Window gesture failed");
+        let window = state.lock().ok().and_then(|mut guard| guard.window.take());
+        if let Some(window) = window {
+            if let Err(error) = action.apply(&window) {
+                tracing::warn!(%error, "Window gesture failed");
+            }
+            if let Ok(mut guard) = state.lock() {
+                if guard.window.is_none() {
+                    guard.window = Some(window);
                 }
             }
         }
@@ -901,16 +905,15 @@ impl WebViewEventHandler {
             WindowEvent::Resized(size) => {
                 tracing::debug!("Window resized: {:?}", size);
                 #[cfg(feature = "python-bindings")]
-                let pending_chrome_script = if let Ok(mut state) = self.state.lock() {
+                let pending_chrome_script = if let Ok(state) = self.state.try_lock() {
                     let script = if let (Some(window), Some(view)) = (&state.window, &state.webview)
                     {
                         if !window.is_decorated() {
                             let maximized = window.is_maximized();
-                            let view = Arc::clone(view);
                             if state.last_chrome_maximized != Some(maximized) {
-                                state.last_chrome_maximized = Some(maximized);
                                 Some((
-                                    view,
+                                    Arc::clone(view),
+                                    maximized,
                                     auroraview_core::window_chrome::state_script(maximized),
                                 ))
                             } else {
@@ -934,9 +937,13 @@ impl WebViewEventHandler {
                     None
                 };
                 #[cfg(feature = "python-bindings")]
-                if let Some((view, script)) = pending_chrome_script {
+                if let Some((view, maximized, script)) = pending_chrome_script {
                     if let Ok(view) = view.try_lock() {
-                        let _ = view.evaluate_script(&script);
+                        if view.evaluate_script(&script).is_ok() {
+                            if let Ok(mut state) = self.state.try_lock() {
+                                state.last_chrome_maximized = Some(maximized);
+                            }
+                        }
                     }
                 }
             }

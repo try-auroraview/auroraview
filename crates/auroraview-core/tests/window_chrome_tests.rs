@@ -1,6 +1,6 @@
 #![cfg(feature = "window-chrome")]
 
-use auroraview_core::window_chrome::{decode, enabled, initialization_script, Action};
+use auroraview_core::window_chrome::{decode, enabled, initialization_script, state_script, Action};
 use rstest::rstest;
 use serde_json::json;
 use tao::window::ResizeDirection;
@@ -102,4 +102,13 @@ fn enabled_respects_env_override() {
         Some(v) => std::env::set_var("AURORAVIEW_WINDOW_FRAME", v),
         None => std::env::remove_var("AURORAVIEW_WINDOW_FRAME"),
     }
+}
+
+#[rstest]
+#[case(true)]
+#[case(false)]
+fn state_script_reports_maximized_flag(#[case] maximized: bool) {
+    let script = state_script(maximized);
+    assert!(script.contains("window.auroraview.trigger('window:chrome'"));
+    assert!(script.contains(&format!("{{maximized:{maximized}}}")));
 }

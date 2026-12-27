@@ -185,6 +185,7 @@ jobs:
           cargo test -p auroraview-core
           cargo clippy -p auroraview-core -- -D warnings
           cargo test -p auroraview-core --features plugins,http-discovery,wry-builder
+          cargo test -p auroraview-core --features window-chrome --test window_chrome_tests
           cargo clippy -p auroraview-core --all-targets --features plugins,http-discovery,wry-builder -- -D warnings
 
       - name: Guard optional auroraview-core dependencies
