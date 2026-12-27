@@ -213,13 +213,6 @@ fn run_desktop(
         html
     };
 
-    // Only the default policy for local, non-overlay desktop content uses our toolbar.
-    let window_chrome = decorations.is_none()
-        && !tool_window
-        && !transparent
-        && !headless
-        && (processed_html.is_some() || url.as_deref().is_some_and(|url| url.starts_with("file:")));
-
     // Create config
     let config = WebViewConfig {
         title,
@@ -229,8 +222,11 @@ fn run_desktop(
         html: processed_html,
         dev_tools,
         resizable,
-        decorations: decorations.unwrap_or(true),
-        window_chrome,
+        // `run_desktop` is the low-level compatibility runner. The higher-level
+        // `WebView` path owns automatic glass title-bar selection and passes the
+        // explicit `window_chrome` flag to the native core.
+        decorations,
+        window_chrome: false,
         transparent,
         always_on_top,
         background_color: None, // Will use loading screen instead
@@ -662,4 +658,3 @@ mod tests {
         assert!(config.allow_file_protocol);
     }
 }
-
