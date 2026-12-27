@@ -96,7 +96,8 @@ class Selection(unittest.TestCase):
         sdk = ["packages/auroraview-sdk/src/index.ts"]
         docs = ["docs/zh/guide/api.md"]
         sdk_jobs = set(route.plan(sdk)["jobs"])
-        self.assertTrue({"sdk-build", "gallery-pack", "pre-build"} <= sdk_jobs)
+        self.assertEqual(sdk_jobs, {"commitlint"})
+        self.assertNotIn("sdk-build", sdk_jobs)
         self.assertNotIn("rust-tests", sdk_jobs)
         self.assertEqual(set(route.plan(docs + sdk)["jobs"]), sdk_jobs | {"docs-build"})
         self.assertIn("vx just ci-docs-build", build_command_plan(docs + sdk))
@@ -124,7 +125,7 @@ class Selection(unittest.TestCase):
                 self.assertTrue(result["full"])
                 self.assertIn("auroraview-core", result["crates"])
                 self.assertTrue(
-                    {"pre-build", "sdk-build", "rust-crates", "docs-build", "dcc"}
+                    {"pre-build", "rust-crates", "docs-build", "dcc"}
                     <= set(result["jobs"])
                 )
         self.assertTrue(route.plan([], "workflow_dispatch")["full"])
@@ -215,10 +216,8 @@ class Wiring(unittest.TestCase):
         verify = release["check-pr-artifacts"]["steps"][-1]["with"]["script"]
         self.assertIn("source.tree.sha === target.tree.sha", verify)
         self.assertIn("wheelNames.every(hasArtifact)", verify)
-        self.assertIn("sdkJobs.every", verify)
-        self.assertIn("job.conclusion === 'success'", verify)
+        self.assertIn("run.conclusion !== 'success'", verify)
         self.assertIn("wheels-macos-universal2-apple-darwin", verify)
-        self.assertIn("pr-sdk-npm-consumer", verify)
         self.assertNotIn("sdk-build", route.plan([], "push")["jobs"])
         self.assertIn("artifacts-available != 'true'", release["build-wheels"]["if"])
 
