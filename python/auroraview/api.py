@@ -363,4 +363,3 @@ def run_app(
         **kwargs,
     )
     wv.show()
-
