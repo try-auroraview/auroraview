@@ -234,7 +234,7 @@ parent                                     child
 | 子进程 | Rust | `crates/auroraview-core/src/parent_ipc/` |
 | 子进程（无界面演示） | Rust | `crates/auroraview-core/examples/parent_ipc_child.rs` |
 | 父进程 | PowerShell | `examples/parent_ipc/parent_host.ps1` |
-| 父进程 | Python | `gallery/backend/child_manager.py` |
+| 父进程 | Python | [Gallery child manager](https://github.com/try-auroraview/auroraview-gallery/blob/main/backend/child_manager.py) |
 
 PowerShell 父进程是跨语言证明：它手工拼 JSON、完成握手、往返事件并验证断连，
 全程不涉及 Python。
@@ -358,8 +358,8 @@ with ChildContext() as ctx:
 ### 从父窗口到子窗口
 
 ```python
-# 在父窗口中（如 Gallery）
-from gallery.backend.child_manager import get_manager
+# 在独立 Gallery 仓库中运行
+from backend.child_manager import get_manager
 
 manager = get_manager()
 

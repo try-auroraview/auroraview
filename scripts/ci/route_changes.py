@@ -126,7 +126,6 @@ def plan(paths: list[str], event: str = "pull_request") -> dict:
     python = [p for p in code if p.startswith(("python/", "tests/")) and p not in rust]
     # Scoped contract workflows cover native bindings and the external skill.
     scoped = (
-        "packages/auroraview-sdk/",
         "bindings/",
         "packages/auroraview-node/",
         "examples/",
@@ -196,10 +195,10 @@ def plan(paths: list[str], event: str = "pull_request") -> dict:
         if cli:
             jobs.add("cli-build")
         if sdk:
-            jobs.add("sdk-build")
-        if root or python or sdk or dcc:
+            jobs.add("verify-sdk-release")
+        if root or python or dcc:
             jobs.add("pre-build")
-        if root or py_source or sdk:
+        if root or py_source:
             jobs.add("wheel-build")
         if root or (python and host == "all"):
             jobs.add("python-tests")

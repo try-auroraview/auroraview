@@ -591,7 +591,7 @@ class TestPackedModeIntegration:
         def register_handler(method: str, func: Callable):
             bound_functions[method] = func
 
-        # Register some handlers like the Gallery does
+        # Register handlers on the packed service
         def get_samples():
             return [{"name": "sample1"}, {"name": "sample2"}]
 

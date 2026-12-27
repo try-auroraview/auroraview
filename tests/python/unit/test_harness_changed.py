@@ -55,6 +55,18 @@ def test_build_command_plan_has_no_gallery_checks():
     assert build_command_plan(["gallery/src/main.ts"]) == ["vx just harness-quick"]
 
 
+def test_build_command_plan_verifies_public_sdk_once():
+    files = [
+        "crates/auroraview-core/src/assets/js/core/event_bridge.js",
+        "crates/auroraview-extensions/src/assets/js/chrome_polyfill.js",
+    ]
+    assert build_command_plan(files) == [
+        "vx just test-rust-fast",
+        "vx just test-sdk-release",
+        "vx just check-sdk-release",
+    ]
+
+
 def test_classify_changes_marks_docs_for_markdown_files():
     flags = classify_changes(["README.md"])
     assert flags["docs"] is True

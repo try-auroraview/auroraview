@@ -245,7 +245,7 @@ reports it, and keeps reading.
 | Child | Rust | `crates/auroraview-core/src/parent_ipc/` |
 | Child (headless demo) | Rust | `crates/auroraview-core/examples/parent_ipc_child.rs` |
 | Parent | PowerShell | `examples/parent_ipc/parent_host.ps1` |
-| Parent | Python | `gallery/backend/child_manager.py` |
+| Parent | Python | [Gallery child manager](https://github.com/try-auroraview/auroraview-gallery/blob/main/backend/child_manager.py) |
 
 The PowerShell parent is the cross-language proof: it hand-writes JSON, performs
 the handshake, round-trips events, and exercises disconnect — with no Python
@@ -372,8 +372,8 @@ with ChildContext() as ctx:
 ### From Parent to Child
 
 ```python
-# In parent (e.g., Gallery)
-from gallery.backend.child_manager import get_manager
+# In the standalone Gallery checkout
+from backend.child_manager import get_manager
 
 manager = get_manager()
 

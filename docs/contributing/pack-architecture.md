@@ -5,9 +5,9 @@ user-facing [Application Packing](../guide/packing.md) guide or the crate
 README. Preserved here when the `.codebuddy/` agent configuration directory was
 removed; the constraints below are still normative.
 
-The `REPOSITORY` metadata in `Cargo.toml`, `pyproject.toml`,
-`packages/auroraview-sdk/package.json` and the install scripts must all agree —
-`vx just check-repository-links` enforces this.
+Core's Cargo and Python repository URLs and the install scripts must agree.
+Run `vx just check-repository-links` for these identities and
+`vx just check-sdk-release` for the independent Web SDK publisher.
 
 ## Builders
 

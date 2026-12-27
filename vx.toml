@@ -7,7 +7,7 @@ just = "latest"
 # track the newest python-build-standalone patch (3.11.16 from 20260924), which
 # the vx install-side version index then cannot resolve -- `vx install python`
 # fails with "No version found for python matching '3.11.16'" and takes the
-# gallery / macOS arm64 CLI release jobs down. Bump the patch deliberately
+# macOS arm64 CLI release job down. Bump the patch deliberately
 # (lock + CI + local together); vx-lock-guard verifies the pinned version
 # actually installs.
 python = "3.11.15"

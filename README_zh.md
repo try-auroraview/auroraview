@@ -616,7 +616,15 @@ panel.show()
 
 ### 交互式 Gallery 示例中心
 
-交互式 Gallery 已迁移到独立仓库：[try-auroraview/auroraview-gallery](https://github.com/try-auroraview/auroraview-gallery)。
+[Gallery](https://github.com/try-auroraview/auroraview-gallery) 单独维护界面、Python 宿主、打包和发布。它和 DCC 面板共用 [`@auroraview/sdk`](https://github.com/try-auroraview/auroraview-web-sdk)。在 Gallery 仓库中运行以下命令。
+
+```bash
+vx just install
+vx just build
+vx just test-sdk
+vx just pack
+vx just verify-pack
+```
 
 ### 安装 `auroraview-cli`
 
@@ -749,6 +757,9 @@ vx just build
 vx just harness-quick
 vx just harness-verify
 
+# 校验独立发布的 Web SDK
+vx just test-sdk-release
+vx just check-sdk-release
 ```
 
 ### 目录结构
@@ -768,8 +779,7 @@ auroraview/
 │   └── auroraview-testing/     # Rust 测试工具
 ├── python/auroraview/          # Python 包（AuroraView、QtWebView、run_desktop、testing）
 ├── packages/
-│   └── auroraview-sdk/         # TypeScript 前端 SDK
-├── gallery/                    # React 交互式示例应用（E2E 基准）
+│   └── auroraview-node/        # Node.js 绑定
 ├── examples/                   # 可运行的 Python 与 DCC 示例
 ├── assets/brand/               # 无损 SVG 品牌源文件与自动导出管线
 ├── docs/                       # VitePress 中英文文档站

@@ -154,6 +154,9 @@ jobs:
           tools: 'just python uv'
           cache: 'false'
 
+      - name: Check release contracts
+        if: needs.path-filter.outputs.full == 'true'
+        run: vx just test-release-workflows
 
       - uses: ./.github/actions/cache-setup
         if: needs.path-filter.outputs.crates != '[]'
@@ -280,16 +283,13 @@ jobs:
           cargo clippy "${args[@]}" --all-targets --all-features -- -D warnings
 
   # =============================================================================
-  # SDK Build - TypeScript SDK (parallel, no dependencies)
+  # Verify the public SDK and all checked-in injection scripts.
   # =============================================================================
-  sdk-build:
-    name: SDK CI
+  verify-sdk-release:
+    name: Verify published Web SDK
     needs: [path-filter]
-    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'sdk-build')
-    uses: ./.github/workflows/sdk-ci.yml
-    with:
-      artifact-prefix: 'pr-'
-    secrets: inherit
+    if: contains(fromJSON(needs.path-filter.outputs.jobs), 'verify-sdk-release')
+    uses: ./.github/workflows/verify-sdk-release.yml
 
   # =============================================================================
   # Pre-build Wheels - Build ABI3 wheels for all platforms
@@ -299,24 +299,16 @@ jobs:
     name: Pre-build Wheel (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
-    needs: [path-filter, sdk-build]
+    needs: [path-filter]
     if: |
       !cancelled() && needs.path-filter.result == 'success' &&
-      contains(fromJSON(needs.path-filter.outputs.jobs), 'pre-build') &&
-      (needs.sdk-build.result == 'success' || needs.sdk-build.result == 'skipped')
+      contains(fromJSON(needs.path-filter.outputs.jobs), 'pre-build')
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(needs.path-filter.outputs.platforms) }}
     steps:
       - uses: actions/checkout@v7
-
-      - name: Download SDK assets
-        if: needs.sdk-build.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-sdk-assets
-          path: crates/auroraview-core/src/assets/js/
 
       - name: Build and Test Wheel
         uses: ./.github/actions/build-wheel
@@ -640,6 +632,19 @@ jobs:
             tests/test_thread_safety_diagnosis.py \
             -v --tb=short --cov=auroraview --cov-report=xml --timeout=60
 
+      - name: Test process plugins and host lifecycle contracts
+        if: matrix.python-version == '3.11'
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_API: pyside6
+          CI: 'true'
+        run: |
+          pytest tests/python/integration/test_process_plugin_api.py \
+            tests/python/test_backend_session.py \
+            tests/hosted_gtk_source/test_close_admission.py \
+            -q --tb=short --timeout=60
+
       - name: Upload coverage (3.11 on ubuntu only)
         if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
         uses: codecov/codecov-action@v6
@@ -798,11 +803,9 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            artifact-name: cli-linux-x86_64
             exe-name: auroraview-cli
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            artifact-name: cli-windows-x64
             exe-name: auroraview-cli.exe
     steps:
       - uses: actions/checkout@v7
@@ -833,16 +836,13 @@ jobs:
       - name: Test CLI (--help)
         run: vx just ci-cli-smoke ${{ matrix.target }} ${{ matrix.exe-name }}
 
-
-  # =============================================================================
   pr-ready:
     name: PR Ready
     runs-on: ubuntu-latest
     timeout-minutes: 3
     needs: [path-filter, commitlint, docs-build, codeql, audit, rust-crates, dcc,
             pre-build, python37-test, quick-checks, clippy, python-tests, rust-tests,
-            wheel-build, qt-tests, cli-build, 
-            sdk-build, benchmark]
+            wheel-build, qt-tests, cli-build, verify-sdk-release, benchmark]
     if: always() && github.event_name != 'push'
     steps:
       - name: Require every planned job to succeed
