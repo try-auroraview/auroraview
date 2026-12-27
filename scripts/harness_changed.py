@@ -74,7 +74,6 @@ def classify_changes(paths: Iterable[str]) -> Dict[str, bool]:
         "python_integration": False,
         "sdk": False,
         "assets": False,
-        "gallery": False,
         "docs": False,
     }
 
@@ -101,8 +100,8 @@ def classify_changes(paths: Iterable[str]) -> Dict[str, bool]:
             flags["sdk"] = True
         if path.startswith("crates/auroraview-assets/frontend/"):
             flags["assets"] = True
-        if path.startswith("gallery/"):
-            flags["gallery"] = True
+        if path.startswith("docs/") or path.endswith(".md"):
+            flags["docs"] = True
 
     return flags
 
@@ -129,8 +128,6 @@ def build_command_plan(paths: Iterable[str]) -> List[str]:
         commands.append("vx just assets-ci")
     if flags["sdk"]:
         commands.append("vx just sdk-ci")
-    if flags["gallery"]:
-        commands.append("vx just gallery-verify")
     if flags["docs"]:
         commands.append("vx just check-repository-links")
         if any(path.startswith(("docs/", "website/", "assets/brand/")) for path in path_list):
