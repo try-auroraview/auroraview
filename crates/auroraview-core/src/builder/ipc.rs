@@ -128,17 +128,6 @@ impl IpcMessageHandler {
                 let invoke_id = message.get("id").and_then(|v| v.as_str()).map(String::from);
                 (cmd, args, invoke_id)
             }
-            IpcMessageType::Command => {
-                let cmd = message
-                    .get("cmd")
-                    .and_then(|v| v.as_str())
-                    .map(String::from);
-                let payload = message
-                    .get("payload")
-                    .cloned()
-                    .unwrap_or(serde_json::Value::Object(serde_json::Map::new()));
-                (cmd, payload, None)
-            }
             IpcMessageType::JsCallbackResult => {
                 let callback_id = message
                     .get("callback_id")
