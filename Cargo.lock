@@ -481,7 +481,6 @@ dependencies = [
 name = "auroraview-bookmarks"
 version = "0.5.26"
 dependencies = [
- "auroraview-workspace-hack",
  "chrono",
  "parking_lot 0.12.5",
  "rstest 0.26.1",
@@ -507,7 +506,6 @@ dependencies = [
  "auroraview-plugins",
  "auroraview-settings",
  "auroraview-tabs",
- "auroraview-workspace-hack",
  "chrono",
  "dashmap",
  "dirs",
@@ -638,7 +636,6 @@ version = "0.5.26"
 dependencies = [
  "auroraview-core",
  "auroraview-plugins",
- "auroraview-workspace-hack",
  "ctrlc",
  "dashmap",
  "image",
@@ -658,7 +655,6 @@ dependencies = [
 name = "auroraview-devtools"
 version = "0.5.26"
 dependencies = [
- "auroraview-workspace-hack",
  "rstest 0.18.2",
  "serde",
  "serde_json",
@@ -669,7 +665,6 @@ dependencies = [
 name = "auroraview-downloads"
 version = "0.5.26"
 dependencies = [
- "auroraview-workspace-hack",
  "chrono",
  "parking_lot 0.12.5",
  "rstest 0.26.1",
@@ -723,7 +718,6 @@ dependencies = [
 name = "auroraview-history"
 version = "0.5.26"
 dependencies = [
- "auroraview-workspace-hack",
  "chrono",
  "parking_lot 0.12.5",
  "rstest 0.26.1",
@@ -738,7 +732,6 @@ dependencies = [
 name = "auroraview-notifications"
 version = "0.5.26"
 dependencies = [
- "auroraview-workspace-hack",
  "chrono",
  "parking_lot 0.12.5",
  "rstest 0.26.1",
@@ -789,7 +782,6 @@ dependencies = [
 name = "auroraview-plugin-core"
 version = "0.5.26"
 dependencies = [
- "auroraview-workspace-hack",
  "dunce",
  "parking_lot 0.12.5",
  "rstest 0.26.1",
@@ -805,7 +797,6 @@ name = "auroraview-plugin-fs"
 version = "0.5.26"
 dependencies = [
  "auroraview-plugin-core",
- "auroraview-workspace-hack",
  "base64 0.22.1",
  "rstest 0.26.1",
  "serde",
@@ -822,7 +813,6 @@ dependencies = [
  "auroraview-extensions",
  "auroraview-plugin-core",
  "auroraview-plugin-fs",
- "auroraview-workspace-hack",
  "dashmap",
  "dirs",
  "dunce",
@@ -876,7 +866,6 @@ dependencies = [
 name = "auroraview-settings"
 version = "0.5.26"
 dependencies = [
- "auroraview-workspace-hack",
  "parking_lot 0.12.5",
  "rstest 0.26.1",
  "serde",
@@ -907,7 +896,6 @@ dependencies = [
 name = "auroraview-tabs"
 version = "0.5.26"
 dependencies = [
- "auroraview-workspace-hack",
  "dashmap",
  "parking_lot 0.12.5",
  "rstest 0.26.1",
@@ -947,7 +935,6 @@ dependencies = [
  "anyhow",
  "async-trait",
  "auroraview-devtools",
- "auroraview-workspace-hack",
  "base64 0.22.1",
  "chromiumoxide",
  "dashmap",
@@ -974,7 +961,6 @@ dependencies = [
  "anyhow",
  "auroraview-core",
  "auroraview-signals",
- "auroraview-workspace-hack",
  "crossbeam-channel",
  "pyo3",
  "rstest 0.25.0",
@@ -1006,30 +992,23 @@ dependencies = [
  "futures-io",
  "futures-sink",
  "futures-util",
- "half",
  "hyper-rustls",
  "hyper-util",
- "image",
  "libc",
  "linux-raw-sys 0.12.1",
- "log",
  "memchr",
  "miniz_oxide",
  "mio",
- "num-traits",
  "objc2",
  "objc2-app-kit",
  "objc2-core-foundation",
- "objc2-core-graphics",
  "objc2-foundation",
- "once_cell",
  "percent-encoding",
  "ppv-lite86",
  "proc-macro2",
  "quote",
  "rand 0.9.4",
  "rand_chacha 0.9.0",
- "raw-window-handle",
  "regex",
  "regex-automata",
  "regex-syntax",
@@ -1041,6 +1020,7 @@ dependencies = [
  "scopeguard",
  "serde",
  "serde_core",
+ "simd-adler32",
  "slab",
  "smallvec",
  "syn 2.0.117",

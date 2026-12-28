@@ -60,7 +60,6 @@ chrono = { version = "0.4", features = ["serde"] }
 
 # Directory paths (for bookmark/history storage)
 dirs = "6.0"
-auroraview-workspace-hack = { version = "0.1", path = "../auroraview-workspace-hack" }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }
