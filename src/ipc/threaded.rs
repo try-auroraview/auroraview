@@ -10,6 +10,7 @@ use crossbeam_channel::{bounded, Receiver, Sender, TrySendError};
 use dashmap::DashMap;
 use pyo3::{Py, PyAny};
 use serde_json::Value;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use super::backend::{IpcBackend, IpcMessage};
@@ -52,6 +53,9 @@ pub struct ThreadedBackend {
     #[allow(dead_code)]
     callbacks: Arc<DashMap<String, Vec<PythonCallback>>>,
 
+    /// Monotonic subscription ID counter
+    next_id: AtomicU64,
+
     /// Configuration
     #[allow(dead_code)]
     config: ThreadedConfig,
@@ -70,6 +74,7 @@ impl ThreadedBackend {
             tx,
             rx,
             callbacks: Arc::new(DashMap::new()),
+            next_id: AtomicU64::new(1),
             config,
         }
     }
@@ -127,10 +132,11 @@ impl IpcBackend for ThreadedBackend {
     }
 
     fn register_callback(&self, event: &str, callback: Py<PyAny>) -> Result<(), String> {
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         self.callbacks
             .entry(event.to_string())
             .or_default()
-            .push(PythonCallback::new(callback));
+            .push(PythonCallback::new(id, callback));
 
         tracing::info!(
             "[OK] [ThreadedBackend] Registered callback for event: {}",

@@ -259,12 +259,14 @@ where
                 on_invoke(name, msg.data, msg.id);
             }
         }
-        IpcMessageType::Command => {
-            tracing::debug!("[IpcHandler] Ignoring host command: {:?}", msg.name);
-        }
         IpcMessageType::JsCallbackResult => {
             if let Some(callback_id) = msg.name {
                 on_js_callback(callback_id, msg.data);
+            }
+        }
+        IpcMessageType::Command | IpcMessageType::Internal => {
+            if let Some(name) = msg.name {
+                on_event(name, msg.data);
             }
         }
         IpcMessageType::Unknown(_) => {

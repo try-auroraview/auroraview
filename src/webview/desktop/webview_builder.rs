@@ -38,7 +38,8 @@ pub fn configure_webview_builder(
         ipc_handler,
         message_queue,
         web_context,
-        managed.then_some(proxy),
+        managed.then(|| proxy.clone()),
+        Some(proxy),
     )
 }
 
@@ -50,7 +51,7 @@ pub(crate) fn configure_with_context<'a>(
     message_queue: Arc<MessageQueue>,
     web_context: &'a mut wry::WebContext,
 ) -> Result<wry::WebViewBuilder<'a>, Box<dyn std::error::Error>> {
-    configure_document(config, ipc_handler, message_queue, web_context, None)
+    configure_document(config, ipc_handler, message_queue, web_context, None, None)
 }
 
 /// Configure shared transport and options while borrowing an owned context.
@@ -60,6 +61,7 @@ fn configure_document<'a>(
     message_queue: Arc<MessageQueue>,
     web_context: &'a mut wry::WebContext,
     frame_proxy: Option<tao::event_loop::EventLoopProxy<UserEvent>>,
+    event_loop_proxy: Option<tao::event_loop::EventLoopProxy<UserEvent>>,
 ) -> Result<wry::WebViewBuilder<'a>, Box<dyn std::error::Error>> {
     // Create the WebView builder
     auroraview_core::webview2_runtime::ensure()?;
@@ -195,7 +197,13 @@ fn configure_document<'a>(
     );
 
     // Add IPC handler
-    webview_builder = add_ipc_handler(webview_builder, ipc_handler, message_queue, frame_proxy);
+    webview_builder = add_ipc_handler(
+        webview_builder,
+        ipc_handler,
+        message_queue,
+        frame_proxy,
+        event_loop_proxy,
+    );
 
     Ok(webview_builder)
 }
@@ -500,6 +508,7 @@ fn add_ipc_handler<'a>(
     ipc_handler: Arc<IpcHandler>,
     message_queue: Arc<MessageQueue>,
     frame_proxy: Option<tao::event_loop::EventLoopProxy<UserEvent>>,
+    event_loop_proxy: Option<tao::event_loop::EventLoopProxy<UserEvent>>,
 ) -> wry::WebViewBuilder<'a> {
     // Create plugin router for handling plugin commands
     let plugin_router = Arc::new(std::sync::RwLock::new(
@@ -523,36 +532,17 @@ fn add_ipc_handler<'a>(
                 return;
             }
         }
-
+        if let Some(parsed) = auroraview_core::builder::IpcMessageHandler::parse(body_str) {
+            if let Some(cmd) = parsed.as_window_command() {
+                if let Some(ref proxy) = event_loop_proxy {
+                    let _ = proxy.send_event(UserEvent::WindowCommand(cmd));
+                }
+                return;
+            }
+        }
         if let Ok(message) = serde_json::from_str::<serde_json::Value>(body_str) {
             if let Some(msg_type) = message.get("type").and_then(|v| v.as_str()) {
-                // Handle internal window operations (legacy __internal and SDK 0.5.17+ command)
-                if msg_type == "__internal" {
-                    let action = message.get("action").and_then(|v| v.as_str()).unwrap_or("");
-                    if action == "drag_window" {
-                        if let Some(proxy) = frame_proxy.as_ref() {
-                            let _ = proxy.send_event(UserEvent::DragWindow);
-                        }
-                    }
-                } else if msg_type == "command" {
-                    if let Some(cmd) = message.get("cmd").and_then(|v| v.as_str()) {
-                        if cmd == "window.start_drag" {
-                            if let Some(proxy) = frame_proxy.as_ref() {
-                                let _ = proxy.send_event(UserEvent::DragWindow);
-                            }
-                        } else if cmd == "window.start_resize" {
-                            tracing::debug!(
-                                "[standalone] Ignoring unsupported host command: {}",
-                                cmd
-                            );
-                        } else {
-                            tracing::debug!(
-                                "[standalone] Ignoring unsupported host command: {}",
-                                cmd
-                            );
-                        }
-                    }
-                } else if msg_type == "event" {
+                if msg_type == "event" {
                     if let Some(event_name) = message.get("event").and_then(|v| v.as_str()) {
                         let detail = message
                             .get("detail")

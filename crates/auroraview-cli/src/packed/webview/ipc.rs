@@ -71,6 +71,13 @@ pub fn handle_ipc_message(
     let msg_type = msg.get("type").and_then(|v| v.as_str()).unwrap_or("");
 
     match msg_type {
+        "command" | "__internal" => {
+            if let Some(parsed) = auroraview_core::builder::IpcMessageHandler::parse(body) {
+                if let Some(cmd) = parsed.as_window_command() {
+                    let _ = proxy.send_event(UserEvent::WindowCommand(cmd));
+                }
+            }
+        }
         "call" => {
             handle_call_message(&msg, python_backend, plugin_router, proxy);
         }
@@ -85,10 +92,6 @@ pub fn handle_ipc_message(
         }
         "invoke" => {
             handle_invoke_message(&msg, plugin_router, proxy);
-        }
-        "command" => {
-            let cmd = msg.get("cmd").and_then(|v| v.as_str()).unwrap_or("");
-            tracing::debug!("[Rust] Ignoring unsupported host command: {}", cmd);
         }
         _ => {
             tracing::warn!("Unknown IPC message type: {}", msg_type);

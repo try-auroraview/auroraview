@@ -10,6 +10,7 @@ use dashmap::DashMap;
 use pyo3::prelude::*;
 #[cfg(feature = "python-bindings")]
 use pyo3::{Py, PyAny};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::sync::Mutex;
 #[cfg(feature = "python-bindings")]
@@ -39,24 +40,38 @@ impl From<String> for DispatchError {
     }
 }
 
+#[derive(Clone)]
+struct RustCallbackEntry {
+    id: u64,
+    callback: IpcCallback,
+}
+
 /// Python callback wrapper - stores Python callable objects
 #[cfg(feature = "python-bindings")]
+#[derive(Clone)]
 pub struct PythonCallback {
-    /// Python callable object
-    pub callback: Py<PyAny>,
+    /// Subscription ID for individual removal
+    pub id: u64,
+    /// Python callable object (wrapped in Arc so snapshots don't hold DashMap locks)
+    pub callback: Arc<Py<PyAny>>,
 }
 
 #[cfg(feature = "python-bindings")]
 impl PythonCallback {
     /// Create a new Python callback wrapper
-    pub fn new(callback: Py<PyAny>) -> Self {
-        Self { callback }
+    pub fn new(id: u64, callback: Py<PyAny>) -> Self {
+        Self {
+            id,
+            callback: Arc::new(callback),
+        }
     }
 
-    /// Call the Python callback with the given data
-    pub fn call(&self, data: super::json::Value) -> Result<(), String> {
+    /// Call the Python callback with the given data.
+    ///
+    /// Returns `Ok(false)` if the callback explicitly returned `False` (used for
+    /// cancellable events like `closing`), or `Ok(true)` otherwise.
+    pub fn call(&self, data: super::json::Value) -> Result<bool, String> {
         Python::attach(|py| {
-            // Convert JSON value to Python object using the optimized json module
             let py_data = match super::json::json_to_python(py, &data) {
                 Ok(obj) => obj,
                 Err(e) => {
@@ -65,11 +80,16 @@ impl PythonCallback {
                 }
             };
 
-            // Call the Python callback
             match self.callback.call1(py, (py_data,)) {
-                Ok(_) => {
+                Ok(ret) => {
                     tracing::debug!("Python callback executed successfully");
-                    Ok(())
+                    let bound = ret.bind(py);
+                    if bound.is_instance_of::<pyo3::types::PyBool>() {
+                        if let Ok(false) = bound.extract::<bool>() {
+                            return Ok(false);
+                        }
+                    }
+                    Ok(true)
                 }
                 Err(e) => {
                     tracing::error!("Python callback error: {}", e);
@@ -88,11 +108,14 @@ pub struct IpcHandler {
     /// Serializes registration versus detachment; never held while invoking/dropping callbacks.
     admission_closed: Mutex<bool>,
     /// Registered event callbacks (Rust closures) - sharded concurrent map
-    callbacks: Arc<DashMap<String, Vec<IpcCallback>>>,
+    callbacks: Arc<DashMap<String, Vec<RustCallbackEntry>>>,
 
     /// Registered Python callbacks - sharded concurrent map
     #[cfg(feature = "python-bindings")]
     python_callbacks: Arc<DashMap<String, Vec<Arc<PythonCallback>>>>,
+
+    /// Monotonic subscription ID counter
+    next_sub_id: AtomicU64,
 
     /// JavaScript callback manager for async execution results
     #[cfg(feature = "python-bindings")]
@@ -112,6 +135,7 @@ impl IpcHandler {
             callbacks: Arc::new(DashMap::new()),
             #[cfg(feature = "python-bindings")]
             python_callbacks: Arc::new(DashMap::new()),
+            next_sub_id: AtomicU64::new(1),
             #[cfg(feature = "python-bindings")]
             js_callback_manager: None,
             #[cfg(feature = "python-bindings")]
@@ -144,6 +168,15 @@ impl IpcHandler {
     where
         F: Fn(IpcMessage) -> Result<serde_json::Value, String> + Send + Sync + 'static,
     {
+        let _ = self.on_with_id(event, callback);
+    }
+
+    /// Register a Rust callback and return its subscription ID.
+    #[allow(dead_code)]
+    pub fn on_with_id<F>(&self, event: &str, callback: F) -> u64
+    where
+        F: Fn(IpcMessage) -> Result<serde_json::Value, String> + Send + Sync + 'static,
+    {
         let closed = self
             .admission_closed
             .lock()
@@ -151,17 +184,28 @@ impl IpcHandler {
         if *closed {
             drop(closed);
             drop(callback);
-            return;
+            return 0;
         }
+        let id = self.next_sub_id.fetch_add(1, Ordering::Relaxed);
         self.callbacks
             .entry(event.to_string())
             .or_default()
-            .push(Arc::new(callback));
+            .push(RustCallbackEntry {
+                id,
+                callback: Arc::new(callback),
+            });
+        id
     }
 
     /// Register a Python callback for an event
     #[cfg(feature = "python-bindings")]
     pub fn register_python_callback(&self, event: &str, callback: Py<PyAny>) {
+        let _ = self.register_python_callback_with_id(event, callback);
+    }
+
+    /// Register a Python callback and return its subscription ID.
+    #[cfg(feature = "python-bindings")]
+    pub fn register_python_callback_with_id(&self, event: &str, callback: Py<PyAny>) -> u64 {
         let closed = self
             .admission_closed
             .lock()
@@ -169,14 +213,20 @@ impl IpcHandler {
         if *closed {
             drop(closed);
             drop(callback);
-            return;
+            return 0;
         }
+        let id = self.next_sub_id.fetch_add(1, Ordering::Relaxed);
         self.python_callbacks
             .entry(event.to_string())
             .or_default()
-            .push(Arc::new(PythonCallback::new(callback)));
+            .push(Arc::new(PythonCallback::new(id, callback)));
         drop(closed);
-        tracing::debug!("Registered Python callback for event: {}", event);
+        tracing::debug!(
+            "Registered Python callback for event: {} (id={})",
+            event,
+            id
+        );
+        id
     }
 
     /// Register multiple Python callbacks at once (batch registration)
@@ -220,7 +270,7 @@ impl IpcHandler {
         }
     }
 
-    /// Handle incoming message from JavaScript
+    /// Handle incoming message from JavaScript (multicast with per-listener error isolation).
     #[allow(dead_code)]
     pub fn handle_message(&self, message: IpcMessage) -> Result<serde_json::Value, String> {
         self.dispatch_message(message)
@@ -278,73 +328,124 @@ impl IpcHandler {
                 .map_err(Into::into);
         }
 
-        // Handle internal ready event
-        // Note: We still process Python callbacks for this event so users can hook into it
         if message.event == "__auroraview_ready" {
             tracing::debug!("WebView bridge ready: {:?}", message.data);
         }
 
-        // Snapshot Arc ownership, then release the shard before any application code.
+        match self.dispatch_all(&message) {
+            Ok((invoked, succeeded, first_err, last_rust_result, _allowed)) => {
+                if invoked == 0 {
+                    if message.event == "__auroraview_ready" {
+                        return Ok(
+                            serde_json::json!({"status": "ok", "message": "ready acknowledged"}),
+                        );
+                    }
+                    return Err(DispatchError::MethodNotFound(message.event));
+                }
+
+                if succeeded == 0 {
+                    if let Some(err) = first_err {
+                        return Err(DispatchError::Callback(err));
+                    }
+                }
+
+                Ok(last_rust_result.unwrap_or_else(|| serde_json::json!({"status": "ok"})))
+            }
+            Err(closing_err) => Err(closing_err.into()),
+        }
+    }
+
+    /// Emit a cancellable event to all registered listeners.
+    ///
+    /// Returns `false` if any listener explicitly returned `False` (veto), `true` otherwise.
+    #[allow(dead_code)]
+    pub fn emit_cancellable(&self, event: &str, data: serde_json::Value) -> bool {
+        let message = IpcMessage {
+            event: event.to_string(),
+            data,
+            id: None,
+        };
+        match self.dispatch_all(&message) {
+            Ok((_invoked, _succeeded, _first_err, _last_rust, allowed)) => allowed,
+            Err(_) => true,
+        }
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn dispatch_all(
+        &self,
+        message: &IpcMessage,
+    ) -> Result<
+        (
+            usize,
+            usize,
+            Option<String>,
+            Option<serde_json::Value>,
+            bool,
+        ),
+        String,
+    > {
+        let mut invoked = 0usize;
+        let mut succeeded = 0usize;
+        let mut first_err: Option<String> = None;
+        let mut last_rust_result: Option<serde_json::Value> = None;
+        let mut allowed = true;
+
         #[cfg(feature = "python-bindings")]
-        // Snapshot Arc ownership, then release the shard before any application code.
-        #[cfg(feature = "python-bindings")]
-        let python_callbacks = self
+        let py_snapshot: Vec<Arc<PythonCallback>> = self
             .python_callbacks
             .get(&message.event)
-            .map(|callbacks| callbacks.value().clone());
-        #[cfg(feature = "python-bindings")]
-        if let Some(event_callbacks) = python_callbacks {
-            tracing::info!(
-                "Found {} Python callbacks for event: {}",
-                event_callbacks.len(),
-                message.event
-            );
-            for callback in event_callbacks {
-                let closed = *self
-                    .admission_closed
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner());
-                if closed {
-                    return Err("IPC handler is shut down".to_string().into());
-                }
-                if self
-                    .retained_control
-                    .get()
-                    .is_some_and(|control| control.intent().close)
-                {
-                    return Err(
-                        "retained window is closing; business IPC is no longer accepted"
-                            .to_string()
-                            .into(),
-                    );
-                }
-                tracing::info!("Calling Python callback for event: {}", message.event);
-                if let Err(e) = callback.call(message.data.clone()) {
-                    tracing::error!("Python callback error: {}", e);
-                    return Err(e.into());
-                }
-                tracing::info!("Python callback completed for event: {}", message.event);
-            }
-            return Ok(serde_json::json!({"status": "ok"}));
-        }
+            .map(|entry| entry.value().clone())
+            .unwrap_or_default();
 
-        // For __auroraview_ready, return success even if no Python callback is registered
-        if message.event == "__auroraview_ready" {
-            return Ok(serde_json::json!({"status": "ok", "message": "ready acknowledged"}));
-        }
-
-        // Rust callbacks may also reenter registration or shutdown; snapshot first.
-        let rust_callback = self
+        let rust_snapshot: Vec<RustCallbackEntry> = self
             .callbacks
             .get(&message.event)
-            .and_then(|callbacks| callbacks.value().first().cloned());
-        if let Some(callback) = rust_callback {
+            .map(|entry| entry.value().clone())
+            .unwrap_or_default();
+
+        #[cfg(feature = "python-bindings")]
+        for callback in py_snapshot {
             if *self
                 .admission_closed
                 .lock()
                 .unwrap_or_else(|error| error.into_inner())
             {
-                return Err("IPC handler is shut down".to_string().into());
+                return Err("IPC handler is shut down".to_string());
+            }
+            if self
+                .retained_control
+                .get()
+                .is_some_and(|control| control.intent().close)
+            {
+                return Err(
+                    "retained window is closing; business IPC is no longer accepted".into(),
+                );
+            }
+            invoked += 1;
+            match callback.call(message.data.clone()) {
+                Ok(keep_going) => {
+                    succeeded += 1;
+                    if !keep_going {
+                        allowed = false;
+                    }
+                }
+                Err(e) => {
+                    tracing::error!("Python callback error for '{}': {}", message.event, e);
+                    if first_err.is_none() {
+                        first_err = Some(e);
+                    }
+                }
+            }
+        }
+
+        for entry in rust_snapshot {
+            if *self
+                .admission_closed
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+            {
+                return Err("IPC handler is shut down".to_string());
             }
             #[cfg(feature = "python-bindings")]
             if self
@@ -353,22 +454,28 @@ impl IpcHandler {
                 .is_some_and(|control| control.intent().close)
             {
                 return Err(
-                    "retained window is closing; business IPC is no longer accepted"
-                        .to_string()
-                        .into(),
+                    "retained window is closing; business IPC is no longer accepted".into(),
                 );
             }
-            match callback(message.clone()) {
-                Ok(result) => return Ok(result),
+            invoked += 1;
+            match (entry.callback)(message.clone()) {
+                Ok(result) => {
+                    succeeded += 1;
+                    if result == serde_json::Value::Bool(false) {
+                        allowed = false;
+                    }
+                    last_rust_result = Some(result);
+                }
                 Err(e) => {
-                    tracing::error!("IPC callback error: {}", e);
-                    return Err(e.into());
+                    tracing::error!("IPC callback error for '{}': {}", message.event, e);
+                    if first_err.is_none() {
+                        first_err = Some(e);
+                    }
                 }
             }
         }
 
-        // No callback found
-        Err(DispatchError::MethodNotFound(message.event))
+        Ok((invoked, succeeded, first_err, last_rust_result, allowed))
     }
 
     /// Handle JavaScript callback result from async execution
@@ -424,6 +531,55 @@ impl IpcHandler {
         self.callbacks.remove(event);
         #[cfg(feature = "python-bindings")]
         self.python_callbacks.remove(event);
+    }
+
+    /// Remove a specific callback by subscription ID without dropping callbacks under a shard lock.
+    #[allow(dead_code)]
+    pub fn off_by_id(&self, event: &str, sub_id: u64) -> bool {
+        let mut detached_rust = Vec::new();
+        if let Some(mut entry) = self.callbacks.get_mut(event) {
+            let mut i = 0;
+            while i < entry.len() {
+                if entry[i].id == sub_id {
+                    detached_rust.push(entry.swap_remove(i));
+                } else {
+                    i += 1;
+                }
+            }
+        }
+        self.callbacks.remove_if(event, |_, v| v.is_empty());
+
+        #[cfg(feature = "python-bindings")]
+        let mut detached_python = Vec::new();
+        #[cfg(feature = "python-bindings")]
+        {
+            if let Some(mut entry) = self.python_callbacks.get_mut(event) {
+                let mut i = 0;
+                while i < entry.len() {
+                    if entry[i].id == sub_id {
+                        detached_python.push(entry.swap_remove(i));
+                    } else {
+                        i += 1;
+                    }
+                }
+            }
+            self.python_callbacks.remove_if(event, |_, v| v.is_empty());
+        }
+
+        let removed = !detached_rust.is_empty() || {
+            #[cfg(feature = "python-bindings")]
+            {
+                !detached_python.is_empty()
+            }
+            #[cfg(not(feature = "python-bindings"))]
+            {
+                false
+            }
+        };
+        drop(detached_rust);
+        #[cfg(feature = "python-bindings")]
+        drop(detached_python);
+        removed
     }
 
     /// Clear callbacks without running user destructors under a shard or admission lock.

@@ -1,15 +1,28 @@
 //! Tests for auroraview-telemetry guard module.
 
+use std::sync::{Mutex, MutexGuard};
+
 use auroraview_telemetry::{Telemetry, TelemetryConfig};
+
+/// Serialize tests in this binary that read or mutate process-global telemetry state.
+static TELEMETRY_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+fn lock_telemetry() -> MutexGuard<'static, ()> {
+    TELEMETRY_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
 
 #[test]
 fn test_is_enabled_default() {
+    let _lock = lock_telemetry();
     // Before init, should be disabled
     assert!(!Telemetry::is_enabled());
 }
 
 #[test]
 fn test_enable_disable() {
+    let _lock = lock_telemetry();
     Telemetry::enable();
     assert!(Telemetry::is_enabled());
     Telemetry::disable();
@@ -18,6 +31,7 @@ fn test_enable_disable() {
 
 #[test]
 fn test_enable_twice() {
+    let _lock = lock_telemetry();
     Telemetry::enable();
     Telemetry::enable();
     assert!(Telemetry::is_enabled());
@@ -26,6 +40,7 @@ fn test_enable_twice() {
 
 #[test]
 fn test_disable_twice() {
+    let _lock = lock_telemetry();
     Telemetry::disable();
     Telemetry::disable();
     assert!(!Telemetry::is_enabled());
@@ -33,6 +48,7 @@ fn test_disable_twice() {
 
 #[test]
 fn test_enable_disable_toggle_sequence() {
+    let _lock = lock_telemetry();
     Telemetry::disable();
     assert!(!Telemetry::is_enabled());
 
@@ -50,11 +66,13 @@ fn test_enable_disable_toggle_sequence() {
 
 #[test]
 fn test_disable_does_not_panic() {
+    let _lock = lock_telemetry();
     Telemetry::disable();
 }
 
 #[test]
 fn test_enable_does_not_panic() {
+    let _lock = lock_telemetry();
     Telemetry::enable();
     Telemetry::disable();
 }
@@ -81,57 +99,56 @@ fn test_sentry_capture_levels() {
 
 #[test]
 fn test_is_initialized_false_before_init() {
-    let _ = Telemetry::is_initialized();
+    let _lock = lock_telemetry();
+    assert!(!Telemetry::is_initialized());
 }
 
 #[test]
 fn test_is_initialized_true_after_disabled_config_init() {
+    let _lock = lock_telemetry();
     let config = TelemetryConfig {
         enabled: false,
         ..TelemetryConfig::default()
     };
-    if !Telemetry::is_initialized() {
-        let guard = Telemetry::init(config).expect("init should succeed when disabled");
-        assert!(Telemetry::is_initialized());
-        drop(guard);
-        assert!(!Telemetry::is_initialized());
-    }
+    let guard = Telemetry::init(config).expect("init should succeed when disabled");
+    assert!(Telemetry::is_initialized());
+    drop(guard);
+    assert!(!Telemetry::is_initialized());
 }
 
 #[test]
 fn test_double_init_returns_already_initialized_error() {
     use auroraview_telemetry::TelemetryError;
 
-    if !Telemetry::is_initialized() {
-        let config = TelemetryConfig {
-            enabled: false,
-            ..TelemetryConfig::default()
-        };
-        let _guard = Telemetry::init(config.clone()).expect("first init ok");
+    let _lock = lock_telemetry();
+    let config = TelemetryConfig {
+        enabled: false,
+        ..TelemetryConfig::default()
+    };
+    let _guard = Telemetry::init(config.clone()).expect("first init ok");
 
-        let result = Telemetry::init(config);
-        assert!(matches!(result, Err(TelemetryError::AlreadyInitialized)));
-    }
+    let result = Telemetry::init(config);
+    assert!(matches!(result, Err(TelemetryError::AlreadyInitialized)));
 }
 
 #[test]
 fn test_guard_drop_resets_initialized() {
-    if !Telemetry::is_initialized() {
-        let config = TelemetryConfig {
-            enabled: false,
-            ..TelemetryConfig::default()
-        };
-        let guard = Telemetry::init(config).expect("init ok");
-        assert!(Telemetry::is_initialized());
-        drop(guard);
-        assert!(!Telemetry::is_initialized());
-    }
+    let _lock = lock_telemetry();
+    let config = TelemetryConfig {
+        enabled: false,
+        ..TelemetryConfig::default()
+    };
+    let guard = Telemetry::init(config).expect("init ok");
+    assert!(Telemetry::is_initialized());
+    drop(guard);
+    assert!(!Telemetry::is_initialized());
 }
 
 // ─── Additional guard behaviour ───────────────────────────────────────────────
 
 #[test]
 fn test_enable_does_not_affect_initialized() {
+    let _lock = lock_telemetry();
     // enable/disable should not change the initialized state
     let was_initialized = Telemetry::is_initialized();
     Telemetry::enable();
@@ -141,6 +158,7 @@ fn test_enable_does_not_affect_initialized() {
 
 #[test]
 fn test_is_enabled_after_multiple_toggles() {
+    let _lock = lock_telemetry();
     // After even number of toggles, should end where it started
     Telemetry::disable();
     for _ in 0..10 {
@@ -152,6 +170,7 @@ fn test_is_enabled_after_multiple_toggles() {
 
 #[test]
 fn test_enable_is_idempotent() {
+    let _lock = lock_telemetry();
     Telemetry::enable();
     let state_after_first = Telemetry::is_enabled();
     Telemetry::enable();
@@ -162,6 +181,7 @@ fn test_enable_is_idempotent() {
 
 #[test]
 fn test_disable_is_idempotent() {
+    let _lock = lock_telemetry();
     Telemetry::disable();
     let state_after_first = Telemetry::is_enabled();
     Telemetry::disable();
@@ -172,6 +192,7 @@ fn test_disable_is_idempotent() {
 
 #[test]
 fn test_is_initialized_call_does_not_panic() {
+    let _lock = lock_telemetry();
     // Just verify it doesn't panic under any state
     let _ = Telemetry::is_initialized();
     Telemetry::enable();
@@ -182,20 +203,19 @@ fn test_is_initialized_call_does_not_panic() {
 
 #[test]
 fn test_guard_init_with_disabled_config_does_not_enable() {
-    if !Telemetry::is_initialized() {
-        // Explicitly disable before init
-        Telemetry::disable();
-        let config = TelemetryConfig {
-            enabled: false,
-            ..TelemetryConfig::default()
-        };
-        let guard = Telemetry::init(config).expect("init ok");
-        // init() with enabled=false should NOT enable telemetry
-        // (the global ENABLED flag should remain false, as we set it above)
-        // Note: we check initialized, not enabled, since enabled is a separate flag
-        assert!(Telemetry::is_initialized());
-        drop(guard);
-    }
+    let _lock = lock_telemetry();
+    // Explicitly disable before init
+    Telemetry::disable();
+    let config = TelemetryConfig {
+        enabled: false,
+        ..TelemetryConfig::default()
+    };
+    let guard = Telemetry::init(config).expect("init ok");
+    // init() with enabled=false should NOT enable telemetry
+    // (the global ENABLED flag should remain false, as we set it above)
+    // Note: we check initialized, not enabled, since enabled is a separate flag
+    assert!(Telemetry::is_initialized());
+    drop(guard);
 }
 
 #[test]
@@ -210,23 +230,23 @@ fn test_sentry_capture_idempotent_without_feature() {
 
 #[test]
 fn test_multiple_init_after_drop_sequence() {
+    let _lock = lock_telemetry();
     // Test that init → drop → init → drop works correctly
     for _ in 0..2 {
-        if !Telemetry::is_initialized() {
-            let config = TelemetryConfig {
-                enabled: false,
-                ..TelemetryConfig::default()
-            };
-            let guard = Telemetry::init(config).expect("init ok");
-            assert!(Telemetry::is_initialized());
-            drop(guard);
-            assert!(!Telemetry::is_initialized());
-        }
+        let config = TelemetryConfig {
+            enabled: false,
+            ..TelemetryConfig::default()
+        };
+        let guard = Telemetry::init(config).expect("init ok");
+        assert!(Telemetry::is_initialized());
+        drop(guard);
+        assert!(!Telemetry::is_initialized());
     }
 }
 
 #[test]
 fn test_enabled_state_persists_across_is_initialized_check() {
+    let _lock = lock_telemetry();
     Telemetry::enable();
     let _ = Telemetry::is_initialized();
     assert!(Telemetry::is_enabled());
@@ -237,6 +257,7 @@ fn test_enabled_state_persists_across_is_initialized_check() {
 
 #[test]
 fn test_is_enabled_is_deterministic() {
+    let _lock = lock_telemetry();
     Telemetry::disable();
     let a = Telemetry::is_enabled();
     let b = Telemetry::is_enabled();
@@ -246,6 +267,7 @@ fn test_is_enabled_is_deterministic() {
 
 #[test]
 fn test_enable_makes_is_enabled_true() {
+    let _lock = lock_telemetry();
     Telemetry::enable();
     assert!(Telemetry::is_enabled());
     Telemetry::disable(); // cleanup
@@ -253,6 +275,7 @@ fn test_enable_makes_is_enabled_true() {
 
 #[test]
 fn test_disable_makes_is_enabled_false() {
+    let _lock = lock_telemetry();
     Telemetry::enable();
     Telemetry::disable();
     assert!(!Telemetry::is_enabled());
@@ -260,12 +283,14 @@ fn test_disable_makes_is_enabled_false() {
 
 #[test]
 fn test_capture_message_does_not_panic_when_disabled() {
+    let _lock = lock_telemetry();
     Telemetry::disable();
     let _ = Telemetry::capture_sentry_message("test while disabled", "warning");
 }
 
 #[test]
 fn test_capture_message_does_not_panic_when_enabled() {
+    let _lock = lock_telemetry();
     Telemetry::enable();
     let _ = Telemetry::capture_sentry_message("test while enabled", "info");
     Telemetry::disable();
@@ -273,6 +298,7 @@ fn test_capture_message_does_not_panic_when_enabled() {
 
 #[test]
 fn test_is_initialized_repeatedly_consistent() {
+    let _lock = lock_telemetry();
     let a = Telemetry::is_initialized();
     let b = Telemetry::is_initialized();
     let c = Telemetry::is_initialized();
@@ -291,6 +317,7 @@ fn test_telemetry_config_send_sync() {
 
 #[test]
 fn test_enable_disable_in_loop_final_state() {
+    let _lock = lock_telemetry();
     // 5 pairs of enable/disable: should end disabled
     for _ in 0..5 {
         Telemetry::enable();
@@ -301,6 +328,7 @@ fn test_enable_disable_in_loop_final_state() {
 
 #[test]
 fn test_enable_only_loop() {
+    let _lock = lock_telemetry();
     for _ in 0..3 {
         Telemetry::enable();
     }
@@ -310,6 +338,7 @@ fn test_enable_only_loop() {
 
 #[test]
 fn test_disable_only_loop() {
+    let _lock = lock_telemetry();
     for _ in 0..3 {
         Telemetry::disable();
     }
@@ -318,6 +347,7 @@ fn test_disable_only_loop() {
 
 #[test]
 fn test_enabled_default_state_is_false() {
+    let _lock = lock_telemetry();
     // After disable chain, default must be false
     Telemetry::disable();
     assert!(!Telemetry::is_enabled());
@@ -344,6 +374,7 @@ fn test_capture_message_all_known_levels() {
 
 #[test]
 fn test_is_enabled_returns_bool() {
+    let _lock = lock_telemetry();
     let result = Telemetry::is_enabled();
     // Simply verify it returns a bool and doesn't panic
     let _ = result;
@@ -351,6 +382,7 @@ fn test_is_enabled_returns_bool() {
 
 #[test]
 fn test_enable_does_not_change_enabled_persistently_without_guard() {
+    let _lock = lock_telemetry();
     Telemetry::disable();
     assert!(!Telemetry::is_enabled());
     Telemetry::enable();
@@ -361,6 +393,7 @@ fn test_enable_does_not_change_enabled_persistently_without_guard() {
 
 #[test]
 fn test_disable_before_enable_is_safe() {
+    let _lock = lock_telemetry();
     Telemetry::disable();
     Telemetry::enable();
     assert!(Telemetry::is_enabled());
@@ -385,6 +418,7 @@ fn test_capture_message_with_newlines() {
 
 #[test]
 fn test_is_enabled_and_initialized_are_independent() {
+    let _lock = lock_telemetry();
     Telemetry::enable();
     let enabled = Telemetry::is_enabled();
     let initialized = Telemetry::is_initialized();
@@ -412,18 +446,13 @@ fn test_capture_message_return_type_consistent() {
 
 #[test]
 fn test_guard_drop_idempotent() {
-    // Dropping a guard when telemetry was never initialized (or already dropped) should be safe.
-    // We call is_initialized() before and after to verify no panic.
-    let before = Telemetry::is_initialized();
-    let _ = before;
-    // If already initialized, skip. Otherwise, test the drop sequence.
-    if !Telemetry::is_initialized() {
-        let config = TelemetryConfig {
-            enabled: false,
-            ..TelemetryConfig::default()
-        };
-        let guard = Telemetry::init(config).expect("init ok");
-        drop(guard);
-        assert!(!Telemetry::is_initialized());
-    }
+    let _lock = lock_telemetry();
+    let config = TelemetryConfig {
+        enabled: false,
+        ..TelemetryConfig::default()
+    };
+    let guard = Telemetry::init(config).expect("init ok");
+    assert!(Telemetry::is_initialized());
+    drop(guard);
+    assert!(!Telemetry::is_initialized());
 }

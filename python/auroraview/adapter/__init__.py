@@ -195,7 +195,6 @@ __all__ = [
 #: Environment variable used to pin a host adapter.
 ENV_HOST = "AURORAVIEW_HOST"
 
-
 #: Spec accepted by :func:`register_host_adapter`.
 HostSpec = Union[Type[HostAdapter], Callable[[], HostAdapter], str]
 
