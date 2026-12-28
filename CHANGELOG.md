@@ -5,6 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.26](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.25...auroraview-v0.5.26) (2026-12-28)
+
+
+### Features
+
+* add DCC Buddy host discovery and a Godot companion ([a09090c](https://github.com/try-auroraview/auroraview/commit/a09090caf4408f2c311068ba1766b5be76eb3732))
+* add frameless native resize, event system upgrades, and host entry-point discovery ([#550](https://github.com/try-auroraview/auroraview/issues/550)) ([7ff8b21](https://github.com/try-auroraview/auroraview/commit/7ff8b2179116fc2addbc45db24b3073e4435506f))
+* add glass frameless standalone window chrome ([e682c6f](https://github.com/try-auroraview/auroraview/commit/e682c6f15880cece85ab556f2f8d45dcd9d0c5ef))
+* add glass frameless standalone window chrome ([56e72b6](https://github.com/try-auroraview/auroraview/commit/56e72b613223f97da2e3215ba718e6a7352aaa34))
+* align the web SDK and install its release in Gallery ([bc96437](https://github.com/try-auroraview/auroraview/commit/bc96437abffdd0b65eeefdcdfb52374a72d835b9))
+* expose DCC Buddy host routes and scoped context reads ([61a9946](https://github.com/try-auroraview/auroraview/commit/61a9946899471f785086ebc4642361bb0270531f))
+* inspect Godot scenes through a native AuroraView client ([c43dc97](https://github.com/try-auroraview/auroraview/commit/c43dc97194f0f6001f69989a53035c69aaf264e7))
+
+
+### Bug Fixes
+
+* consume Web SDK 0.5.17 release artifacts ([9b2928f](https://github.com/try-auroraview/auroraview/commit/9b2928feb95a3575a058686072bac40c8b7b6379))
+* consume Web SDK 0.5.17 release artifacts and route command IPC ([457a4a6](https://github.com/try-auroraview/auroraview/commit/457a4a66bb9cc484f97da7c5dc69017e688540be))
+* deduplicate chrome resize notifications and align create_webview frame typing ([95fcb1f](https://github.com/try-auroraview/auroraview/commit/95fcb1fc6e41af81238c318ada2c30d9d6cf1312))
+* include shared browser material styles ([f7cd437](https://github.com/try-auroraview/auroraview/commit/f7cd437f60ac5cc64235d2bb9d758e5caaaaaff4))
+* keep desktop runner frame policy type-safe ([8e0fd94](https://github.com/try-auroraview/auroraview/commit/8e0fd94d26b777ded5844a74405f99e3c821eabd))
+* keep Web SDK at 0.5.16 until command IPC routing lands ([3190dab](https://github.com/try-auroraview/auroraview/commit/3190dab7e287e7fdeb0cf5df579ec7fdc11e299b))
+* normalize drag command source ([869d1d3](https://github.com/try-auroraview/auroraview/commit/869d1d34cac84b610faf58550dc6732bd029efd0))
+* preserve desktop drag command contract ([ce8daeb](https://github.com/try-auroraview/auroraview/commit/ce8daeb55340684e4d0a4690e2dd64a4dbaea12a))
+* preserve native frame API defaults ([a95a1d6](https://github.com/try-auroraview/auroraview/commit/a95a1d696f937f51a74929457a67039b8fd8c4f9))
+* restore non-gallery justfile recipes, CI routing, and docs ([6648ee2](https://github.com/try-auroraview/auroraview/commit/6648ee2b7dc69ee9885d1e5c6aaf2b6775386c3a))
+* support ipc fallback and avoid locking during chrome resize updates ([5eb0ae7](https://github.com/try-auroraview/auroraview/commit/5eb0ae7c875471add55ec17ee87aab4201680f0a))
+* **webview:** avoid borrow conflict when updating chrome resize state ([6690160](https://github.com/try-auroraview/auroraview/commit/669016027f1a2d1de967cecf2f421ffcb8221945))
+* **webview:** avoid chrome lock reentrancy and enable window-chrome CI tests ([d26ca39](https://github.com/try-auroraview/auroraview/commit/d26ca3984bb8306c5007b30cf22099cb43c9d419))
+* **webview:** use frame_proxy for window.start_drag command ([7535494](https://github.com/try-auroraview/auroraview/commit/75354943b03a61aa44159adc616765a3b1d3aa33))
+
+
+### Code Refactoring
+
+* consume the published Web SDK and retire the bundled Gallery ([#612](https://github.com/try-auroraview/auroraview/issues/612)) ([b89b8e4](https://github.com/try-auroraview/auroraview/commit/b89b8e465affe404c51c317b44ff893537b33a63))
+
+
+### Documentation
+
+* add crate README and LICENSE for contract, assets, and core ([4160aba](https://github.com/try-auroraview/auroraview/commit/4160aba5c845a3ba04e30372356b0dca48458931))
+* add crate README/LICENSE for contract, assets, and core ([cc3ee5c](https://github.com/try-auroraview/auroraview/commit/cc3ee5cc0150147febb134d8df96677df72c131a))
+* explain host coverage and extraction priorities ([5d7206d](https://github.com/try-auroraview/auroraview/commit/5d7206d3ca2ed694757430e76afd598830f56072))
+
 ## [0.5.25](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.24...auroraview-v0.5.25) (2026-12-23)
 
 
