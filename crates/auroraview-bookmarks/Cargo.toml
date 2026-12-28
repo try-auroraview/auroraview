@@ -31,8 +31,6 @@ uuid = { version = "1.11", features = ["v4"] }
 # Concurrency
 parking_lot = "0.12"
 
-auroraview-workspace-hack = { version = "0.1", path = "../auroraview-workspace-hack" }
-
 [dev-dependencies]
 rstest = "0.26"
 tempfile = "3.20"
