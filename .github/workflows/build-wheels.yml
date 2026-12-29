@@ -33,7 +33,7 @@ on:
 # When called via workflow_call, github.workflow becomes the parent workflow name (e.g., "Release")
 concurrency:
   group: build-wheels-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 permissions:
   contents: read

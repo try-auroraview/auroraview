@@ -2,6 +2,7 @@ name: Core boundaries
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - 'Cargo.toml'
       - 'Cargo.lock'
@@ -32,18 +33,20 @@ permissions:
   contents: read
 
 concurrency:
-  group: core-boundaries-${{ github.ref }}
+  group: core-boundaries-${{ github.ref }}${{ (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name != 'ci:macos') && format('-noop-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
   features:
+    if: ${{ github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'ci:macos' }}
     name: Feature isolation (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Gate macOS on PRs behind the ci:macos label; push to main and manual runs keep macOS.
+        os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:macos')) && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     env:
       RUSTUP_TOOLCHAIN: '1.95.0'
     steps:
