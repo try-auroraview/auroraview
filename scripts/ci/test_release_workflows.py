@@ -33,12 +33,10 @@ class ReleaseMacOSMatrix(unittest.TestCase):
             {
                 "x86_64-pc-windows-msvc",
                 "aarch64-apple-darwin",
-                "x86_64-apple-darwin",
                 "x86_64-unknown-linux-gnu",
             },
         )
         self.assertEqual(cli["aarch64-apple-darwin"]["os"], "macos-latest")
-        self.assertEqual(cli["x86_64-apple-darwin"]["os"], "macos-15-intel")
 
     def test_downstream_asset_names_and_summary_match_matrix(self):
         cli = matrix_targets(workflow("build-cli.yml")["jobs"]["build"])
@@ -108,7 +106,7 @@ class PartialArtifactCombine(unittest.TestCase):
             key: files for key, files in available.items() if fnmatch.fnmatchcase(key, pattern)
         }
         self.assertEqual(len(selected), len(targets) - 1)
-        self.assertTrue(any("x86_64-apple-darwin" in key for key in selected))
+        self.assertTrue(any("x86_64-unknown-linux-gnu" in key for key in selected))
         self.assertFalse(any("aarch64-apple-darwin" in key for key in selected))
 
         # Run the exact check step against the simulated partial download.
