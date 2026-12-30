@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.27](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.26...auroraview-v0.5.27) (2026-12-30)
+
+
+### Bug Fixes
+
+* guard stale window shadow handles ([b09549d](https://github.com/try-auroraview/auroraview/commit/b09549d1b79ea3b9ee06112ce19f48814e2257ac))
+* guard stale window shadow handles ([c0b65d7](https://github.com/try-auroraview/auroraview/commit/c0b65d7dff41aaea3bf3286285b20e120c9940d6))
+
 ## [0.5.26](https://github.com/try-auroraview/auroraview/compare/auroraview-v0.5.25...auroraview-v0.5.26) (2026-12-28)
 
 
