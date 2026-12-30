@@ -32,10 +32,10 @@ use windows::Win32::Graphics::Dwm::{
 use windows::Win32::UI::Controls::MARGINS;
 #[cfg(target_os = "windows")]
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallWindowProcW, DispatchMessageW, GetParent, GetWindowLongPtrW, GetWindowLongW, PeekMessageW,
-    SetParent, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, TranslateMessage, GWLP_HWNDPARENT,
-    GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, MSG, PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WNDPROC, WS_BORDER, WS_CAPTION, WS_CHILD,
+    CallWindowProcW, DispatchMessageW, GetParent, GetWindowLongPtrW, GetWindowLongW, IsWindow,
+    PeekMessageW, SetParent, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, TranslateMessage,
+    GWLP_HWNDPARENT, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, MSG, PM_REMOVE, SWP_FRAMECHANGED,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WNDPROC, WS_BORDER, WS_CAPTION, WS_CHILD,
     WS_CLIPCHILDREN, WS_DLGFRAME, WS_EX_CLIENTEDGE, WS_EX_CONTEXTHELP, WS_EX_DLGMODALFRAME,
     WS_EX_STATICEDGE, WS_EX_TOOLWINDOW, WS_EX_WINDOWEDGE, WS_POPUP, WS_THICKFRAME,
 };
@@ -1065,82 +1065,165 @@ pub fn apply_frameless_popup_window_style(
 /// - [DWMWA_NCRENDERING_POLICY](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute)
 #[cfg(target_os = "windows")]
 pub fn disable_window_shadow(hwnd: isize) {
-    // SAFETY: hwnd is a valid window handle. DwmSetWindowAttribute is called with
-    // this valid HWND and correctly-sized value buffers (u32). The DWMWINDOWATTRIBUTE
-    // numeric values (33-37) are stable Win11 constants.
-    unsafe {
-        let hwnd_win = HWND(hwnd as *mut _);
+    use windows::Win32::Graphics::Dwm::DWMWINDOWATTRIBUTE;
 
-        // DWMNCRP_DISABLED = 1 - Disable non-client area rendering (removes shadow)
-        let policy: u32 = 1; // DWMNCRP_DISABLED
+    // A cached HWND can outlive its native window while Qt/DCC is processing
+    // WM_NCDESTROY, and the same integer can later belong to another window.
+    // Treat liveness as a per-call generation check. Re-checking before every
+    // DWM mutation keeps a close/recreate transition from writing through a
+    // stale handle, while the DWM error guard covers the unavoidable race
+    // between IsWindow and the native call.
+    let hwnd_win = HWND(hwnd as *mut _);
+    if !window_handle_is_live(hwnd_win) {
+        tracing::debug!(
+            "Skipping window shadow update for dead or null HWND 0x{:X}",
+            hwnd
+        );
+        return;
+    }
 
-        let result = DwmSetWindowAttribute(
+    // DWMNCRP_DISABLED = 1 - Disable non-client area rendering (removes shadow)
+    let policy: u32 = 1;
+    if matches!(
+        set_shadow_attribute(
             hwnd_win,
+            hwnd,
             DWMWA_NCRENDERING_POLICY,
-            &policy as *const _ as *const _,
-            std::mem::size_of::<u32>() as u32,
-        );
+            &policy,
+            "DWMWA_NCRENDERING_POLICY",
+        ),
+        ShadowAttributeResult::StaleWindow
+    ) {
+        return;
+    }
 
-        if result.is_ok() {
-            tracing::info!(
-                "Disabled window shadow: HWND 0x{:X} (DWMWA_NCRENDERING_POLICY = DWMNCRP_DISABLED)",
-                hwnd
-            );
-        } else {
-            tracing::warn!(
-                "Failed to disable window shadow: HWND 0x{:X}, HRESULT: {:?}",
-                hwnd,
-                result
-            );
+    // Extra Win11 frame effects suppression. Numeric values are stable Win11
+    // constants and are used to avoid SDK/feature gating.
+    // 33: DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND = 1
+    let corner_pref: u32 = 1;
+    if set_shadow_attribute(
+        hwnd_win,
+        hwnd,
+        DWMWINDOWATTRIBUTE(33),
+        &corner_pref,
+        "DWMWA_WINDOW_CORNER_PREFERENCE",
+    ) == ShadowAttributeResult::StaleWindow
+    {
+        return;
+    }
+
+    // 34-36: border, caption and text colors, DWMWA_COLOR_NONE = 0xFFFFFFFE
+    let color_none: u32 = 0xFFFFFFFE;
+    for (attribute, name) in [
+        (34, "DWMWA_BORDER_COLOR"),
+        (35, "DWMWA_CAPTION_COLOR"),
+        (36, "DWMWA_TEXT_COLOR"),
+    ] {
+        if set_shadow_attribute(
+            hwnd_win,
+            hwnd,
+            DWMWINDOWATTRIBUTE(attribute),
+            &color_none,
+            name,
+        ) == ShadowAttributeResult::StaleWindow
+        {
+            return;
         }
+    }
 
-        // Extra Win11 frame effects suppression.
-        // We intentionally construct DWMWINDOWATTRIBUTE by numeric value to avoid SDK/feature gating.
-        // Values (stable since Win11):
-        // - 33: DWMWA_WINDOW_CORNER_PREFERENCE
-        // - 34: DWMWA_BORDER_COLOR
-        // - 35: DWMWA_CAPTION_COLOR
-        // - 36: DWMWA_TEXT_COLOR
-        // - 37: DWMWA_VISIBLE_FRAME_BORDER_THICKNESS
-        use windows::Win32::Graphics::Dwm::DWMWINDOWATTRIBUTE;
+    // 37: DWMWA_VISIBLE_FRAME_BORDER_THICKNESS
+    let border_thickness: u32 = 0;
+    let _ = set_shadow_attribute(
+        hwnd_win,
+        hwnd,
+        DWMWINDOWATTRIBUTE(37),
+        &border_thickness,
+        "DWMWA_VISIBLE_FRAME_BORDER_THICKNESS",
+    );
+}
 
-        // DWMWCP_DONOTROUND = 1
-        let corner_pref: u32 = 1;
-        let _ = DwmSetWindowAttribute(
-            hwnd_win,
-            DWMWINDOWATTRIBUTE(33),
-            &corner_pref as *const _ as *const _,
-            std::mem::size_of::<u32>() as u32,
-        );
+#[cfg(target_os = "windows")]
+#[derive(Debug, PartialEq, Eq)]
+enum ShadowAttributeResult {
+    Applied,
+    Failed,
+    StaleWindow,
+}
 
-        // DWMWA_COLOR_NONE = 0xFFFFFFFE
-        let color_none: u32 = 0xFFFFFFFE;
-        let _ = DwmSetWindowAttribute(
-            hwnd_win,
-            DWMWINDOWATTRIBUTE(34),
-            &color_none as *const _ as *const _,
-            std::mem::size_of::<u32>() as u32,
-        );
-        let _ = DwmSetWindowAttribute(
-            hwnd_win,
-            DWMWINDOWATTRIBUTE(35),
-            &color_none as *const _ as *const _,
-            std::mem::size_of::<u32>() as u32,
-        );
-        let _ = DwmSetWindowAttribute(
-            hwnd_win,
-            DWMWINDOWATTRIBUTE(36),
-            &color_none as *const _ as *const _,
-            std::mem::size_of::<u32>() as u32,
-        );
+#[cfg(target_os = "windows")]
+fn window_handle_is_live(hwnd: HWND) -> bool {
+    if hwnd.0.is_null() {
+        return false;
+    }
 
-        let border_thickness: u32 = 0;
-        let _ = DwmSetWindowAttribute(
-            hwnd_win,
-            DWMWINDOWATTRIBUTE(37),
-            &border_thickness as *const _ as *const _,
-            std::mem::size_of::<u32>() as u32,
+    // SAFETY: IsWindow only probes the opaque handle and does not dereference
+    // caller-owned memory. It is safe for a handle that may already be stale.
+    unsafe { IsWindow(Some(hwnd)).as_bool() }
+}
+
+#[cfg(target_os = "windows")]
+fn is_invalid_window_handle_error(error: &windows::core::Error) -> bool {
+    // HRESULT_FROM_WIN32(ERROR_INVALID_WINDOW_HANDLE), returned by DWM as
+    // 0x80070006 when the window is destroyed during a close/recreate race.
+    error.code().0 == 0x8007_0006u32 as i32
+}
+
+#[cfg(target_os = "windows")]
+fn set_shadow_attribute(
+    hwnd: HWND,
+    hwnd_value: isize,
+    attribute: windows::Win32::Graphics::Dwm::DWMWINDOWATTRIBUTE,
+    value: &u32,
+    attribute_name: &'static str,
+) -> ShadowAttributeResult {
+    if !window_handle_is_live(hwnd) {
+        tracing::debug!(
+            hwnd = format_args!("0x{:X}", hwnd_value),
+            attribute = attribute_name,
+            "Skipping DWM window attribute for a dead HWND"
         );
+        return ShadowAttributeResult::StaleWindow;
+    }
+
+    // SAFETY: the liveness check above establishes the best available
+    // contract for an HWND. The value buffer is a live u32 with the size
+    // expected by these DWM attributes.
+    let result = unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            attribute,
+            value as *const _ as *const _,
+            std::mem::size_of::<u32>() as u32,
+        )
+    };
+
+    match result {
+        Ok(()) => {
+            tracing::trace!(
+                hwnd = format_args!("0x{:X}", hwnd_value),
+                attribute = attribute_name,
+                "Applied DWM window attribute"
+            );
+            ShadowAttributeResult::Applied
+        }
+        Err(error) if is_invalid_window_handle_error(&error) || !window_handle_is_live(hwnd) => {
+            tracing::debug!(
+                hwnd = format_args!("0x{:X}", hwnd_value),
+                attribute = attribute_name,
+                hresult = ?error.code(),
+                "Skipped DWM window attribute after HWND became invalid"
+            );
+            ShadowAttributeResult::StaleWindow
+        }
+        Err(error) => {
+            tracing::warn!(
+                hwnd = format_args!("0x{:X}", hwnd_value),
+                attribute = attribute_name,
+                hresult = ?error.code(),
+                "Failed to apply DWM window attribute"
+            );
+            ShadowAttributeResult::Failed
+        }
     }
 }
 
@@ -2009,6 +2092,20 @@ mod windows_real_window_tests {
     fn disable_window_shadow_real_window() {
         let w = TestWindow::new_popup();
         disable_window_shadow(w.raw());
+    }
+
+    #[test]
+    fn disable_window_shadow_after_destroy_is_idempotent() {
+        let hwnd = {
+            let w = TestWindow::new_popup();
+            w.raw()
+        };
+
+        // The TestWindow is destroyed before both calls. This models the Qt
+        // close/recreate callback arriving twice with a cached HWND and must
+        // remain a no-op without an invalid-handle DWM call.
+        disable_window_shadow(hwnd);
+        disable_window_shadow(hwnd);
     }
 
     #[test]
